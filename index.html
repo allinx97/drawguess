@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Draw and Guess</title>
+<meta name="description" content="Draw and Guess: an online drawing and guessing party game in Arabic and English.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#2f5bff">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121316);--ink:light-dark(#16171b,#f2f3f5);--mute:light-dark(#6b6e76,#9a9ea8);--line:light-dark(#e6e7eb,#2a2c32);--panel:light-dark(#f4f5f7,#1b1d22);--blue:#2f5bff;--blue2:light-dark(#e8edff,#1d2546);--yel:#ffcc00;--red:#e5484d}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.45 Rubik,system-ui,sans-serif;overscroll-behavior:none}
+body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--panel);padding:0 16px;font-weight:500}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+.pri{background:var(--blue);border-color:var(--blue);color:#fff}
+input,textarea{font-size:16px;border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:11px 14px;width:100%}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#home{min-height:100dvh;display:grid;grid-template-rows:auto 1fr auto}
+.top{display:flex;justify-content:flex-end;padding:12px 16px}
+.lang{min-height:36px;padding:0 12px;border-radius:999px;font-size:14px}
+.hero{display:flex;flex-direction:column;justify-content:center;gap:22px;padding:8px 22px 28px;max-width:460px;width:100%;margin:0 auto}
+.art{aspect-ratio:16/10;border-radius:22px;background:var(--blue);position:relative;overflow:hidden}
+.art svg{position:absolute;inset:0;width:100%;height:100%}
+h1{font-size:44px;line-height:1.05;margin:0;font-weight:700;letter-spacing:-.02em}
+.tag{margin:-12px 0 0;color:var(--mute);font-size:17px}
+.stack{display:grid;gap:10px}
+.joinrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px}
+#jcode{text-transform:uppercase;letter-spacing:.2em;font-weight:700;text-align:center}
+.note{font-size:14px;color:var(--mute);margin:0}
+.err{color:var(--red)}
+.foot{padding:0 22px 18px;text-align:center;font-size:13px;color:var(--mute)}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.seg button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+.hello{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:18px}
+.mini{min-height:40px;padding:0 12px;font-size:14px}
+.plist li button{min-height:38px;padding:0 12px;font-size:14px}
+</style>
+<section id="home">
+  <div class="top"><button class="lang" data-lang>العربية</button></div>
+  <div class="hero">
+    <div class="art" aria-hidden="true">
+      <svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice">
+        <rect x="58" y="26" width="204" height="148" rx="14" fill="#fff"/>
+        <path d="M96 128c14-46 40-70 58-52s-6 54 18 52 30-46 54-40" fill="none" stroke="#16171b" stroke-width="6" stroke-linecap="round"/>
+        <circle cx="214" cy="70" r="16" fill="none" stroke="#ffcc00" stroke-width="6"/>
+        <path d="M238 150l34-34 10 10-34 34-14 4z" fill="#ffcc00"/><path d="M272 116l6-6 10 10-6 6z" fill="#16171b"/>
+        <rect x="16" y="132" width="78" height="30" rx="15" fill="#16171b"/><text x="55" y="152" text-anchor="middle" font-family="Rubik,sans-serif" font-size="14" fill="#fff">snake?</text>
+        <rect x="232" y="20" width="76" height="30" rx="15" fill="#ffcc00"/><text x="270" y="40" text-anchor="middle" font-family="Rubik,sans-serif" font-size="14" fill="#16171b">river!</text>
+      </svg>
+    </div>
+    <h1 data-t="title">Draw & Guess</h1>
+    <p class="tag" data-t="tag">Draw a word. Your friends race to guess it.</p>
+    <form class="stack" id="auth" autocomplete="on">
+      <div class="seg" id="authTabs"><button type="button" data-m="in" data-t="login">Log in</button><button type="button" data-m="up" data-t="signup">Create account</button></div>
+      <input id="auser" maxlength="15" autocomplete="username" autocapitalize="off" spellcheck="false" data-ph="username" placeholder="Username">
+      <input id="apass" type="password" maxlength="10" autocomplete="current-password" data-ph="password" placeholder="Password">
+      <p class="note" id="arule"></p>
+      <button id="asub" class="pri" type="submit">Log in</button>
+    </form>
+    <div class="stack" id="menu" hidden>
+      <div class="hello"><span><span data-t="hello">Hi</span> <b id="uname"></b></span><button class="mini" id="logout" data-t="logout">Log out</button></div>
+      <div id="invbox" hidden><h2 data-t="invites">Invites</h2><ul class="plist" id="invlist"></ul></div>
+      <button id="rejoin" class="pri" hidden></button>
+      <button id="create" class="pri" data-t="create">Create room</button>
+      <div class="joinrow"><input id="jcode" maxlength="4" autocomplete="off" data-ph="code" placeholder="Code"><button id="join" data-t="join">Join</button></div>
+    </div>
+    <p class="note" id="hmsg"></p>
+  </div>
+  <div class="foot" data-t="foot">Play together on iPhone, Android or computer</div>
+</section>
+
+<style>
+.scr{min-height:100dvh;max-width:640px;margin:0 auto;padding:14px 16px 24px;display:flex;flex-direction:column;gap:16px}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.codebox{background:var(--blue);color:#fff;border-radius:20px;padding:18px;display:grid;gap:6px}
+.codebox small{opacity:.8;font-size:14px}
+.code{font-size:48px;font-weight:700;letter-spacing:.18em;line-height:1}
+.coderow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+.cbtns{display:flex;gap:8px;flex-wrap:wrap}
+.codebox button{background:#fff;color:var(--blue);border:0}
+.linktxt{font-size:13px;background:rgba(255,255,255,.15);border-radius:10px;padding:8px 10px;overflow-wrap:anywhere;user-select:all}
+h2{font-size:18px;margin:0 0 8px;font-weight:700}
+.plist{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.plist li{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--panel);border-radius:12px}
+.dot{width:9px;height:9px;border-radius:50%;background:#2fbf71;flex:none}
+.off .dot{background:var(--mute)}.off{opacity:.6}
+.plist .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.badge{font-size:12px;color:var(--mute);display:inline-flex;align-items:center;gap:4px}
+.crown{color:#d9a400}
+.set{display:grid;gap:18px;background:var(--panel);border-radius:18px;padding:16px}
+.set label.t{font-weight:500;display:flex;justify-content:space-between;margin-bottom:8px}
+.set label.t span{color:var(--mute);font-weight:400}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.seg button,.chips button{background:var(--bg)}
+.seg button[aria-pressed=true],.chips button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{border-radius:999px;min-height:40px}
+input[type=range]{padding:0;border:0;accent-color:var(--blue);height:32px}
+.sw{display:flex;align-items:center;gap:10px;font-size:15px}
+.sw input{width:22px;height:22px;accent-color:var(--blue)}
+.step{display:flex;align-items:center;gap:12px}
+.step b{font-size:22px;min-width:2ch;text-align:center}
+.step button{width:44px;padding:0;font-size:22px}
+.locked .set button,.locked .set input,.locked .set textarea{pointer-events:none}
+#startBtn{min-height:54px;font-size:18px}
+</style>
+<section id="lobby" class="scr" hidden>
+  <div class="bar"><button id="leave1" data-t="leave">Leave</button><button class="lang" data-lang>العربية</button></div>
+  <div class="codebox"><small data-t="roomCode">Room code</small><div class="coderow"><div class="code" id="lcode">----</div><div class="cbtns"><button id="copyLink" data-t="copyLink">Copy link</button><button id="copyCode" data-t="copyCode">Copy code</button></div></div><div id="linktxt" class="linktxt" hidden></div></div>
+  <div><h2><span data-t="players">Players</span> <span id="pcount" class="badge"></span></h2><ul class="plist" id="plist"></ul></div>
+  <div><h2 data-t="findPlayers">Invite players</h2><input id="psearch" maxlength="15" autocomplete="off" autocapitalize="off" spellcheck="false" data-ph="searchPh" placeholder="Search by username"><ul class="plist" id="presults" style="margin-top:8px"></ul></div>
+  <div id="setwrap">
+    <h2 data-t="settings">Game settings</h2>
+    <div class="set">
+      <div><label class="t" data-t="wordLang">Word language</label><div class="seg" id="wlang"><button data-v="en">English</button><button data-v="ar">العربية</button></div></div>
+      <div><label class="t"><b data-t="cats">Categories</b><span id="catn"></span></label><div class="chips" id="cats"></div></div>
+      <p class="note" id="custhint" data-t="customHint" hidden>When this category comes up, the drawer types their own word.</p>
+      <div><label class="t" for="time"><b data-t="timer">Time per turn</b><span id="timev"></span></label>
+        <input type="range" id="time" min="30" max="120" step="10">
+        <label class="sw"><input type="checkbox" id="unl"><span data-t="unlimited">Unlimited</span></label></div>
+      <div><label class="t" data-t="turns">Turns per player</label><div class="step"><button id="tminus" aria-label="minus">−</button><b id="turnsv">2</b><button id="tplus" aria-label="plus">+</button></div></div>
+      <label class="sw"><input type="checkbox" id="mid"><span data-t="midJoin">Let players join mid-game</span></label>
+    </div>
+  </div>
+  <button id="startBtn" class="pri" data-t="start">Start game</button>
+  <p class="note" id="lmsg"></p>
+</section>
+
+<style>
+#game{height:100dvh;max-width:640px;margin:0 auto;display:flex;flex-direction:column}
+.gtop{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;padding:10px 12px}
+.timer{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:18px;background:var(--panel)}
+.timer.low{background:var(--red);color:#fff}
+.wordbox{text-align:center;overflow:hidden}
+.cat{display:inline-block;font-size:12px;font-weight:500;background:var(--blue2);color:var(--blue);padding:2px 10px;border-radius:999px}
+.word{font-size:24px;font-weight:700;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.word.blank{letter-spacing:.12em}
+.sub{font-size:12px;color:var(--mute)}
+.mini{min-height:40px;padding:0 12px;font-size:14px}
+.strip{display:flex;gap:6px;overflow-x:auto;padding:0 12px 8px;scrollbar-width:none}
+.strip span{flex:none;display:inline-flex;align-items:center;gap:6px;background:var(--panel);border-radius:999px;padding:5px 12px;font-size:14px}
+.strip span.dr{background:var(--yel);color:#16171b}
+.strip b{font-weight:700}
+.boardwrap{flex:1;min-height:0;display:grid;place-items:center;padding:0 12px;position:relative}
+#cv{background:#fff;border-radius:16px;box-shadow:0 0 0 1px var(--line);touch-action:none;display:block}
+.over{position:absolute;inset:0 12px;display:grid;place-items:center;text-align:center;pointer-events:none}
+.over div{background:rgba(22,23,27,.92);color:#fff;border-radius:18px;padding:18px 22px;max-width:86%;display:grid;gap:4px}
+.over .w{font-size:28px;font-weight:700;color:var(--yel)}
+.pops{position:absolute;left:20px;right:20px;bottom:10px;display:flex;flex-wrap:wrap-reverse;gap:6px;justify-content:center;pointer-events:none}
+.pops button{pointer-events:auto;background:#16171b;color:#fff;border:0;border-radius:999px;min-height:40px;animation:pop .25s ease-out;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pops button small{opacity:.65;margin-inline-start:6px}
+@keyframes pop{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
+.dock{padding:10px 12px 12px;display:grid;gap:10px}
+.colors{display:flex;gap:8px;overflow-x:auto;padding:2px;scrollbar-width:none}
+.colors button{flex:none;width:36px;min-height:36px;height:36px;border-radius:50%;padding:0;border:2px solid var(--line)}
+.colors button[aria-pressed=true]{box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--blue)}
+.tools{display:grid;grid-template-columns:repeat(3,44px) repeat(3,minmax(0,1fr));gap:6px}
+.tools button{padding:0;font-size:14px}
+.tools button[aria-pressed=true]{background:var(--blue);color:#fff;border-color:var(--blue)}
+.sz i{display:block;margin:auto;border-radius:50%;background:currentColor}
+.hint{font-size:13px;color:var(--mute);text-align:center;margin:0}
+.grow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;position:relative}
+.cool{position:absolute;left:0;bottom:-4px;height:3px;background:var(--blue);border-radius:3px;width:0}
+.mine{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;min-height:28px}
+.mine span{flex:none;font-size:14px;color:var(--mute);background:var(--panel);border-radius:999px;padding:3px 10px}
+#sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;align-items:end;z-index:5}
+#sheet>div{background:var(--bg);border-radius:22px 22px 0 0;padding:22px 18px calc(18px + env(safe-area-inset-bottom));display:grid;gap:12px;max-width:640px;width:100%;margin:0 auto}
+#sheet .q{font-size:15px;color:var(--mute)}#sheet .g{font-size:28px;font-weight:700;overflow-wrap:anywhere}
+#sheet .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sheetwrap{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;align-items:end;z-index:5}
+.sheetwrap form{background:var(--bg);border-radius:22px 22px 0 0;padding:22px 18px calc(18px + env(safe-area-inset-bottom));display:grid;gap:12px;max-width:640px;width:100%;margin:0 auto}
+.sheetwrap .cat{justify-self:start}.sheetwrap .g{font-size:22px;font-weight:700}.sheetwrap .q{font-size:14px;color:var(--mute);text-align:center}
+</style>
+<section id="game" hidden>
+  <div class="gtop">
+    <div class="timer" id="timer">–</div>
+    <div class="wordbox"><span class="cat" id="gcat"></span><div class="word" id="gword"></div><div class="sub" id="gsub"></div></div>
+    <button class="mini" id="leave2" data-t="leave">Leave</button>
+  </div>
+  <div class="strip" id="strip"></div>
+  <div class="boardwrap" id="bw">
+    <canvas id="cv"></canvas>
+    <div class="pops" id="pops"></div>
+    <div class="over" id="over" hidden><div id="overin"></div></div>
+  </div>
+  <div class="dock" id="drawDock" hidden>
+    <div class="colors" id="colors"></div>
+    <div class="tools">
+      <button class="sz" data-s="0" aria-label="small"><i style="width:6px;height:6px"></i></button>
+      <button class="sz" data-s="1" aria-label="medium"><i style="width:12px;height:12px"></i></button>
+      <button class="sz" data-s="2" aria-label="large"><i style="width:20px;height:20px"></i></button>
+      <button id="eraser" data-t="eraser">Eraser</button>
+      <button id="undo" data-t="undo">Undo</button>
+      <button id="clear" data-t="clear">Clear</button>
+    </div>
+    <div class="bar"><p class="hint" data-t="tapRight">Tap the right guess to confirm it</p><button class="mini" id="skip" data-t="skip">Skip word</button></div>
+  </div>
+  <div class="dock" id="guessDock" hidden>
+    <form class="grow" id="gform"><input id="ginp" maxlength="40" autocomplete="off" enterkeyhint="send" data-ph="guessPh"><button class="pri" data-t="send">Send</button><div class="cool" id="cool"></div></form>
+    <div class="mine" id="mine"></div>
+  </div>
+</section>
+
+<div id="choose" class="sheetwrap" hidden><form id="chform">
+  <span class="cat" data-t="cat_custom">Custom</span>
+  <div class="g" data-t="chooseTitle">Type the word you will draw</div>
+  <input id="chinp" maxlength="30" autocomplete="off" enterkeyhint="done" data-ph="wordPh">
+  <button class="pri" data-t="useWord">Draw this</button>
+  <div class="q" data-t="chooseHint">Nothing in mind? Change the category.</div>
+  <button type="button" id="chcat" data-t="changeCat">Change category</button>
+</form></div>
+<div id="sheet" hidden><div>
+  <div class="q" id="sq">Is this right?</div><div class="g" id="sg"></div><div class="q" id="sw"></div>
+  <div class="two"><button id="sno" data-t="cancel">Cancel</button><button id="syes" class="pri" data-t="confirm">Yes, correct</button></div>
+</div></div>
+
+<style>
+.endtop{background:var(--blue);color:#fff;border-radius:22px;padding:24px 20px;display:grid;gap:4px;text-align:center}
+.endtop .w{font-size:36px;font-weight:700;line-height:1.1;overflow-wrap:anywhere}
+.rank li b{font-size:20px;color:var(--blue)}
+.rank li .n{width:24px;color:var(--mute);font-weight:700}
+.wait{flex:1;display:grid;place-items:center;text-align:center;align-content:center;gap:10px}
+.wait .code{color:var(--blue)}
+</style>
+<section id="end" class="scr" hidden>
+  <div class="endtop"><div data-t="gameOver">Game over</div><div class="w" id="ewin"></div><div id="epts"></div></div>
+  <ul class="plist rank" id="rank"></ul>
+  <button id="toLobby" class="pri" data-t="lobby">Back to lobby</button>
+  <p class="note" id="emsg"></p>
+  <button id="leave3" data-t="leave">Leave</button>
+</section>
+
+<section id="waitScr" class="scr" hidden>
+  <div class="bar"><button id="leave4" data-t="leave">Leave</button><span></span></div>
+  <div class="wait"><div class="code" id="wcode"></div><p id="wmsg"></p><p class="note" data-t="waitingJoin">You will join automatically if the host allows it.</p></div>
+</section>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
