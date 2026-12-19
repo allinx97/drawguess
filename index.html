@@ -123,6 +123,10 @@ input[type=range]{padding:0;border:0;accent-color:var(--blue);height:32px}
 .step b{font-size:22px;min-width:2ch;text-align:center}
 .step button{width:44px;padding:0;font-size:22px}
 .locked .set button,.locked .set input{pointer-events:none}
+.cgroup{margin-top:12px}
+.ghead{background:none;border:0;padding:0;min-height:32px;display:flex;gap:8px;align-items:center;font-size:14px;color:var(--ink);margin-bottom:6px}
+.ghead span{color:var(--mute);font-weight:400;font-size:13px}
+.ghead:disabled{opacity:1}
 #startBtn{min-height:54px;font-size:18px}
 </style>
 <section id="lobby" class="scr" hidden>
@@ -132,16 +136,7 @@ input[type=range]{padding:0;border:0;accent-color:var(--blue);height:32px}
   <div><h2 data-t="findPlayers">Invite players</h2><input id="psearch" maxlength="15" autocomplete="off" autocapitalize="off" spellcheck="false" data-ph="searchPh" placeholder="Search by username"><ul class="plist" id="presults" style="margin-top:8px"></ul></div>
   <div id="setwrap">
     <h2 data-t="settings">Game settings</h2>
-    <div class="set">
-      <div><div class="t" data-t="roomType">Room type</div><div class="seg" id="rtype"><button data-v="0" data-t="private">Private</button><button data-v="1" data-t="public">Public</button></div><p class="desc" id="rtdesc"></p></div>
-      <div><div class="t" data-t="difficulty">Difficulty</div><div class="seg" id="diff"><button data-v="easy" data-t="easy">Easy</button><button data-v="medium" data-t="medium">Medium</button><button data-v="hard" data-t="hard">Hard</button></div><p class="desc" id="diffdesc"></p></div>
-      <div><div class="t" data-t="wordLang">Word language</div><div class="seg" id="wlang"><button data-v="en">English</button><button data-v="ar">العربية</button></div></div>
-      <div><div class="t"><b data-t="cats">Categories</b><span id="catn"></span></div><div class="chips" id="cats"></div><p class="desc" id="custhint" data-t="customHint" hidden></p></div>
-      <div><label class="t" for="time"><b data-t="timer">Time per turn</b><span id="timev"></span></label>
-        <input type="range" id="time" min="30" max="120" step="10">
-        <label class="sw"><input type="checkbox" id="unl"><span data-t="unlimited">Unlimited</span></label></div>
-      <div><div class="t" data-t="turns">Turns per player</div><div class="step"><button id="tminus" aria-label="minus">−</button><b id="turnsv">2</b><button id="tplus" aria-label="plus">+</button></div></div>
-    </div>
+    <div class="set" id="setlist"></div>
   </div>
   <button id="startBtn" class="pri" data-t="start">Start game</button>
   <p class="note" id="lmsg"></p>

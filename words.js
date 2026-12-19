@@ -1,22 +1,52 @@
-// Draw & Guess word lists.
-// Each category has 3 levels: [easy (kids), medium (everyone knows), hard (for experts)].
-// One word per line: English|Arabic
-// To add a word, add a new line in the right level. To remove one, delete its line.
+// Draw & Guess: everything you may want to change is in this one file.
+//
+// 1) GROUPS: how categories are grouped in the room screen.
+// 2) CATEGORIES: every category. To add one: add a line here (key, English name, Arabic name, group),
+//    then add its words in WORDS at the bottom with the same key. Up to ~50 categories works fine.
+//    Order here = order on screen. "custom: true" means the drawer types their own word.
+// 3) ROOM_SETTINGS: the settings the host sees when creating a room. To add one, copy an existing block.
+//    Types: "seg" (buttons to pick one), "step" (− number +), "time" (slider + unlimited), "cats" (category picker).
+//    The game reads a setting by its key; new settings appear on screen automatically.
+// 4) WORDS: one word per line, English|Arabic, in 3 levels: [easy (kids), medium (everyone knows), hard (experts)].
 
-export const CAT_NAMES = {
-  animals:   ['Animals', 'حيوانات'],
-  food:      ['Food', 'طعام'],
-  objects:   ['Objects', 'أشياء'],
-  places:    ['Places', 'أماكن'],
-  countries: ['Countries', 'دول'],
-  movies:    ['Movies & cartoons', 'أفلام وكرتون'],
-  sports:    ['Sports', 'رياضة'],
-  actors_w:  ['Hollywood stars', 'نجوم هوليوود'],
-  actors_a:  ['Arab actors', 'ممثلون عرب'],
-  singers_w: ['Western singers', 'مطربون عالميون'],
-  singers_a: ['Arab singers', 'مطربون عرب'],
-  custom:    ['Custom', 'كلمات خاصة']
+export const GROUPS = {
+  everyday: ['Everyday', 'يوميات'],
+  world:    ['Places & world', 'أماكن وعالم'],
+  fun:      ['Movies & sports', 'أفلام ورياضة'],
+  stars:    ['Stars', 'نجوم'],
+  other:    ['Your own', 'من عندك']
 };
+
+export const CATEGORIES = {
+  animals:   { name: ['Animals', 'حيوانات'],             group: 'everyday' },
+  food:      { name: ['Food', 'طعام'],                   group: 'everyday' },
+  objects:   { name: ['Objects', 'أشياء'],               group: 'everyday' },
+  places:    { name: ['Places', 'أماكن'],                group: 'world' },
+  countries: { name: ['Countries', 'دول'],               group: 'world' },
+  movies:    { name: ['Movies & cartoons', 'أفلام وكرتون'], group: 'fun' },
+  sports:    { name: ['Sports', 'رياضة'],                group: 'fun' },
+  actors_w:  { name: ['Hollywood stars', 'نجوم هوليوود'], group: 'stars' },
+  actors_a:  { name: ['Arab actors', 'ممثلون عرب'],      group: 'stars' },
+  singers_w: { name: ['Western singers', 'مطربون عالميون'], group: 'stars' },
+  singers_a: { name: ['Arab singers', 'مطربون عرب'],     group: 'stars' },
+  custom:    { name: ['Custom', 'كلمات خاصة'],           group: 'other', custom: true }
+};
+
+export const ROOM_SETTINGS = [
+  { key: 'pub', type: 'seg', label: ['Room type', 'نوع الغرفة'], default: false, options: [
+      { value: false, name: ['Private', 'خاصة'], note: ['Only people with the code or link can join.', 'فقط من لديه الرمز أو الرابط يستطيع الانضمام.'] },
+      { value: true,  name: ['Public', 'عامة'],  note: ['Anyone can land here with Quick play. During a game, you approve who joins.', 'أي شخص يستطيع الدخول عبر اللعب السريع. أثناء اللعب، أنت توافق على من ينضم.'] } ] },
+  { key: 'diff', type: 'seg', label: ['Difficulty', 'الصعوبة'], default: 'medium', options: [
+      { value: 'easy',   name: ['Easy', 'سهل'],     note: ['Simple words for kids.', 'كلمات بسيطة للأطفال.'] },
+      { value: 'medium', name: ['Medium', 'متوسط'], note: ['Famous things everyone knows.', 'أشياء مشهورة يعرفها الجميع.'] },
+      { value: 'hard',   name: ['Hard', 'صعب'],     note: ['Tough words for expert players.', 'كلمات صعبة للمحترفين.'] } ] },
+  { key: 'lang', type: 'seg', label: ['Word language', 'لغة الكلمات'], default: 'app', options: [
+      { value: 'en', name: ['English', 'English'] },
+      { value: 'ar', name: ['العربية', 'العربية'] } ] },
+  { key: 'cats', type: 'cats', label: ['Categories', 'الفئات'], default: ['animals', 'food', 'objects'] },
+  { key: 'time', type: 'time', label: ['Time per turn', 'وقت كل دور'], default: 80, min: 30, max: 120, step: 10 },
+  { key: 'turns', type: 'step', label: ['Turns per player', 'عدد الأدوار لكل لاعب'], default: 2, min: 1, max: 10 }
+];
 
 export const WORDS = {
 animals: [`

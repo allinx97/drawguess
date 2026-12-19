@@ -1,7 +1,7 @@
 // Draw & Guess / ارسم وخمّن — Firebase version (part 1 update)
 // Firebase project settings live in config.js. Word lists live in words.js.
 import config from './config.js';
-import {CAT_NAMES,WORDS as RAW} from './words.js';
+import {GROUPS,CATEGORIES,ROOM_SETTINGS,WORDS as RAW} from './words.js';
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
 import {getAuth,onAuthStateChanged,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
 import {getDatabase,ref,get,set,update,remove,push,onValue,onChildAdded,onChildChanged,onChildRemoved,onDisconnect,serverTimestamp,query,orderByChild,startAt,endAt,equalTo,limitToFirst,limitToLast,runTransaction} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js';
@@ -56,14 +56,21 @@ pickColor:'اختر لوناً',useColor:'استخدم اللون',undo:'ترا�
 const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
 let ui=ls.get('dg_ui')||((navigator.language||'').startsWith('ar')?'ar':'en');
 const T=k=>(L[ui]&&L[ui][k])||L.en[k]||k;
-const catName=k=>(CAT_NAMES[k]||[k,k])[ui==='ar'?1:0];
+const catName=k=>{const c=CATEGORIES[k];return c&&c.name?(c.name[ui==='ar'?1:0]||c.name[0]):k};
+const L2=a=>Array.isArray(a)?(a[ui==='ar'?1:0]||a[0]):String(a??'');
 const SITE=location.origin+location.pathname;
 
 /* ---------- words ---------- */
 const slug=s=>s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 const WORDS={};
 for(const c of Object.keys(RAW))WORDS[c]=RAW[c].map(txt=>txt.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const [en,ar]=l.split('|');return {en:en.trim(),ar:(ar||en).trim(),k:c+'_'+slug(en)}}));
-const CATS=[...Object.keys(WORDS),'custom'];
+const grp=k=>(CATEGORIES[k]&&CATEGORIES[k].group)||'other';
+const isCustom=k=>!!(CATEGORIES[k]&&CATEGORIES[k].custom);
+const CATS=[...Object.keys(CATEGORIES).filter(k=>isCustom(k)||WORDS[k]),...Object.keys(WORDS).filter(k=>!CATEGORIES[k])];
+/* room settings come from ROOM_SETTINGS in words.js */
+const setDef=st=>st.default==='app'?ui:Array.isArray(st.default)?st.default.slice():st.default;
+const settingDefaults=()=>Object.fromEntries(ROOM_SETTINGS.map(st=>[st.key,setDef(st)]));
+function getS(sv,k){const v=sv&&sv[k];if(v!==undefined&&v!==null)return v;const st=ROOM_SETTINGS.find(x=>x.key===k);if(!st)return undefined;return st.type==='cats'&&sv?[]:setDef(st)}
 const LV={easy:[[0],[1]],medium:[[0,1],[2]],hard:[[1,2],[0]]};
 function poolFor(cat,diff){const W=WORDS[cat];if(!W)return [];const [pri,fb]=LV[diff]||LV.medium;let p=pri.flatMap(i=>W[i]);if(!p.length)p=fb.flatMap(i=>W[i]);return p}
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
@@ -91,6 +98,7 @@ function applyLang(){
   document.querySelectorAll('[data-t]').forEach(e=>e.textContent=T(e.dataset.t));
   document.querySelectorAll('[data-ph]').forEach(e=>e.placeholder=T(e.dataset.ph));
   document.querySelectorAll('[data-cat]').forEach(e=>e.textContent=catName(e.dataset.cat));
+  buildSettings();
   document.querySelectorAll('[data-lang]').forEach(b=>b.textContent=b.classList.contains('mini')?(ui==='ar'?'EN':'ع'):(ui==='ar'?'English':'العربية'));
   document.title=T('title');
   renderHome();render();
@@ -264,7 +272,7 @@ async function createRoom(pub){
   }
   if(!c)throw new Error('no code');
   const t=now();
-  await set(r('rooms/'+c+'/meta'),{code:c,hostId:me,createdAt:t,aliveAt:t,phase:'lobby',settings:{lang:ui,cats:['animals','food','objects'],diff:'medium',time:80,turns:2,pub:!!pub}});
+  await set(r('rooms/'+c+'/meta'),{code:c,hostId:me,createdAt:t,aliveAt:t,phase:'lobby',settings:{...settingDefaults(),pub:!!pub}});
   await enter(c);
 }
 $('create').addEventListener('click',async()=>{
@@ -407,18 +415,7 @@ function renderLobby(){
   $('pcount').textContent=ids.filter(id=>online.has(id)).length+' / '+MAX_PLAYERS;
   const s=M.settings,h=isHost();
   $('setwrap').classList.toggle('locked',!h);
-  const seg=(id,val)=>document.querySelectorAll(`#${id} button`).forEach(b=>{b.setAttribute('aria-pressed',b.dataset.v===String(val));b.disabled=!h&&b.dataset.v!==String(val)});
-  seg('rtype',s.pub?1:0);seg('diff',s.diff||'medium');seg('wlang',s.lang||'en');
-  $('rtdesc').textContent=T(s.pub?'pubDesc':'privDesc');
-  $('diffdesc').textContent=T((s.diff||'medium')+'Desc');
-  const allOn=CATS.every(k=>s.cats.includes(k));
-  $('cats').innerHTML=`<button class="all" data-k="__all" aria-pressed="${allOn}"${h?'':' disabled'}>${esc(T('all'))}</button>`+CATS.map(k=>`<button data-k="${k}" aria-pressed="${s.cats.includes(k)}"${h?'':' disabled'}>${esc(catName(k))}</button>`).join('');
-  $('catn').textContent=s.cats.length+' '+T('selected');
-  $('custhint').hidden=!s.cats.includes('custom');
-  if(document.activeElement!==$('time'))$('time').value=s.time||80;
-  $('time').disabled=!h||!s.time;$('unl').checked=!s.time;$('unl').disabled=!h;
-  $('timev').textContent=s.time?(s.time+(ui==='ar'?' ث':'s')):T('unlimited');
-  $('turnsv').textContent=s.turns||2;$('tminus').disabled=!h;$('tplus').disabled=!h;
+  patchSettings(s,h);
   $('startBtn').hidden=!h;
   if(h){const n=activeIds().length;$('startBtn').disabled=n<2||!s.cats.length;if(!$('lmsg').classList.contains('err'))msg($('lmsg'),n<2?T('needTwo'):!s.cats.length?T('needCat'):'')}
   else msg($('lmsg'),T('waitHost'));
@@ -428,16 +425,59 @@ function saveSet(p,wait){
   if(!isHost())return;Object.assign(pend,p);M={...M,settings:{...M.settings,...p}};renderLobby();
   clearTimeout(setT);setT=setTimeout(()=>{const x=pend;pend={};update(r(base()+'/meta/settings'),x).catch(wErr)},wait||0);
 }
-$('rtype').addEventListener('click',e=>{const b=e.target.closest('button');if(b)saveSet({pub:b.dataset.v==='1'})});
-$('diff').addEventListener('click',e=>{const b=e.target.closest('button');if(b)saveSet({diff:b.dataset.v})});
-$('wlang').addEventListener('click',e=>{const b=e.target.closest('button');if(b)saveSet({lang:b.dataset.v})});
-$('cats').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
-  if(b.dataset.k==='__all'){const allOn=CATS.every(k=>M.settings.cats.includes(k));saveSet({cats:allOn?[]:CATS.slice()});return}
-  const c=new Set(M.settings.cats);c.has(b.dataset.k)?c.delete(b.dataset.k):c.add(b.dataset.k);saveSet({cats:CATS.filter(k=>c.has(k))})});
-$('time').addEventListener('input',()=>saveSet({time:+$('time').value},400));
-$('unl').addEventListener('change',()=>saveSet({time:$('unl').checked?0:(+$('time').value||80)}));
-$('tminus').addEventListener('click',()=>saveSet({turns:Math.max(1,(M.settings.turns||2)-1)}));
-$('tplus').addEventListener('click',()=>saveSet({turns:Math.min(10,(M.settings.turns||2)+1)}));
+function groupsHTML(){
+  const byG={};for(const k of CATS)(byG[grp(k)]=byG[grp(k)]||[]).push(k);
+  const order=[...Object.keys(GROUPS),...Object.keys(byG).filter(g=>!GROUPS[g])];
+  return order.filter(g=>byG[g]).map(g=>`<div class="cgroup"><button class="ghead" data-g="${esc(g)}"><b>${esc(L2(GROUPS[g]||[g,g]))}</b><span data-gn="${esc(g)}"></span></button><div class="chips">${byG[g].map(k=>`<button data-k="${esc(k)}">${esc(catName(k))}</button>`).join('')}</div></div>`).join('');
+}
+function buildSettings(){
+  $('setlist').innerHTML=ROOM_SETTINGS.map((st,i)=>{
+    const lab=`<div class="t"><b>${esc(L2(st.label))}</b><span data-sv></span></div>`;
+    if(st.type==='seg')return `<div data-si="${i}">${lab}<div class="seg">${st.options.map((o,j)=>`<button data-o="${j}">${esc(L2(o.name))}</button>`).join('')}</div><p class="desc" data-sn></p></div>`;
+    if(st.type==='step')return `<div data-si="${i}">${lab}<div class="step"><button data-d="-1" aria-label="minus">−</button><b data-sb></b><button data-d="1" aria-label="plus">+</button></div></div>`;
+    if(st.type==='time')return `<div data-si="${i}">${lab}<input type="range" min="${st.min}" max="${st.max}" step="${st.step||10}" data-sr aria-label="${esc(L2(st.label))}"><label class="sw"><input type="checkbox" data-su><span>${esc(T('unlimited'))}</span></label></div>`;
+    if(st.type==='cats')return `<div data-si="${i}">${lab}<div class="chips"><button class="all" data-k="__all">${esc(T('all'))}</button></div>${groupsHTML()}<p class="desc" data-sc>${esc(T('customHint'))}</p></div>`;
+    return '';
+  }).join('');
+  if(M&&code)patchSettings(M.settings,isHost());
+}
+const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+function patchSettings(sv,h){
+  document.querySelectorAll('#setlist [data-si]').forEach(el=>{
+    const st=ROOM_SETTINGS[+el.dataset.si],v=getS(sv,st.key);
+    if(st.type==='seg'){
+      el.querySelectorAll('[data-o]').forEach(b=>{const on=same(st.options[+b.dataset.o].value,v);b.setAttribute('aria-pressed',on);b.disabled=!h&&!on});
+      const o=st.options.find(o=>same(o.value,v));el.querySelector('[data-sn]').textContent=o&&o.note?L2(o.note):'';
+    }else if(st.type==='step'){el.querySelector('[data-sb]').textContent=v;el.querySelectorAll('[data-d]').forEach(b=>b.disabled=!h)}
+    else if(st.type==='time'){
+      const rg=el.querySelector('[data-sr]'),u=el.querySelector('[data-su]');
+      if(document.activeElement!==rg)rg.value=v||st.default;rg.disabled=!h||!v;u.checked=!v;u.disabled=!h;
+      el.querySelector('[data-sv]').textContent=v?(v+(ui==='ar'?' ث':'s')):T('unlimited');
+    }else if(st.type==='cats'){
+      const c=arr(v),allOn=CATS.every(k=>c.includes(k));
+      el.querySelectorAll('[data-k]').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.k==='__all'?allOn:c.includes(b.dataset.k));b.disabled=!h});
+      el.querySelectorAll('[data-g]').forEach(b=>b.disabled=!h);
+      el.querySelectorAll('[data-gn]').forEach(sp=>{const ks=CATS.filter(k=>grp(k)===sp.dataset.gn);sp.textContent=ks.filter(k=>c.includes(k)).length+'/'+ks.length});
+      el.querySelector('[data-sv]').textContent=c.length+' '+T('selected');
+      el.querySelector('[data-sc]').hidden=!c.some(isCustom);
+    }
+  });
+}
+$('setlist').addEventListener('click',e=>{
+  const el=e.target.closest('[data-si]'),b=e.target.closest('button');if(!el||!b||!M)return;
+  const st=ROOM_SETTINGS[+el.dataset.si];
+  if(st.type==='seg'&&b.dataset.o!=null)saveSet({[st.key]:st.options[+b.dataset.o].value});
+  else if(st.type==='step'&&b.dataset.d){const v=(+getS(M.settings,st.key)||st.default)+(+b.dataset.d);saveSet({[st.key]:Math.min(st.max,Math.max(st.min,v))})}
+  else if(st.type==='cats'){
+    const c=new Set(arr(getS(M.settings,st.key)));
+    if(b.dataset.k==='__all'){saveSet({[st.key]:CATS.every(k=>c.has(k))?[]:CATS.slice()});return}
+    if(b.dataset.g){const ks=CATS.filter(k=>grp(k)===b.dataset.g),all=ks.every(k=>c.has(k));ks.forEach(k=>all?c.delete(k):c.add(k))}
+    else if(b.dataset.k){c.has(b.dataset.k)?c.delete(b.dataset.k):c.add(b.dataset.k)}
+    saveSet({[st.key]:CATS.filter(k=>c.has(k))});
+  }
+});
+$('setlist').addEventListener('input',e=>{const el=e.target.closest('[data-si]');if(!el||!e.target.matches('[data-sr]'))return;saveSet({[ROOM_SETTINGS[+el.dataset.si].key]:+e.target.value},400)});
+$('setlist').addEventListener('change',e=>{const el=e.target.closest('[data-si]');if(!el||!e.target.matches('[data-su]'))return;const st=ROOM_SETTINGS[+el.dataset.si];saveSet({[st.key]:e.target.checked?0:(+el.querySelector('[data-sr]').value||st.default)})});
 function copyText(t,ok){
   const fail=()=>{$('linktxt').textContent=t;$('linktxt').hidden=false};
   try{navigator.clipboard.writeText(t).then(()=>{toast(ok);$('linktxt').textContent=t;$('linktxt').hidden=false},fail)}catch(e){fail()}
@@ -491,7 +531,7 @@ function nextTurn(d,n,afterDrawer){
   draws[pick]=(draws[pick]||0)+1;
   const cats=arr(d.settings.cats);const cat=cats[Math.random()*cats.length|0];
   const start=now()+(n===1?2500:5000),tm=d.settings.time||0;
-  if(cat==='custom')return {turn:{n,drawer:pick,word:'',wk:'',cat:'custom',choosing:true,start,end:0},draws,used:arr(d.used)};
+  if(isCustom(cat))return {turn:{n,drawer:pick,word:'',wk:'',cat,choosing:true,start,end:0},draws,used:arr(d.used)};
   const x=pickWord(d.settings,arr(d.used),[cat]);
   return {turn:{n,drawer:pick,word:x.text,wk:x.k,cat:x.cat,choosing:false,start,end:tm?start+tm*1000:0},draws,used:x.used};
 }
@@ -535,8 +575,8 @@ function chooseWord(word,cat,wk,used){
     return {...d,used:used||arr(d.used),turn:{...d.turn,word,cat,wk:wk||'',choosing:false,start:t,end:tm?t+tm*1000:0}};
   }).catch(wErr);
 }
-$('chform').addEventListener('submit',e=>{e.preventDefault();const v=$('chinp').value.trim().replace(/\s+/g,' ').slice(0,30);if(!v){$('chinp').focus();return}$('chinp').value='';chooseWord(v,'custom','')});
-$('chcat').addEventListener('click',()=>{if(!M)return;const x=pickWord(M.settings,M.used,M.settings.cats.filter(k=>k!=='custom'));chooseWord(x.text,x.cat,x.k,x.used)});
+$('chform').addEventListener('submit',e=>{e.preventDefault();const v=$('chinp').value.trim().replace(/\s+/g,' ').slice(0,30);if(!v){$('chinp').focus();return}$('chinp').value='';chooseWord(v,M.turn.cat||'custom','')});
+$('chcat').addEventListener('click',()=>{if(!M)return;const x=pickWord(M.settings,M.used,M.settings.cats.filter(k=>!isCustom(k)));chooseWord(x.text,x.cat,x.k,x.used)});
 $('toLobby').addEventListener('click',()=>{
   if(!isHost())return;
   tx(d=>({...d,phase:'lobby',order:null,draws:null,scores:null,turn:null,last:null,vote:null,lastVote:null,allow:null,aliveAt:now()})).then(()=>{remove(r(base()+'/guesses')).catch(()=>{});remove(r(base()+'/board')).catch(()=>{})}).catch(wErr);
@@ -576,7 +616,7 @@ function resolveVote(){
     const res={id:v.id,wk:v.wk,word:v.word,res:blocked?'b':'k',who:vs.concat(d.turn.drawer)};
     if(blocked){
       const start=now()+3000,tm=d.settings.time||0;
-      const cats=arr(d.settings.cats).filter(k=>k!=='custom');
+      const cats=arr(d.settings.cats).filter(k=>!isCustom(k));
       const x=pickWord(d.settings,arr(d.used),cats.length?cats:[d.turn.cat],[v.wk]);
       return {...d,vote:null,lastVote:res,used:x.used,last:{kind:'block',word:v.word,cat:v.cat,drawer:d.turn.drawer},
         turn:{n:d.turn.n+1,drawer:d.turn.drawer,word:x.text,wk:x.k,cat:x.cat,choosing:false,voted:true,start,end:tm?start+tm*1000:0}};
