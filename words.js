@@ -48,19 +48,42 @@ export const ROOM_SETTINGS = [
   { key: 'turns', type: 'step', label: ['Turns per player', 'عدد الأدوار لكل لاعب'], default: 2, min: 1, max: 10 }
 ];
 
-// 5) LEVEL_TITLES: one title per 10 levels (levels 1–9, 10–19, … 90–99, 100). English, Arabic.
+// 5) LEVEL_TITLES: one title per 10 levels (levels 1–9, 10–19, … 90–99, 100).
+//    Each line: English title, Arabic title, English description, Arabic description.
 export const LEVEL_TITLES = [
-  ['Scribbler',    'مُخربِش'],          // 1–9
-  ['Doodler',      'رسّام صغير'],       // 10–19
-  ['Sketcher',     'مُخطِّط'],          // 20–29
-  ['Artist',       'فنان'],             // 30–39
-  ['Painter',      'رسّام'],            // 40–49
-  ['Illustrator',  'رسّام محترف'],      // 50–59
-  ['Virtuoso',     'مبدع'],             // 60–69
-  ['Master',       'أستاذ'],            // 70–79
-  ['Genius',       'عبقري'],            // 80–89
-  ['Legend',       'أسطورة'],           // 90–99
-  ['Grand Master', 'الأستاذ الكبير']    // 100
+  ['Scribbler', 'رسّام على طاولة مدرسة',
+   'You draw on everything, even your school desk. Every artist starts here!',
+   'ترسم على أي شي، حتى طاولة المدرسة. كل الرسّامين بدوا من هني!'],          // 1–9
+  ['Doodler', 'رسّام على محوّل',
+   'Your art is out on the street now, on the electric boxes. People are starting to notice.',
+   'رسمك طلع للشارع وصار على المحوّلات. الناس بدت تنتبه لك.'],               // 10–19
+  ['Sketcher', 'رسّام مشهور',
+   'People know your name now, and your drawings get shared everywhere.',
+   'الناس صارت تعرف اسمك، ورسماتك تنتشر بكل مكان.'],                        // 20–29
+  ['Artist', 'رسّام يسوي دعايات',
+   'Shops pay you to paint their ads. Your drawing makes money now!',
+   'المحلات تدفع لك عشان ترسم دعاياتهم. رسمك صار يجيب فلوس!'],               // 30–39
+  ['Painter', 'رسّام وعنده متحف',
+   'You have your own museum, full of your paintings.',
+   'صار عندك متحف خاص فيك، مليان بلوحاتك.'],                                // 40–49
+  ['Master', 'رسّام يوقّع للمعجبين',
+   'Fans line up just to get your autograph.',
+   'المعجبين واقفين طابور ينتظرون توقيعك.'],                                // 50–59
+  ['Legend', 'أسطورة خالدة',
+   'Your name will live forever in the world of art.',
+   'اسمك بيبقى للأبد في عالم الرسم.'],                                      // 60–69
+  ['Master Thief', 'لص محترف',
+   'You can copy any famous painting perfectly. Even museums can\'t tell the difference!',
+   'صرت تقلّد أي لوحة مشهورة بالضبط، حتى المتاحف ما تفرّق!'],                // 70–79
+  ['Leonardo da Vinci', 'ليوناردو دافنشي',
+   'The Mona Lisa smiles at you just because you walked past her.',
+   'الموناليزا تبتسم لك وأنت بس تمر جدامها.'],                                   // 80–89
+  ['Van Gogh', 'فان غوخ',
+   'Your paintings sell for millions, and you still say "meh, just scribbles".',
+   'لوحاتك تنباع بالملايين، وأنت للحين تقول "عادي، شخابيط".'],                              // 90–99
+  ['Picasso', 'بيكاسو',
+   'Nose on top, eyes at the bottom, and you call it art… and they believe you! You beat the game.',
+   'خشمك فوق وعيونك تحت وتسميها فن… وصدقوك! ختمت اللعبة.']                   // 100
 ];
 
 // 6) BAD_WORDS: hidden as *** in room chat and messages, and not allowed in usernames.

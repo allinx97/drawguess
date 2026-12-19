@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Draw & Guess server rules</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#121316);--ink:light-dark(#16171b,#f2f3f5);--blue:#2f5bff;--panel:light-dark(#f4f5f7,#1b1d22)}
+
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,sans-serif;padding:20px 16px;max-width:760px;margin-inline:auto}
+h1{font-size:32px;line-height:1.05;margin:0 0 8px}
+ol{padding-inline-start:22px}
+button{font:inherit;font-size:22px;font-weight:700;width:100%;min-height:72px;border:0;border-radius:16px;background:var(--blue);color:#fff;cursor:pointer;margin:12px 0}
+button.ok{background:#2fbf71}
+textarea{width:100%;height:50vh;font:13px/1.4 ui-monospace,monospace;background:var(--panel);color:var(--ink);border:1px solid #8884;border-radius:12px;padding:10px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<h1>Draw &amp; Guess server rules</h1>
+<ol><li>Tap the blue button.</li><li>Go to Firebase → Realtime Database → Rules.</li><li>Delete everything there, paste, and tap Publish.</li></ol>
+<button id="cp">Copy rules</button>
+<textarea id="t" readonly>{
+  &quot;rules&quot;: {
+    &quot;users&quot;: {
+      &quot;.read&quot;: &quot;auth != null&quot;,
+      &quot;.indexOn&quot;: [
+        &quot;lower&quot;,
+        &quot;xp&quot;
+      ],
+      &quot;$uid&quot;: {
+        &quot;.write&quot;: &quot;auth != null &amp;&amp; auth.uid === $uid&quot;,
+        &quot;.validate&quot;: &quot;newData.hasChildren([&#x27;name&#x27;, &#x27;lower&#x27;]) &amp;&amp; newData.child(&#x27;name&#x27;).isString() &amp;&amp; newData.child(&#x27;name&#x27;).val().length &gt;= 2 &amp;&amp; newData.child(&#x27;name&#x27;).val().length &lt;= 15 &amp;&amp; (newData.child(&#x27;lower&#x27;).val() !== &#x27;admin&#x27; || auth.token.email === &#x27;u61646d696e@drawguess.app&#x27; || data.child(&#x27;lower&#x27;).val() === &#x27;admin&#x27;)&quot;,
+        &quot;xp&quot;: {
+          &quot;.validate&quot;: &quot;newData.isNumber() &amp;&amp; newData.val() &gt;= 0 &amp;&amp; ((!data.exists() &amp;&amp; newData.val() &lt;= 1020) || (data.exists() &amp;&amp; newData.val() &lt;= data.val() + 1020)) &amp;&amp; (newData.val() === data.val() || (newData.parent().child(&#x27;xpAt&#x27;).val() === now &amp;&amp; (!data.parent().child(&#x27;xpAt&#x27;).exists() || data.parent().child(&#x27;xpAt&#x27;).val() &lt; now - 20000)))&quot;
+        },
+        &quot;xpAt&quot;: {
+          &quot;.validate&quot;: &quot;newData.isNumber()&quot;
+        },
+        &quot;stats&quot;: {
+          &quot;likes&quot;: {
+            &quot;.write&quot;: &quot;auth != null&quot;,
+            &quot;.validate&quot;: &quot;newData.isNumber() &amp;&amp; ((!data.exists() &amp;&amp; newData.val() === 1) || newData.val() === data.val() + 1)&quot;
+          },
+          &quot;$k&quot;: {
+            &quot;.validate&quot;: &quot;newData.isNumber() &amp;&amp; newData.val() &gt;= 0&quot;
+          }
+        },
+        &quot;likesClaimed&quot;: {
+          &quot;.validate&quot;: &quot;newData.isNumber() &amp;&amp; newData.val() &gt;= 0 &amp;&amp; newData.val() &lt;= newData.parent().child(&#x27;stats&#x27;).child(&#x27;likes&#x27;).val()&quot;
+        }
+      }
+    },
+    &quot;presence&quot;: {
+      &quot;$code&quot;: {
+        &quot;.read&quot;: &quot;auth != null&quot;,
+        &quot;$uid&quot;: {
+          &quot;.write&quot;: &quot;auth != null &amp;&amp; auth.uid === $uid&quot;
+        }
+      }
+    },
+    &quot;invites&quot;: {
+      &quot;$uid&quot;: {
+        &quot;.read&quot;: &quot;auth != null &amp;&amp; auth.uid === $uid&quot;,
+        &quot;$code&quot;: {
+          &quot;.write&quot;: &quot;auth != null &amp;&amp; (newData.exists() ? (newData.child(&#x27;from&#x27;).val() === auth.uid &amp;&amp; !root.child(&#x27;blocks&#x27;).child($uid).child(auth.uid).exists()) : (auth.uid === $uid || data.child(&#x27;from&#x27;).val() === auth.uid))&quot;
+        }
+      }
+    },
+    &quot;lobbies&quot;: {
+      &quot;.read&quot;: &quot;auth != null&quot;,
+      &quot;.indexOn&quot;: [
+        &quot;open&quot;
+      ],
+      &quot;$code&quot;: {
+        &quot;.write&quot;: &quot;auth != null &amp;&amp; (root.child(&#x27;rooms&#x27;).child($code).child(&#x27;meta/hostId&#x27;).val() === auth.uid || (!newData.exists() &amp;&amp; (!root.child(&#x27;rooms&#x27;).child($code).child(&#x27;meta&#x27;).exists() || root.child(&#x27;rooms&#x27;).child($code).child(&#x27;meta/aliveAt&#x27;).val() &lt; now - 180000)))&quot;
+      }
+    },
+    &quot;rooms&quot;: {
+      &quot;$code&quot;: {
+        &quot;.read&quot;: &quot;auth != null&quot;,
+        &quot;.write&quot;: &quot;auth != null &amp;&amp; !newData.exists() &amp;&amp; (!root.child(&#x27;presence&#x27;).child($code).exists() || data.child(&#x27;meta/aliveAt&#x27;).val() &lt; now - 180000)&quot;,
+        &quot;meta&quot;: {
+          &quot;.write&quot;: &quot;auth != null &amp;&amp; ((!data.exists() &amp;&amp; newData.child(&#x27;hostId&#x27;).val() === auth.uid) || (data.exists() &amp;&amp; (data.child(&#x27;hostId&#x27;).val() === auth.uid || data.child(&#x27;turn/drawer&#x27;).val() === auth.uid || !root.child(&#x27;presence&#x27;).child($code).child(data.child(&#x27;hostId&#x27;).val()).exists() || data.child(&#x27;aliveAt&#x27;).val() &lt; now - 180000)))&quot;
+        },
+        &quot;players&quot;: {
+          &quot;$uid&quot;: {
+            &quot;.write&quot;: &quot;auth != null &amp;&amp; auth.uid === $uid&quot;
+          }
+        },
+        &quot;requests&quot;: {
+          &quot;$uid&quot;: {
+            &quot;.write&quot;: &quot;auth != null &amp;&amp; (auth.uid === $uid || data.parent().parent().child(&#x27;meta/hostId&#x27;).val() === auth.uid)&quot;
+          }
+        },
+        &quot;votes&quot;: {
+          &quot;.write&quot;: &quot;auth != null &amp;&amp; (data.parent().child(&#x27;meta/turn/drawer&#x27;).val() === auth.uid || data.parent().child(&#x27;meta/hostId&#x27;).val() === auth.uid)&quot;,
+          &quot;$uid&quot;: {
+            &quot;.write&quot;: &quot;auth != null &amp;&amp; auth.uid === $uid&quot;
+          }
+        },
+        &quot;board&quot;: {
+          &quot;.write&quot;: &quot;auth != null &amp;&amp; (data.parent().child(&#x27;meta/turn/drawer&#x27;).val() === auth.uid || data.parent().child(&#x27;meta/hostId&#x27;).val() === auth.uid)&quot;
+        },
+        &quot;guesses&quot;: {
+          &quot;.write&quot;: &quot;auth != null &amp;&amp; (data.parent().child(&#x27;meta/turn/drawer&#x27;).val() === auth.uid || data.parent().child(&#x27;meta/hostId&#x27;).val() === auth.uid)&quot;,
+          &quot;$g&quot;: {
+            &quot;.write&quot;: &quot;auth != null &amp;&amp; !data.exists() &amp;&amp; newData.child(&#x27;uid&#x27;).val() === auth.uid&quot;,
+            &quot;.validate&quot;: &quot;newData.child(&#x27;text&#x27;).isString() &amp;&amp; newData.child(&#x27;text&#x27;).val().length &lt;= 40&quot;
+          }
+        },
+        &quot;chat&quot;: {
+          &quot;.write&quot;: &quot;auth != null &amp;&amp; data.parent().child(&#x27;meta/hostId&#x27;).val() === auth.uid&quot;,
+          &quot;$m&quot;: {
+            &quot;.write&quot;: &quot;auth != null &amp;&amp; !data.exists() &amp;&amp; newData.child(&#x27;uid&#x27;).val() === auth.uid&quot;,
+            &quot;.validate&quot;: &quot;newData.child(&#x27;text&#x27;).isString() &amp;&amp; newData.child(&#x27;text&#x27;).val().length &lt;= 150 &amp;&amp; !newData.child(&#x27;text&#x27;).val().matches(/(https?:|www\\.)/i)&quot;
+          }
+        },
+        &quot;likes&quot;: {
+          &quot;.write&quot;: &quot;auth != null &amp;&amp; data.parent().child(&#x27;meta/hostId&#x27;).val() === auth.uid&quot;,
+          &quot;$n&quot;: {
+            &quot;$uid&quot;: {
+              &quot;.write&quot;: &quot;auth != null &amp;&amp; auth.uid === $uid&quot;,
+              &quot;.validate&quot;: &quot;newData.val() === 1 || newData.val() === -1&quot;
+            }
+          }
+        }
+      }
+    },
+    &quot;online&quot;: {
+      &quot;.read&quot;: &quot;auth != null&quot;,
+      &quot;$uid&quot;: {
+        &quot;.write&quot;: &quot;auth != null &amp;&amp; auth.uid === $uid&quot;
+      }
+    },
+    &quot;friendReq&quot;: {
+      &quot;$to&quot;: {
+        &quot;.read&quot;: &quot;auth != null &amp;&amp; auth.uid === $to&quot;,
+        &quot;$from&quot;: {
+          &quot;.read&quot;: &quot;auth != null &amp;&amp; auth.uid === $from&quot;,
+          &quot;.write&quot;: &quot;auth != null &amp;&amp; ((auth.uid === $from &amp;&amp; $from !== $to &amp;&amp; (!newData.exists() || !root.child(&#x27;blocks&#x27;).child($to).child($from).exists())) || (auth.uid === $to &amp;&amp; !newData.exists()))&quot;,
+          &quot;.validate&quot;: &quot;newData.hasChildren([&#x27;name&#x27;, &#x27;at&#x27;])&quot;
+        }
+      }
+    },
+    &quot;friends&quot;: {
+      &quot;$uid&quot;: {
+        &quot;.read&quot;: &quot;auth != null &amp;&amp; (auth.uid === $uid || auth.token.email === &#x27;u61646d696e@drawguess.app&#x27;)&quot;,
+        &quot;$fid&quot;: {
+          &quot;.write&quot;: &quot;auth != null &amp;&amp; ((auth.uid === $uid &amp;&amp; (!newData.exists() || root.child(&#x27;friendReq&#x27;).child($uid).child($fid).exists())) || (auth.uid === $fid &amp;&amp; (!newData.exists() || root.child(&#x27;friendReq&#x27;).child($fid).child($uid).exists())))&quot;,
+          &quot;.validate&quot;: &quot;newData.hasChildren([&#x27;name&#x27;, &#x27;at&#x27;])&quot;
+        }
+      }
+    },
+    &quot;blocks&quot;: {
+      &quot;$uid&quot;: {
+        &quot;.read&quot;: &quot;auth != null &amp;&amp; auth.uid === $uid&quot;,
+        &quot;.write&quot;: &quot;auth != null &amp;&amp; auth.uid === $uid&quot;
+      }
+    },
+    &quot;dms&quot;: {
+      &quot;$cid&quot;: {
+        &quot;.read&quot;: &quot;auth != null &amp;&amp; (($cid.beginsWith(auth.uid + &#x27;_&#x27;) || $cid.endsWith(&#x27;_&#x27; + auth.uid)) || auth.token.email === &#x27;u61646d696e@drawguess.app&#x27;)&quot;,
+        &quot;msgs&quot;: {
+          &quot;$m&quot;: {
+            &quot;.write&quot;: &quot;auth != null &amp;&amp; ($cid.beginsWith(auth.uid + &#x27;_&#x27;) || $cid.endsWith(&#x27;_&#x27; + auth.uid)) &amp;&amp; ((!data.exists() &amp;&amp; newData.child(&#x27;uid&#x27;).val() === auth.uid &amp;&amp; !root.child(&#x27;blocks&#x27;).child($cid.replace(auth.uid, &#x27;&#x27;).replace(&#x27;_&#x27;, &#x27;&#x27;)).child(auth.uid).exists()) || (data.exists() &amp;&amp; !newData.exists() &amp;&amp; data.child(&#x27;uid&#x27;).val() === auth.uid))&quot;,
+            &quot;.validate&quot;: &quot;newData.hasChildren([&#x27;uid&#x27;, &#x27;text&#x27;, &#x27;at&#x27;]) &amp;&amp; newData.child(&#x27;text&#x27;).isString() &amp;&amp; newData.child(&#x27;text&#x27;).val().length &gt;= 1 &amp;&amp; newData.child(&#x27;text&#x27;).val().length &lt;= 300 &amp;&amp; !newData.child(&#x27;text&#x27;).val().matches(/(https?:|www\\.)/i)&quot;
+          }
+        }
+      }
+    },
+    &quot;userChats&quot;: {
+      &quot;$uid&quot;: {
+        &quot;.read&quot;: &quot;auth != null &amp;&amp; (auth.uid === $uid || auth.token.email === &#x27;u61646d696e@drawguess.app&#x27;)&quot;,
+        &quot;$cid&quot;: {
+          &quot;.write&quot;: &quot;auth != null &amp;&amp; (auth.uid === $uid || (($cid.beginsWith(auth.uid + &#x27;_&#x27;) || $cid.endsWith(&#x27;_&#x27; + auth.uid)) &amp;&amp; ($cid.beginsWith($uid + &#x27;_&#x27;) || $cid.endsWith(&#x27;_&#x27; + $uid)) &amp;&amp; !root.child(&#x27;blocks&#x27;).child($uid).child(auth.uid).exists()))&quot;
+        }
+      }
+    },
+    &quot;reports&quot;: {
+      &quot;.read&quot;: &quot;auth.token.email === &#x27;u61646d696e@drawguess.app&#x27;&quot;,
+      &quot;$r&quot;: {
+        &quot;.write&quot;: &quot;auth != null &amp;&amp; ((!data.exists() &amp;&amp; newData.child(&#x27;from&#x27;).val() === auth.uid) || auth.token.email === &#x27;u61646d696e@drawguess.app&#x27;)&quot;,
+        &quot;.validate&quot;: &quot;newData.hasChildren([&#x27;from&#x27;, &#x27;about&#x27;, &#x27;at&#x27;]) &amp;&amp; (!newData.child(&#x27;text&#x27;).exists() || (newData.child(&#x27;text&#x27;).isString() &amp;&amp; newData.child(&#x27;text&#x27;).val().length &lt;= 500))&quot;
+      }
+    },
+    &quot;suggestions&quot;: {
+      &quot;.read&quot;: &quot;auth.token.email === &#x27;u61646d696e@drawguess.app&#x27;&quot;,
+      &quot;$s&quot;: {
+        &quot;.write&quot;: &quot;auth != null &amp;&amp; ((!data.exists() &amp;&amp; newData.child(&#x27;from&#x27;).val() === auth.uid) || auth.token.email === &#x27;u61646d696e@drawguess.app&#x27;)&quot;,
+        &quot;.validate&quot;: &quot;newData.hasChildren([&#x27;from&#x27;, &#x27;text&#x27;, &#x27;at&#x27;]) &amp;&amp; newData.child(&#x27;text&#x27;).isString() &amp;&amp; newData.child(&#x27;text&#x27;).val().length &lt;= 2500&quot;
+      }
+    },
+    &quot;stats&quot;: {
+      &quot;.read&quot;: &quot;auth.token.email === &#x27;u61646d696e@drawguess.app&#x27;&quot;,
+      &quot;$k&quot;: {
+        &quot;.write&quot;: &quot;auth != null &amp;&amp; (newData.exists() || auth.token.email === &#x27;u61646d696e@drawguess.app&#x27;)&quot;,
+        &quot;.validate&quot;: &quot;newData.isNumber() &amp;&amp; ((!data.exists() &amp;&amp; newData.val() === 1) || newData.val() === data.val() + 1)&quot;
+      }
+    },
+    &quot;wordStats&quot;: {
+      &quot;.read&quot;: &quot;auth.token.email === &#x27;u61646d696e@drawguess.app&#x27;&quot;,
+      &quot;.write&quot;: &quot;auth.token.email === &#x27;u61646d696e@drawguess.app&#x27;&quot;,
+      &quot;$wk&quot;: {
+        &quot;$f&quot;: {
+          &quot;.write&quot;: &quot;auth != null &amp;&amp; newData.exists()&quot;,
+          &quot;.validate&quot;: &quot;($f === &#x27;g&#x27; || $f === &#x27;n&#x27; || $f === &#x27;b&#x27;) &amp;&amp; newData.isNumber() &amp;&amp; ((!data.exists() &amp;&amp; newData.val() === 1) || newData.val() === data.val() + 1)&quot;
+        }
+      }
+    },
+    &quot;lb&quot;: {
+      &quot;.read&quot;: &quot;auth != null&quot;,
+      &quot;$w&quot;: {
+        &quot;.indexOn&quot;: [
+          &quot;xp&quot;
+        ],
+        &quot;$uid&quot;: {
+          &quot;.write&quot;: &quot;auth != null &amp;&amp; auth.uid === $uid&quot;,
+          &quot;.validate&quot;: &quot;newData.hasChildren([&#x27;name&#x27;, &#x27;xp&#x27;]) &amp;&amp; newData.child(&#x27;xp&#x27;).isNumber() &amp;&amp; newData.child(&#x27;xp&#x27;).val() &gt;= 0 &amp;&amp; ((!data.exists() &amp;&amp; newData.child(&#x27;xp&#x27;).val() &lt;= 1020) || (data.exists() &amp;&amp; newData.child(&#x27;xp&#x27;).val() &lt;= data.child(&#x27;xp&#x27;).val() + 1020)) &amp;&amp; newData.parent().parent().parent().child(&#x27;users&#x27;).child($uid).child(&#x27;xpAt&#x27;).val() === now&quot;
+        }
+      }
+    },
+    &quot;art&quot;: {
+      &quot;.read&quot;: &quot;auth != null&quot;,
+      &quot;$uid&quot;: {
+        &quot;$id&quot;: {
+          &quot;.write&quot;: &quot;auth != null &amp;&amp; (auth.uid === $uid || (auth.token.email === &#x27;u61646d696e@drawguess.app&#x27; &amp;&amp; !newData.exists()))&quot;,
+          &quot;.validate&quot;: &quot;newData.hasChildren([&#x27;img&#x27;, &#x27;at&#x27;]) &amp;&amp; newData.child(&#x27;img&#x27;).isString() &amp;&amp; newData.child(&#x27;img&#x27;).val().length &lt;= 200000 &amp;&amp; newData.child(&#x27;img&#x27;).val().beginsWith(&#x27;data:image/jpeg;base64,&#x27;) &amp;&amp; newData.child(&#x27;at&#x27;).isNumber()&quot;
+        }
+      }
+    },
+    &quot;posts&quot;: {
+      &quot;.read&quot;: &quot;auth != null&quot;,
+      &quot;.indexOn&quot;: [
+        &quot;likes&quot;,
+        &quot;uid&quot;
+      ],
+      &quot;$pid&quot;: {
+        &quot;.write&quot;: &quot;auth != null &amp;&amp; ((!data.exists() &amp;&amp; newData.child(&#x27;uid&#x27;).val() === auth.uid) || (data.exists() &amp;&amp; !newData.exists() &amp;&amp; (data.child(&#x27;uid&#x27;).val() === auth.uid || auth.token.email === &#x27;u61646d696e@drawguess.app&#x27;)))&quot;,
+        &quot;.validate&quot;: &quot;newData.hasChildren([&#x27;uid&#x27;, &#x27;name&#x27;, &#x27;word&#x27;, &#x27;img&#x27;, &#x27;at&#x27;, &#x27;likes&#x27;])&quot;,
+        &quot;img&quot;: {
+          &quot;.validate&quot;: &quot;newData.isString() &amp;&amp; newData.val().length &lt;= 120000 &amp;&amp; newData.val().beginsWith(&#x27;data:image/jpeg;base64,&#x27;)&quot;
+        },
+        &quot;word&quot;: {
+          &quot;.validate&quot;: &quot;newData.isString() &amp;&amp; newData.val().length &lt;= 40&quot;
+        },
+        &quot;likes&quot;: {
+          &quot;.write&quot;: &quot;auth != null&quot;,
+          &quot;.validate&quot;: &quot;newData.isNumber() &amp;&amp; ((!data.exists() &amp;&amp; newData.val() &gt;= 0 &amp;&amp; newData.val() &lt;= 10) || (data.exists() &amp;&amp; newData.val() === data.val() + 1 &amp;&amp; newData.parent().child(&#x27;likers&#x27;).child(auth.uid).exists() &amp;&amp; !data.parent().child(&#x27;likers&#x27;).child(auth.uid).exists()))&quot;
+        },
+        &quot;likers&quot;: {
+          &quot;$u&quot;: {
+            &quot;.write&quot;: &quot;auth != null &amp;&amp; auth.uid === $u &amp;&amp; !data.exists() &amp;&amp; root.child(&#x27;posts&#x27;).child($pid).child(&#x27;uid&#x27;).val() !== auth.uid&quot;,
+            &quot;.validate&quot;: &quot;newData.val() === true&quot;
+          }
+        },
+        &quot;comments&quot;: {
+          &quot;$u&quot;: {
+            &quot;.write&quot;: &quot;auth != null &amp;&amp; auth.uid === $u &amp;&amp; !data.exists() &amp;&amp; root.child(&#x27;posts&#x27;).child($pid).child(&#x27;uid&#x27;).val() !== auth.uid&quot;,
+            &quot;.validate&quot;: &quot;newData.hasChildren([&#x27;name&#x27;, &#x27;text&#x27;, &#x27;at&#x27;]) &amp;&amp; newData.child(&#x27;text&#x27;).isString() &amp;&amp; newData.child(&#x27;text&#x27;).val().length &gt;= 1 &amp;&amp; newData.child(&#x27;text&#x27;).val().length &lt;= 60 &amp;&amp; !newData.child(&#x27;text&#x27;).val().matches(/(https?:|www\\.)/i)&quot;
+          }
+        },
+        &quot;react&quot;: {
+          &quot;$u&quot;: {
+            &quot;.write&quot;: &quot;auth != null &amp;&amp; auth.uid === $u &amp;&amp; root.child(&#x27;posts&#x27;).child($pid).child(&#x27;uid&#x27;).val() !== auth.uid&quot;,
+            &quot;.validate&quot;: &quot;newData.isString() &amp;&amp; newData.val().length &lt;= 4&quot;
+          }
+        }
+      }
+    },
+    &quot;postStrokes&quot;: {
+      &quot;.read&quot;: &quot;auth != null&quot;,
+      &quot;$pid&quot;: {
+        &quot;.write&quot;: &quot;auth != null &amp;&amp; ((!data.exists() &amp;&amp; newData.parent().parent().child(&#x27;posts&#x27;).child($pid).child(&#x27;uid&#x27;).val() === auth.uid) || (!newData.exists() &amp;&amp; data.exists() &amp;&amp; (root.child(&#x27;posts&#x27;).child($pid).child(&#x27;uid&#x27;).val() === auth.uid || !root.child(&#x27;posts&#x27;).child($pid).exists())))&quot;,
+        &quot;.validate&quot;: &quot;newData.isString() &amp;&amp; newData.val().length &lt;= 80000&quot;
+      }
+    },
+    &quot;drafts&quot;: {
+      &quot;$uid&quot;: {
+        &quot;.read&quot;: &quot;auth != null&quot;,
+        &quot;$pid&quot;: {
+          &quot;.write&quot;: &quot;auth != null &amp;&amp; auth.uid === $uid&quot;,
+          &quot;.validate&quot;: &quot;newData.isNumber()&quot;
+        }
+      }
+    },
+    &quot;lbArt&quot;: {
+      &quot;.read&quot;: &quot;auth != null&quot;,
+      &quot;$w&quot;: {
+        &quot;.indexOn&quot;: &quot;.value&quot;,
+        &quot;$pid&quot;: {
+          &quot;.write&quot;: &quot;auth != null &amp;&amp; newData.exists()&quot;,
+          &quot;.validate&quot;: &quot;newData.isNumber() &amp;&amp; ((!data.exists() &amp;&amp; newData.val() &gt;= 1 &amp;&amp; newData.val() &lt;= 10 &amp;&amp; newData.parent().parent().parent().child(&#x27;posts&#x27;).child($pid).child(&#x27;uid&#x27;).val() === auth.uid &amp;&amp; !root.child(&#x27;posts&#x27;).child($pid).exists()) || (((!data.exists() &amp;&amp; newData.val() === 1) || (data.exists() &amp;&amp; newData.val() === data.val() + 1)) &amp;&amp; newData.parent().parent().parent().child(&#x27;posts&#x27;).child($pid).child(&#x27;likers&#x27;).child(auth.uid).exists() &amp;&amp; !root.child(&#x27;posts&#x27;).child($pid).child(&#x27;likers&#x27;).child(auth.uid).exists()))&quot;
+        }
+      }
+    },
+    &quot;notifs&quot;: {
+      &quot;$uid&quot;: {
+        &quot;.read&quot;: &quot;auth != null &amp;&amp; auth.uid === $uid&quot;,
+        &quot;$id&quot;: {
+          &quot;.write&quot;: &quot;auth != null &amp;&amp; ((!data.exists() &amp;&amp; newData.child(&#x27;from&#x27;).val() === auth.uid &amp;&amp; $uid !== auth.uid &amp;&amp; !root.child(&#x27;blocks&#x27;).child($uid).child(auth.uid).exists()) || auth.uid === $uid)&quot;,
+          &quot;.validate&quot;: &quot;newData.hasChildren([&#x27;type&#x27;, &#x27;from&#x27;, &#x27;at&#x27;])&quot;
+        }
+      }
+    }
+  }
+}</textarea>
+<script>{
+const b=document.getElementById('cp'),t=document.getElementById('t');
+b.addEventListener('click',async()=>{
+  try{await navigator.clipboard.writeText(t.value);b.textContent='Copied ✓';b.className='ok'}
+  catch(e){t.focus();t.select();t.setSelectionRange(0,t.value.length);try{document.execCommand('copy');b.textContent='Copied ✓';b.className='ok'}catch(x){b.textContent='Text selected: tap Copy'}}
+});
+}</script>
+</body></html>
