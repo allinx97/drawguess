@@ -16,7 +16,7 @@
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.45 Rubik,system-ui,sans-serif;overscroll-behavior:none}
 body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 button,input,textarea{font:inherit;color:inherit}
-button{cursor:pointer;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--panel);padding:0 16px;font-weight:500}
+button{cursor:pointer;touch-action:manipulation;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--panel);padding:0 16px;font-weight:500}
 button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 button:disabled{opacity:.45;cursor:default}
 .pri{background:var(--blue);border-color:var(--blue);color:#fff}
@@ -191,8 +191,18 @@ input[type=range]{padding:0;border:0;accent-color:var(--blue);height:32px}
 .sz i{display:block;border-radius:50%;background:currentColor}
 .glist{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;min-height:40px;align-items:center}
 .glist button{flex:none;border-radius:999px;min-height:36px;font-size:14px;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.glist button small{color:var(--mute);margin-inline-start:4px}
+.glist button small{color:#fff;opacity:.8;margin-inline-start:4px}
 .glist .note{white-space:nowrap}
+.glist button.armed,.pops button.armed{box-shadow:0 0 0 3px var(--green);animation:none!important;opacity:1!important}
+.glist button.ok,.pops button.ok{background:var(--green)!important;border-color:var(--green)!important;color:#fff!important;animation:none!important;opacity:1!important}
+.glist button.ok small,.pops button.ok small{color:#fff;opacity:.85}
+.undobar{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);background:var(--green);color:#fff;border-radius:999px;padding:6px 6px 6px 14px;display:flex;align-items:center;gap:10px;font-weight:700;max-width:92%;overflow:hidden;box-shadow:0 6px 20px rgba(0,0,0,.2);animation:pop .25s ease-out}
+.undobar .ck{font-size:20px}
+.undobar span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.undobar button{background:#fff;color:#16171b;border:0;border-radius:999px;min-height:36px;padding:0 14px;flex:none}
+.undobar i{position:absolute;left:0;bottom:0;height:3px;background:rgba(255,255,255,.8);width:100%;transform-origin:left;animation:shrink 3s linear forwards}
+@keyframes shrink{to{transform:scaleX(0)}}
+#confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:9}
 .grow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;position:relative}
 .cool{position:absolute;left:0;bottom:-4px;height:3px;background:var(--blue);border-radius:3px;width:0}
 .mine{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;min-height:28px}
@@ -209,6 +219,7 @@ input[type=range]{padding:0;border:0;accent-color:var(--blue);height:32px}
     <canvas id="cv"></canvas>
     <div class="pops" id="pops"></div>
     <div class="votebar" id="votebar" hidden></div>
+    <div class="undobar" id="undobar" hidden><span class="ck">✓</span><span id="undotxt"></span><button id="undoBtn" data-t="undo">Undo</button><i id="undoprog"></i></div>
     <div class="over" id="over" hidden><div id="overin"></div></div>
   </div>
   <div class="dock" id="drawDock" hidden>
@@ -346,6 +357,7 @@ input[type=range]{padding:0;border:0;accent-color:var(--blue);height:32px}
   <div class="two"><button id="wno" data-t="cancel">Cancel</button><button id="wyes" class="pri" data-t="useColor">Use color</button></div>
 </div></div>
 
+<canvas id="confetti"></canvas>
 <script type="module" src="app.js"></script>
 </body>
 </html>

@@ -31,7 +31,7 @@ voteQ:'wants to block this word:',voteNote:'Block it and it never shows up for y
 wantsJoin:'wants to join the game',accept:'Accept',decline:'Decline',askingHost:'Asking the host to let you in…',askNote:'The game already started. You\'ll join as soon as the host accepts.',declined:'The host declined your request.',kicked:'You were removed from the room by the host.',roomFull:'This room is full.',
 soonSocial:'Add friend and messages are coming in the next update.',kick:'Remove from room',close:'Close',points:'points',
 chat:'Chat',chatPh:'Type a message',chatHidden:'Message hidden: it had the answer',noLinks:'Links are not allowed in chat.',drawerMuted:'You can\'t chat while you are drawing.',hasWord:'You can\'t send the answer in chat.',
-pickColor:'Pick a color',useColor:'Use color',gameOver:'Game over',wins:'wins!',tie:'It\'s a tie!',pts:'pts',rematch:'Rematch',lobby:'Back to lobby',waitNext:'Waiting for the host…'},
+pickColor:'Pick a color',useColor:'Use color',undo:'Undo',correct:'Correct:',tapAgain:'Tap again to accept',autoRight:'guessed the exact word!',gameOver:'Game over',wins:'wins!',tie:'It\'s a tie!',pts:'pts',rematch:'Rematch',lobby:'Back to lobby',waitNext:'Waiting for the host…'},
 ar:{title:'ارسم وخمّن',tag:'ارسم كلمة، وأصدقاؤك يتسابقون لتخمينها.',login:'تسجيل الدخول',signup:'إنشاء حساب',username:'اسم المستخدم',password:'كلمة المرور',
 userRule:'اسم المستخدم: من 2 إلى 15 حرفاً أو رقماً أو _. كلمة المرور: من 6 إلى 10 أحرف. لا تستخدم كلمة مرور تستعملها في مكان آخر.',taken:'اسم المستخدم مأخوذ. جرّب اسماً آخر.',badLogin:'اسم المستخدم أو كلمة المرور غير صحيحة.',badUser:'اسم المستخدم يجب أن يكون من 2 إلى 15 حرفاً أو رقماً أو _.',badPw:'كلمة المرور يجب أن تكون من 6 إلى 10 أحرف.',
 hello:'مرحباً',logout:'تسجيل الخروج',invites:'الدعوات',invitedYou:'دعاك إلى الغرفة',dismiss:'تجاهل',join:'انضمام',quick:'لعب سريع',create:'إنشاء غرفة',code:'الرمز',rejoin:'العودة إلى الغرفة',foot:'العبوا معاً على آيفون أو أندرويد أو الكمبيوتر',
@@ -51,7 +51,7 @@ voteQ:'يريد حظر هذه الكلمة:',voteNote:'إذا حُظرت فلن 
 wantsJoin:'يريد الانضمام إلى اللعبة',accept:'قبول',decline:'رفض',askingHost:'جارٍ طلب الإذن من المضيف…',askNote:'اللعبة بدأت. ستنضم فور موافقة المضيف.',declined:'المضيف رفض طلبك.',kicked:'قام المضيف بإخراجك من الغرفة.',roomFull:'هذه الغرفة ممتلئة.',
 soonSocial:'إضافة الأصدقاء والرسائل قادمة في التحديث القادم.',kick:'إخراج من الغرفة',close:'إغلاق',points:'نقطة',
 chat:'الدردشة',chatPh:'اكتب رسالة',chatHidden:'رسالة مخفية: كانت تحتوي على الإجابة',noLinks:'الروابط غير مسموحة في الدردشة.',drawerMuted:'لا يمكنك الدردشة أثناء الرسم.',hasWord:'لا يمكنك إرسال الإجابة في الدردشة.',
-pickColor:'اختر لوناً',useColor:'استخدم اللون',gameOver:'انتهت اللعبة',wins:'فاز!',tie:'تعادل!',pts:'نقطة',rematch:'جولة جديدة',lobby:'العودة إلى الغرفة',waitNext:'بانتظار المضيف…'}};
+pickColor:'اختر لوناً',useColor:'استخدم اللون',undo:'تراجع',correct:'صحيح:',tapAgain:'اضغط مرة أخرى للتأكيد',autoRight:'كتب الكلمة بالضبط!',gameOver:'انتهت اللعبة',wins:'فاز!',tie:'تعادل!',pts:'نقطة',rematch:'جولة جديدة',lobby:'العودة إلى الغرفة',waitNext:'بانتظار المضيف…'}};
 
 const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
 let ui=ls.get('dg_ui')||((navigator.language||'').startsWith('ar')?'ar':'en');
@@ -318,7 +318,7 @@ async function enter(c){
     M=s.val();M.order=arr(M.order);M.used=arr(M.used);M.scores=M.scores||{};M.draws=M.draws||{};M.settings=M.settings||{};M.settings.cats=arr(M.settings.cats);
     if(M.kicked&&M.kicked[me]){exitRoom(T('kicked'),true);return}
     const n=M.turn?M.turn.n:0;
-    if(n!==curN){curN=n;strokes=new Map();baseVer++;myGuesses=[];cur=null;dirty=true;closeSheets();$('chinp').value='';reloadBoard()}
+    if(n!==curN){if(pendingG){clearTimeout(pendingG.timer);pendingG=null;$('undobar').hidden=true}curN=n;strokes=new Map();baseVer++;myGuesses=[];cur=null;dirty=true;closeSheets();$('chinp').value='';reloadBoard()}
     if(M.phase!=='play')closeSheets(['choose','wordSheet','skipSheet','voteSheet','sheet']);
     applyVoteResult();
     render();
@@ -659,7 +659,7 @@ function renderGame(){
   }
   const ids=M.order.filter(id=>players[id]&&!kickedSet()[id]);
   $('strip').innerHTML=ids.map(id=>`<button class="pchip${id===t.drawer?' dr':''}${online.has(id)&&!gone(id)?'':' off'}" data-card="${esc(id)}">${avHTML(id)}<span class="ps">${M.scores[id]||0}</span>${id===t.drawer?`<span class="pen">${PEN}</span>`:''}<span class="pn">${M.hostId===id?CROWN:''}${esc(nameOf(id))}</span></button>`).join('');
-  $('mine').innerHTML=myGuesses.map(g=>`<span>${esc(g)}</span>`).join('');
+  $('mine').innerHTML=myGuesses.map(g=>`<span style="background:${avColor(me)};color:#fff">${esc(g)}</span>`).join('');
   renderTimer();renderVote();renderGuesses();layout();
 }
 function renderTimer(){
@@ -684,12 +684,13 @@ function renderTimer(){
       }
     }else h+=`<span class="w">${esc(T('getReady'))}</span>`;
     if(!(l&&l.kind==='block'&&t.n>1))h+=`<span style="opacity:.75;margin-top:6px">${esc(T('next'))}: ${esc(nameOf(t.drawer)+' '+T('draws'))}</span>`;
-    if(ov.hidden||ov.dataset.n!=String(t.n)){$('overin').innerHTML=h;ov.dataset.n=t.n}
+    if(ov.hidden||ov.dataset.n!=String(t.n)){$('overin').innerHTML=h;if(ov.dataset.n!=String(t.n)&&l&&l.kind==='guess'&&t.n>1&&!amDrawerOf(l))confetti();ov.dataset.n=t.n}
     ov.hidden=false;
   }else ov.hidden=true;
   $('ginp').disabled=pre||!!t.choosing;
   const cd=Math.max(0,2000-(Date.now()-lastGuess));$('cool').style.width=(cd/2000*100)+'%';
 }
+const amDrawerOf=l=>l&&l.drawer===me;
 function curGuesses(){
   if(!M||!M.turn)return [];const n=M.turn.n;
   return guesses.filter(g=>g&&g.n===n&&typeof g.text==='string'&&typeof g.uid==='string').sort((a,b)=>(a.at||0)-(b.at||0));
@@ -697,26 +698,74 @@ function curGuesses(){
 function renderGuesses(){
   if(!amDrawer()){$('pops').innerHTML='';return}
   const list=curGuesses();
-  $('glist').innerHTML=list.length?list.slice().reverse().map(g=>`<button data-gk="${esc(g.key)}">${esc(g.text)}<small>${esc(nameOf(g.uid))}</small></button>`).join(''):`<span class="note">${esc(T('noGuessYet'))}</span>`;
+  $('glist').innerHTML=list.length?list.slice().reverse().map(g=>`<button data-gk="${esc(g.key)}" style="background:${avColor(g.uid)};border-color:${avColor(g.uid)};color:#fff"${pendingG&&pendingG.g.key===g.key?' class="ok"':armed.key===g.key?' class="armed"':''}>${esc(g.text)}<small>${esc(nameOf(g.uid))}</small></button>`).join(''):`<span class="note">${esc(T('noGuessYet'))}</span>`;
   for(const g of list){
     if(popShown.has(g.key))continue;popShown.add(g.key);
     if(now()-(g.at||0)>4000)continue;
-    const b=document.createElement('button');b.dataset.gk=g.key;b.innerHTML=`${esc(g.text)}<small>${esc(nameOf(g.uid))}</small>`;
+    const b=document.createElement('button');b.dataset.gk=g.key;b.style.background=avColor(g.uid);b.innerHTML=`${esc(g.text)}<small>${esc(nameOf(g.uid))}</small>`;
     $('pops').appendChild(b);setTimeout(()=>b.remove(),3100);
     while($('pops').children.length>6)$('pops').firstChild.remove();
   }
+  checkExact(list);
 }
-let pick=null;
-function askConfirm(key){
-  const g=guesses.find(x=>x.key===key);if(!g||!amDrawer()||!live()||M.turn.choosing||M.vote)return;
-  pick=g;
-  const t=M.turn,dur=t.end?(t.end-t.start):120000,el=Math.min(1,Math.max(0,((g.at||now())-t.start)/dur)),p=Math.round(100-80*el);
-  $('sq').textContent=T('confirmQ');$('sg').textContent=g.text;
-  $('sw').textContent=`${nameOf(g.uid)} ${T('willGet')} +${p} ${T('andYou')} +${Math.round(p/2)}`;
-  $('sheet').hidden=false;
+let pick=null,pendingG=null;
+function pickGuess(key){
+  const g=guesses.find(x=>x.key===key);if(!g||pendingG||!amDrawer()||!live()||M.turn.choosing||M.vote)return;
+  const t=M.turn,left=t.end?t.end-now():1e9;
+  pendingG={g,n:t.n,timer:null};
+  document.querySelectorAll(`[data-gk="${CSS.escape(key)}"]`).forEach(b=>b.classList.add('ok'));
+  confetti();
+  if(left<4000){commitGuess();return}
+  $('undotxt').textContent=T('correct')+' '+g.text+' · '+nameOf(g.uid);
+  const bar=$('undobar');bar.hidden=false;const pr=$('undoprog');pr.style.animation='none';void pr.offsetWidth;pr.style.animation='';
+  pendingG.timer=setTimeout(commitGuess,3000);
 }
-$('pops').addEventListener('click',e=>{const b=e.target.closest('button[data-gk]');if(b)askConfirm(b.dataset.gk)});
-$('glist').addEventListener('click',e=>{const b=e.target.closest('button[data-gk]');if(b)askConfirm(b.dataset.gk)});
+function commitGuess(){
+  const p=pendingG;pendingG=null;$('undobar').hidden=true;if(!p)return;clearTimeout(p.timer);
+  if(amDrawer()&&M.turn&&M.turn.n===p.n)advance('guess',{winner:p.g.uid,text:p.g.text,at:p.g.at});
+}
+function undoGuess(){
+  const p=pendingG;pendingG=null;$('undobar').hidden=true;if(!p)return;clearTimeout(p.timer);
+  document.querySelectorAll('.glist .ok,.pops .ok').forEach(b=>b.classList.remove('ok'));
+}
+$('undoBtn').addEventListener('click',undoGuess);
+const confC=$('confetti'),confX=confC.getContext('2d');let confP=[],confRun=false;
+function confetti(){
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const W=confC.width=innerWidth*devicePixelRatio,H=confC.height=innerHeight*devicePixelRatio;
+  const cols=['#2fbf71','#ffcc00','#2f5bff','#e5484d','#ff6fae','#ff8b1f'];
+  for(let i=0;i<110;i++)confP.push({x:W/2+(Math.random()-.5)*W*.3,y:H*.45,vx:(Math.random()-.5)*W*.022,vy:-Math.random()*H*.028-H*.006,r:(4+Math.random()*5)*devicePixelRatio,c:cols[i%cols.length],a:Math.random()*6,va:(Math.random()-.5)*.4,life:0});
+  if(!confRun){confRun=true;requestAnimationFrame(confTick)}
+}
+function confTick(){
+  const W=confC.width,H=confC.height;confX.clearRect(0,0,W,H);
+  confP=confP.filter(p=>p.life<110&&p.y<H+40);
+  for(const p of confP){p.life++;p.vy+=H*.0009;p.vx*=.985;p.x+=p.vx;p.y+=p.vy;p.a+=p.va;
+    confX.save();confX.translate(p.x,p.y);confX.rotate(p.a);confX.fillStyle=p.c;confX.globalAlpha=Math.min(1,(110-p.life)/30);confX.fillRect(-p.r/2,-p.r/3,p.r,p.r*.66);confX.restore()}
+  if(confP.length)requestAnimationFrame(confTick);else{confRun=false;confX.clearRect(0,0,W,H)}
+}
+let armed={key:'',at:0};
+function clearArm(){document.querySelectorAll('.glist .armed,.pops .armed').forEach(b=>b.classList.remove('armed'))}
+function tapGuess(key){
+  const t=Date.now();
+  if(armed.key===key&&t-armed.at<2500){armed={key:'',at:0};clearArm();pickGuess(key);return}
+  armed={key,at:t};clearArm();
+  document.querySelectorAll(`[data-gk="${CSS.escape(key)}"]`).forEach(b=>b.classList.add('armed'));
+  flash(T('tapAgain'));
+  setTimeout(()=>{if(armed.key===key&&Date.now()-armed.at>=2500){armed={key:'',at:0};clearArm()}},2600);
+}
+let autoDone='';
+function checkExact(list){
+  if(!amDrawer()||!live()||M.turn.choosing||M.vote||pendingG||advBusy||!M.turn.word)return;
+  const w=normW(M.turn.word);if(!w)return;
+  const hit=list.find(g=>normW(g.text)===w);if(!hit||autoDone===hit.key)return;
+  autoDone=hit.key;
+  document.querySelectorAll(`[data-gk="${CSS.escape(hit.key)}"]`).forEach(b=>b.classList.add('ok'));
+  confetti();flash(nameOf(hit.uid)+' '+T('autoRight'));
+  advance('guess',{winner:hit.uid,text:hit.text,at:hit.at});
+}
+$('pops').addEventListener('click',e=>{const b=e.target.closest('button[data-gk]');if(b)tapGuess(b.dataset.gk)});
+$('glist').addEventListener('click',e=>{const b=e.target.closest('button[data-gk]');if(b)tapGuess(b.dataset.gk)});
 function closeSheets(only){for(const id of only||['sheet','choose','wordSheet','skipSheet','voteSheet','card','playersSheet','wheelSheet'])$(id).hidden=true;pick=null}
 $('sno').addEventListener('click',()=>{$('sheet').hidden=true;pick=null});
 document.querySelectorAll('.sheetwrap').forEach(s=>s.addEventListener('click',e=>{if(e.target===s&&!['voteSheet','reqSheet','choose'].includes(s.id))s.hidden=true}));
@@ -728,7 +777,7 @@ $('gform').addEventListener('submit',e=>{
   e.preventDefault();if(!M||!M.turn||amDrawer()||!live()||M.turn.choosing)return;
   const v=$('ginp').value.trim().slice(0,40);if(!v||Date.now()-lastGuess<2000)return;
   lastGuess=Date.now();$('ginp').value='';myGuesses.unshift(v);myGuesses=myGuesses.slice(0,20);
-  $('mine').innerHTML=myGuesses.map(g=>`<span>${esc(g)}</span>`).join('');
+  $('mine').innerHTML=myGuesses.map(g=>`<span style="background:${avColor(me)};color:#fff">${esc(g)}</span>`).join('');
   push(r(base()+'/guesses'),{n:M.turn.n,uid:me,text:v,at:serverTimestamp()}).catch(wErr);
 });
 
