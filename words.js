@@ -48,6 +48,34 @@ export const ROOM_SETTINGS = [
   { key: 'turns', type: 'step', label: ['Turns per player', 'عدد الأدوار لكل لاعب'], default: 2, min: 1, max: 10 }
 ];
 
+// 5) LEVEL_TITLES: one title per 10 levels (levels 1–9, 10–19, … 90–99, 100). English, Arabic.
+export const LEVEL_TITLES = [
+  ['Scribbler',    'مُخربِش'],          // 1–9
+  ['Doodler',      'رسّام صغير'],       // 10–19
+  ['Sketcher',     'مُخطِّط'],          // 20–29
+  ['Artist',       'فنان'],             // 30–39
+  ['Painter',      'رسّام'],            // 40–49
+  ['Illustrator',  'رسّام محترف'],      // 50–59
+  ['Virtuoso',     'مبدع'],             // 60–69
+  ['Master',       'أستاذ'],            // 70–79
+  ['Genius',       'عبقري'],            // 80–89
+  ['Legend',       'أسطورة'],           // 90–99
+  ['Grand Master', 'الأستاذ الكبير']    // 100
+];
+
+// 6) BAD_WORDS: hidden as *** in room chat and messages, and not allowed in usernames.
+//    Add one word per item. Spelling variants (ة/ه, أ/ا, ى/ي) are matched automatically.
+export const BAD_WORDS = [
+  'fuck','fucker','fucking','motherfucker','shit','bullshit','bitch','bastard','asshole','dick','pussy','cunt',
+  'whore','slut','nigger','nigga','faggot','fag','retard','wanker','twat','porn','sex','dildo','penis','vagina',
+  'شرموط','شرموطة','قحبة','قحبه','منيوك','منيوكة','نيك','نياك','زب','كس','كسمك','كس امك','طيز','عرص','معرص','خول',
+  'ديوث','لوطي','زق','خرا','خره','حقير','يلعن','ملعون','تفو','سكس','شاذ','زاني','زانية','لعنة'
+];
+
+// 7) RESERVED_NAMES: usernames nobody can create (the real admin account is made by the owner in Firebase).
+export const RESERVED_NAMES = ['admin','administrator','moderator','mod','support','staff','drawguess',
+  'ادمن','الادمن','أدمن','مشرف','المشرف','الادارة','الإدارة','ادارة','إدارة','الدعم','دعم'];
+
 export const WORDS = {
 animals: [`
 Cat|قطة

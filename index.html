@@ -92,11 +92,19 @@ h1{font-size:44px;line-height:1.05;margin:0;font-weight:700;letter-spacing:-.02e
     </form>
     <div class="stack" id="menu" hidden>
       <div class="hello"><span><span data-t="hello">Hi</span> <b id="uname"></b></span><button class="mini" id="logout" data-t="logout">Log out</button></div>
+      <button class="lvlcard" id="lvlcard"><span class="row"><b id="lvname"></b><span id="lvxp" dir="ltr"></span></span><span class="xpbar"><i id="lvbar"></i></span></button>
       <div id="invbox" hidden><h2 data-t="invites">Invites</h2><ul class="plist" id="invlist"></ul></div>
       <button id="rejoin" class="pri" hidden></button>
       <button id="quick" class="pri" data-t="quick">Quick play</button>
       <button id="create" data-t="create">Create room</button>
       <div class="joinrow"><input id="jcode" maxlength="4" autocomplete="off" data-ph="code" placeholder="Code"><button id="join" data-t="join">Join</button></div>
+      <div class="mgrid">
+        <button id="friendsBtn" data-friends><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.8c1.8.7 3 2.4 3.5 5.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span data-t="friends">Friends</span><span class="dotn" hidden></span></button>
+        <button id="inboxBtn" data-inbox><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 7l9 6 9-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span data-t="messages">Messages</span><span class="dotn" hidden></span></button>
+        <button id="lbBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3M12 14v4M8 20h8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span data-t="leaderboard">Leaderboard</span></button>
+        <button id="sugBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17h6M10 20h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span data-t="suggest">Suggestions</span><span class="hint" id="sugHint" data-t="sugHint" hidden></span></button>
+        <button id="adminBtn" class="wide" hidden><span data-t="admin">Admin</span></button>
+      </div>
     </div>
     <p class="note" id="hmsg"></p>
   </div>
@@ -130,7 +138,7 @@ input[type=range]{padding:0;border:0;accent-color:var(--blue);height:32px}
 #startBtn{min-height:54px;font-size:18px}
 </style>
 <section id="lobby" class="scr" hidden>
-  <div class="bar"><button class="mini" id="leave1" data-t="leave">Leave</button><div class="grp"><button class="icon" data-chat aria-label="Chat"><svg viewBox="0 0 24 24"><path d="M4 4h16v12H8l-4 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span class="dotn" hidden></span></button><button class="lang" data-lang>العربية</button></div></div>
+  <div class="bar"><button class="mini" id="leave1" data-t="leave">Leave</button><div class="grp"><button class="icon" data-inbox aria-label="Messages"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 7l9 6 9-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span class="dotn" hidden></span></button><button class="icon" data-chat aria-label="Chat"><svg viewBox="0 0 24 24"><path d="M4 4h16v12H8l-4 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span class="dotn" hidden></span></button><button class="lang" data-lang>العربية</button></div></div>
   <div class="codebox"><small data-t="roomCode">Room code</small><div class="coderow"><div class="code" id="lcode">----</div><div class="cbtns"><button id="copyLink" data-t="copyLink">Copy link</button><button id="copyCode" data-t="copyCode">Copy code</button></div></div><div id="linktxt" class="linktxt" hidden></div></div>
   <div><h2><span data-t="players">Players</span> <span id="pcount" class="badge"></span></h2><ul class="plist" id="plist"></ul></div>
   <div><h2 data-t="findPlayers">Invite players</h2><input id="psearch" maxlength="15" autocomplete="off" autocapitalize="off" spellcheck="false" data-ph="searchPh" placeholder="Search by username"><ul class="plist" id="presults" style="margin-top:8px"></ul></div>
@@ -249,6 +257,7 @@ input[type=range]{padding:0;border:0;accent-color:var(--blue);height:32px}
 <section id="end" class="scr" hidden>
   <div class="bar"><span></span><button class="lang" data-lang>العربية</button></div>
   <div class="endtop"><div data-t="gameOver">Game over</div><div class="w" id="ewin"></div><div id="epts"></div></div>
+  <p class="xpmsg" id="exp"></p>
   <ul class="plist rank" id="rank"></ul>
   <div class="endbtns">
     <button id="rematch" class="pri wide" data-t="rematch">Rematch</button>
@@ -324,8 +333,11 @@ input[type=range]{padding:0;border:0;accent-color:var(--blue);height:32px}
 </div></div>
 
 <div id="card" class="sheetwrap" hidden><div class="panel">
-  <div class="cardhead"><span class="av" id="cav"></span><div><b id="cname"></b><div class="q" id="cinfo"></div></div></div>
-  <p class="note" data-t="soonSocial">Add friend and messages are coming in the next update.</p>
+  <div class="cardhead"><span class="av" id="cav"></span><div><b id="cname"></b><div class="q" id="clvl"></div><div class="q" id="cinfo"></div></div></div>
+  <div class="stack" id="csocial">
+    <div class="two"><button id="cfriend" class="pri" data-t="addFriend">Add friend</button><button id="cmsg" data-t="message">Message</button></div>
+    <div class="two"><button id="cblock" data-t="blockUser">Block</button><button id="creport" data-t="report">Report</button></div>
+  </div>
   <button id="kickBtn" class="danger" data-t="kick">Remove from room</button>
   <button id="cclose" data-t="close">Close</button>
 </div></div>
@@ -350,6 +362,120 @@ input[type=range]{padding:0;border:0;accent-color:var(--blue);height:32px}
     <div class="prev" id="wprev"></div>
   </div>
   <div class="two"><button id="wno" data-t="cancel">Cancel</button><button id="wyes" class="pri" data-t="useColor">Use color</button></div>
+</div></div>
+
+
+<style>
+.sheetwrap{z-index:7}
+body.pg{overflow:hidden}
+.page{position:fixed;inset:0;z-index:6;background:var(--bg);overflow-y:auto;-webkit-overflow-scrolling:touch;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.page>.scr{min-height:100%}
+.ptitle{font-size:20px;font-weight:700;flex:1;text-align:center}
+.mgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mgrid button{position:relative;display:flex;align-items:center;justify-content:center;gap:8px}
+.mgrid svg{width:20px;height:20px;flex:none}
+.mgrid .wide{grid-column:1/-1}
+.hint{position:absolute;bottom:calc(100% + 10px);inset-inline-end:0;background:var(--ink);color:var(--bg);font-size:13px;line-height:1.35;padding:8px 12px;border-radius:12px;width:210px;transition:opacity .6s;pointer-events:none;font-weight:400;text-align:start;z-index:2;box-shadow:0 6px 18px rgba(0,0,0,.18)}
+.hint::after{content:"";position:absolute;top:100%;inset-inline-end:24px;border:7px solid transparent;border-top-color:var(--ink)}
+.hint.fade{opacity:0}
+.lvlcard{display:grid;gap:7px;text-align:start;padding:12px 14px;min-height:0;background:var(--blue2);border-color:transparent}
+.lvlcard .row{display:flex;justify-content:space-between;gap:8px;font-size:14px}
+.lvlcard .row span{color:var(--mute)}
+.xpbar{display:block;height:8px;border-radius:4px;background:light-dark(#fff,#0e1224);overflow:hidden}
+.xpbar i{display:block;height:100%;width:0;background:var(--blue);border-radius:4px;transition:width .6s}
+.xpmsg{margin:0;text-align:center;font-weight:700;color:var(--blue)}
+.xpmsg:empty{display:none}
+.st{width:9px;height:9px;border-radius:50%;background:var(--mute);display:inline-block;opacity:.6}
+.st.on{background:var(--green);opacity:1}.st.pl{background:var(--yel);opacity:1}
+.plist .nm small{display:block;font-size:12px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plist .row1{display:flex;align-items:center;gap:10px;flex:1;min-width:0;cursor:pointer}
+.plist .tm{font-size:12px;color:var(--mute);flex:none}
+.cnt{background:var(--red);color:#fff;font-size:12px;font-weight:700;border-radius:10px;min-width:20px;height:20px;display:grid;place-items:center;padding:0 6px;flex:none}
+.plist .sub2{background:none;padding:2px 2px 0;font-size:13px;color:var(--mute);font-weight:500}
+.lv{font-size:11px;font-weight:700;background:var(--blue2);color:var(--blue);border-radius:8px;padding:1px 6px;flex:none}
+.rank li.meRow{box-shadow:inset 0 0 0 2px var(--blue)}
+.dmwrap{height:100%;max-width:640px;margin:0 auto;display:flex;flex-direction:column;padding:10px 14px 12px;gap:6px}
+.dmhead{display:flex;align-items:center;gap:8px}
+.dmhead .who{flex:1;display:flex;align-items:center;gap:10px;font-weight:700;background:none;border:0;padding:0;overflow:hidden;white-space:nowrap}
+#dmmsgs{flex:1;min-height:0}
+.msg time{display:block;font-size:10px;opacity:.6;text-align:end;margin-top:2px}
+.msg[data-dmk]{cursor:pointer}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px}
+.tile{background:var(--panel);border-radius:14px;padding:12px}
+.tile b{display:block;font-size:26px;line-height:1.1}
+.tile span{font-size:13px;color:var(--mute)}
+.scrollbox{max-height:320px;overflow-y:auto}
+.item{background:var(--panel);border-radius:14px;padding:12px;display:grid;gap:6px;overflow-wrap:anywhere}
+.item .meta{font-size:12px;color:var(--mute)}
+.item .btns{display:flex;gap:8px;flex-wrap:wrap}
+.item .btns button{min-height:38px;font-size:14px}
+.item.rep{border-inline-start:4px solid var(--red)}
+.tap{cursor:pointer}
+.av.big{width:60px;height:60px;font-size:26px}
+#admTabs{grid-auto-flow:row;grid-template-columns:repeat(4,1fr)}
+#admTabs button{padding:0 6px;font-size:14px}
+textarea{min-height:130px;resize:vertical}
+</style>
+
+<section id="friendsPg" class="page" hidden><div class="scr">
+  <div class="bar"><button class="mini" data-back data-t="back">Back</button><b class="ptitle" data-t="friends">Friends</b><button class="lang" data-lang>العربية</button></div>
+  <div id="freqBox" hidden><h2 data-t="friendReqs">Friend requests</h2><ul class="plist" id="freqList"></ul></div>
+  <div><h2 data-t="addFriend">Add friend</h2><input id="fsearch" maxlength="15" autocomplete="off" autocapitalize="off" spellcheck="false" data-ph="searchPh" placeholder="Search by username"><ul class="plist" id="fresults" style="margin-top:8px"></ul></div>
+  <div><h2><span data-t="yourFriends">Your friends</span> <span class="badge" id="fcount"></span></h2><ul class="plist" id="flist"></ul><p class="note" id="fempty"></p></div>
+  <div id="fblockBox" hidden><h2 data-t="blockedList">Blocked players</h2><ul class="plist" id="fblocked"></ul></div>
+</div></section>
+
+<section id="inboxPg" class="page" hidden><div class="scr">
+  <div class="bar"><button class="mini" data-back data-t="back">Back</button><b class="ptitle" data-t="messages">Messages</b><button class="lang" data-lang>العربية</button></div>
+  <ul class="plist" id="ilist"></ul><p class="note" id="iempty"></p>
+</div></section>
+
+<section id="dmPg" class="page" hidden><div class="dmwrap">
+  <div class="dmhead"><button class="mini" data-back data-t="back">Back</button><button class="who" id="dmwho"><span class="av" id="dmav"></span><span id="dmname"></span></button><button class="icon" id="dmmenu" aria-label="More"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="19" cy="12" r="2" fill="currentColor"/></svg></button></div>
+  <p class="note" data-t="dmNote" style="font-size:12px;text-align:center"></p>
+  <div class="msgs" id="dmmsgs"></div>
+  <p class="note" id="dmnote2"></p>
+  <form class="grow" id="dmform"><input id="dminp" maxlength="300" autocomplete="off" enterkeyhint="send" data-ph="chatPh"><button class="pri" data-t="send">Send</button></form>
+</div></section>
+
+<section id="lbPg" class="page" hidden><div class="scr">
+  <div class="bar"><button class="mini" data-back data-t="back">Back</button><b class="ptitle" data-t="leaderboard">Leaderboard</b><button class="lang" data-lang>العربية</button></div>
+  <div class="seg" id="lbTabs"><button data-l="w" data-t="lbWeekly">This week</button><button data-l="a" data-t="lbAll">All time</button></div>
+  <p class="note" id="lbnote"></p>
+  <ul class="plist rank" id="lblist"></ul>
+</div></section>
+
+<section id="adminPg" class="page" hidden><div class="scr">
+  <div class="bar"><button class="mini" data-back data-t="back">Back</button><b class="ptitle" data-t="admin">Admin</b><button class="lang" data-lang>العربية</button></div>
+  <div class="seg" id="admTabs"><button data-a="ov" data-t="aOverview">Overview</button><button data-a="in" data-t="aInbox">Inbox</button><button data-a="pl" data-t="players">Players</button><button data-a="wd" data-t="aWords">Words</button></div>
+  <div class="stack" id="adm"></div>
+</div></section>
+
+<div id="confirmSheet" class="sheetwrap" hidden><div class="panel">
+  <div class="g" id="cfq" style="font-size:20px"></div>
+  <div class="two"><button id="cfno" data-t="cancel">Cancel</button><button id="cfok" class="danger">OK</button></div>
+</div></div>
+
+<div id="reportSheet" class="sheetwrap" hidden><div class="panel">
+  <h2 id="rptitle"></h2>
+  <div class="chips" id="rpreasons"></div>
+  <textarea id="rptext" maxlength="500" data-ph="reportPh"></textarea>
+  <p class="note err" id="rpnote"></p>
+  <div class="two"><button id="rpno" data-t="cancel">Cancel</button><button id="rpyes" class="danger" data-t="report">Report</button></div>
+</div></div>
+
+<div id="sugSheet" class="sheetwrap" hidden><div class="panel">
+  <h2 data-t="sugTitle">Send a suggestion</h2>
+  <textarea id="sugtext" maxlength="2500" data-ph="sugPh"></textarea>
+  <p class="note" id="sugcount"></p><p class="note err" id="sugnote"></p>
+  <div class="two"><button id="sugno" data-t="cancel">Cancel</button><button id="sugyes" class="pri" data-t="send">Send</button></div>
+</div></div>
+
+<div id="dmMenuSheet" class="sheetwrap" hidden><div class="panel">
+  <button id="dmprof" data-t="viewProfile">View profile</button>
+  <button id="dmclear" data-t="clearChat">Clear chat</button>
+  <div class="two"><button id="dmblock" data-t="blockUser">Block</button><button id="dmreport" class="danger" data-t="report">Report</button></div>
+  <button id="dmcancel" data-t="cancel">Cancel</button>
 </div></div>
 
 <canvas id="confetti"></canvas>

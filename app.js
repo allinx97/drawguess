@@ -1,10 +1,11 @@
-// Draw & Guess / ارسم وخمّن — Firebase version (part 1 update)
+// Draw & Guess / ارسم وخمّن — Firebase version (part 2: friends, messages, levels, leaderboard, admin)
 // Firebase project settings live in config.js. Word lists live in words.js.
 import config from './config.js';
 import {GROUPS,CATEGORIES,ROOM_SETTINGS,WORDS as RAW} from './words.js';
+import * as W from './words.js';
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
 import {getAuth,onAuthStateChanged,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
-import {getDatabase,ref,get,set,update,remove,push,onValue,onChildAdded,onChildChanged,onChildRemoved,onDisconnect,serverTimestamp,query,orderByChild,startAt,endAt,equalTo,limitToFirst,limitToLast,runTransaction} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js';
+import {getDatabase,ref,get,set,update,remove,push,onValue,onChildAdded,onChildChanged,onChildRemoved,onDisconnect,serverTimestamp,query,orderByChild,startAt,endAt,equalTo,limitToFirst,limitToLast,runTransaction,increment} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js';
 
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -142,7 +143,8 @@ function renderHome(){
   const last=ls.get('dg_last');
   $('rejoin').hidden=!last||!!code;
   if(last)$('rejoin').textContent=T('rejoin')+' '+last;
-  renderInvites();
+  renderInvites();renderLevel();renderBadges();
+  $('adminBtn').hidden=!isAdmin;if(acct)showSugHint();
 }
 $('jcode').addEventListener('input',e=>e.target.value=e.target.value.toUpperCase().replace(/[^A-Z]/g,''));
 function ready(){
@@ -164,6 +166,7 @@ $('auth').addEventListener('submit',async e=>{
   const name=$('auser').value.trim().normalize('NFC'),pw=$('apass').value;
   const lower=norm(name),email=emailFor(lower);
   if(!USER_RE.test(name)||email.length>80){msg($('hmsg'),T('badUser'),true);return}
+  if(authMode==='up'&&badName(name)){msg($('hmsg'),T('badName'),true);return}
   if(pw.length>10||pw.length<(authMode==='up'?6:3)){msg($('hmsg'),T('badPw'),true);return}
   $('asub').disabled=true;msg($('hmsg'),T('connecting'));
   try{
@@ -171,7 +174,7 @@ $('auth').addEventListener('submit',async e=>{
       pendingName=name;
       const c=await createUserWithEmailAndPassword(auth,email,wrapPw(pw));
       await set(r('users/'+c.user.uid),{name,lower,createdAt:serverTimestamp()});
-      if(!acct||acct.uid!==c.user.uid){acct={uid:c.user.uid,name};me=c.user.uid;renderHome();watchInvites()}
+      if(!acct||acct.uid!==c.user.uid){acct={uid:c.user.uid,name};me=c.user.uid;renderHome();watchInvites();startSocial()}
     }else{
       await signInWithEmailAndPassword(auth,email,wrapPw(pw));
     }
@@ -181,13 +184,14 @@ $('auth').addEventListener('submit',async e=>{
     msg($('hmsg'),c==='auth/email-already-in-use'?T('taken'):/invalid-credential|wrong-password|user-not-found|invalid-email/.test(c)?T('badLogin'):c==='auth/network-request-failed'?T('offline'):T('failed'),true);
   }finally{$('asub').disabled=false}
 });
-$('logout').addEventListener('click',()=>{ls.set('dg_last',null);if(auth)signOut(auth)});
+$('logout').addEventListener('click',async()=>{ls.set('dg_last',null);await stopSocial();if(auth)signOut(auth)});
 if(auth)onAuthStateChanged(auth,async u=>{
-  if(!u){acct=null;me=null;watchInvites();renderHome();return}
-  me=u.uid;
+  if(!u){acct=null;me=null;isAdmin=false;stopSocial();watchInvites();renderHome();return}
+  me=u.uid;isAdmin=u.email===ADMIN_EMAIL;
   let name=pendingName||(acct&&acct.uid===u.uid?acct.name:'');pendingName='';
   if(!name){try{const s=await get(r('users/'+u.uid));name=(s.val()&&s.val().name)||''}catch(e){}}
-  acct={uid:u.uid,name:name||'?'};renderHome();watchInvites();watchBlocked(me);
+  if(!name){name=nameFromEmail(u.email);if(name)set(r('users/'+u.uid),{name,lower:norm(name),createdAt:serverTimestamp()}).catch(()=>{})}
+  acct={uid:u.uid,name:name||'?'};renderHome();watchInvites();watchBlocked(me);startSocial();
   const h=(location.hash||'').slice(1).toUpperCase();
   if(!code&&/^[A-Z]{4}$/.test(h))tryJoin(h);
 });
@@ -217,7 +221,7 @@ let sT=0,sentInv=new Set();
 $('psearch').addEventListener('input',()=>{clearTimeout(sT);sT=setTimeout(searchPlayers,300)});
 async function searchPlayers(){
   const q=norm($('psearch').value);
-  if(!q){$('presults').innerHTML='';return}
+  if(!q){renderInviteFriends();return}
   try{
     const s=await get(query(r('users'),orderByChild('lower'),startAt(q),endAt(q+'\uf8ff'),limitToFirst(8)));
     if(norm($('psearch').value)!==q)return;
@@ -273,6 +277,7 @@ async function createRoom(pub){
   if(!c)throw new Error('no code');
   const t=now();
   await set(r('rooms/'+c+'/meta'),{code:c,hostId:me,createdAt:t,aliveAt:t,phase:'lobby',settings:{...settingDefaults(),pub:!!pub}});
+  bump('rooms');bumpMe('created');
   await enter(c);
 }
 $('create').addEventListener('click',async()=>{
@@ -318,7 +323,7 @@ async function enter(c){
   sentInv=new Set();$('psearch').value='';$('presults').innerHTML='';$('linktxt').hidden=true;
   ls.set('dg_last',c);try{history.replaceState(null,'','#'+c)}catch(e){location.hash=c}
   show('waitScr');$('wcode').textContent=c;$('wmsg').textContent=T('connecting');$('wnote').textContent='';
-  armPresence();
+  armPresence();setOnlineRoom();
   const b='rooms/'+c;
   unsubs.push(onValue(r(b+'/meta'),s=>{
     if(code!==c)return;
@@ -351,7 +356,7 @@ function exitRoom(note,bad){
   if(c&&me){const p=r(`presence/${c}/${me}`);onDisconnect(p).cancel().catch(()=>{});remove(p).catch(()=>{});remove(r(`rooms/${c}/requests/${me}`)).catch(()=>{})}
   code=null;M=null;players={};strokes=new Map();guesses=[];chat=[];
   ls.set('dg_last',null);try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
-  closeSheets();$('chatSheet').hidden=true;show('home');renderHome();if(note)msg($('hmsg'),note,bad);
+  closeSheets();$('chatSheet').hidden=true;show('home');renderHome();setOnlineRoom();if(note)msg($('hmsg'),note,bad);
 }
 async function leaveRoom(){
   if(!code)return;const c=code;
@@ -375,7 +380,7 @@ function joinState(){
 }
 async function writePlayer(){
   if(writingPlayer)return;writingPlayer=true;
-  try{const ex=players[me];await set(r(`${base()}/players/${me}`),{name:myName()||(ex&&ex.name)||'?',joinedAt:(ex&&ex.joinedAt)||now(),left:false});if(reqs[me])remove(r(`${base()}/requests/${me}`)).catch(()=>{})}
+  try{const ex=players[me];await set(r(`${base()}/players/${me}`),{name:myName()||(ex&&ex.name)||'?',joinedAt:(ex&&ex.joinedAt)||now(),left:false,lvl:levelOf(myXp)});if(!ex&&M&&M.hostId!==me)bumpMe('joined');if(reqs[me])remove(r(`${base()}/requests/${me}`)).catch(()=>{})}
   catch(e){pFail=true;wErr(e)}finally{writingPlayer=false}
 }
 
@@ -403,7 +408,7 @@ function render(){
 }
 function plistHTML(ids){
   return ids.map(id=>{const on=online.has(id);
-    return `<li class="tap${on?'':' off'}" data-card="${esc(id)}">${avHTML(id)}<span class="nm">${esc(nameOf(id))}</span>${M.hostId===id?`<span class="badge">${CROWN}${esc(T('host'))}</span>`:''}${id===me?`<span class="badge">${esc(T('you'))}</span>`:''}${on?'':`<span class="badge">${esc(T('away'))}</span>`}</li>`}).join('');
+    return `<li class="tap${on?'':' off'}" data-card="${esc(id)}">${avHTML(id)}<span class="nm">${esc(nameOf(id))}</span>${players[id]&&players[id].lvl?`<span class="lv">${esc(T('lv'))} ${players[id].lvl|0}</span>`:''}${M.hostId===id?`<span class="badge">${CROWN}${esc(T('host'))}</span>`:''}${id===me?`<span class="badge">${esc(T('you'))}</span>`:''}${on?'':`<span class="badge">${esc(T('away'))}</span>`}</li>`}).join('');
 }
 const CROWN='<svg class="crown" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M3 7l4.5 4L12 4l4.5 7L21 7l-2 12H5z" fill="currentColor"/></svg>';
 const PEN='<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="M3 21l3.5-1 11-11-2.5-2.5-11 11L3 21zM16 5.5l2.5 2.5 2-2-2.5-2.5z" fill="currentColor"/></svg>';
@@ -486,16 +491,31 @@ $('copyLink').addEventListener('click',()=>copyText(T('inviteMsg')+' '+code+'\n'
 $('copyCode').addEventListener('click',()=>copyText(code,T('codeCopied')));
 
 /* ---------- player card, players list, join requests ---------- */
-let cardId=null;
-function openCard(id){
-  if(!players[id])return;cardId=id;
-  $('cav').style.background=avColor(id);$('cav').textContent=([...nameOf(id)][0]||'?').toUpperCase();
-  $('cname').textContent=nameOf(id);
-  $('cinfo').textContent=(M&&M.phase!=='lobby'?((M.scores[id]||0)+' '+T('pts')):'')+(M&&M.hostId===id?' · '+T('host'):'')+(id===me?' · '+T('you'):'');
-  $('kickBtn').hidden=!(isHost()&&id!==me);
-  $('card').hidden=false;
+let cardId=null,cardName='';
+const sentReq=new Set();
+function openCard(id,n){
+  if(!id)return;cardId=id;
+  cardName=String((players[id]&&players[id].name)||n||(friends[id]&&friends[id].name)||'?').slice(0,15);
+  $('cav').style.background=avColor(id);$('cav').textContent=([...cardName][0]||'?').toUpperCase();
+  $('cname').textContent=cardName;$('clvl').textContent='';
+  const inRoom=code&&M&&players[id];
+  $('cinfo').textContent=inRoom?[(M.phase!=='lobby'?(M.scores[id]||0)+' '+T('pts'):''),(M.hostId===id?T('host'):''),(id===me?T('you'):'')].filter(Boolean).join(' · '):(id===me?T('you'):'');
+  if(db&&acct){
+    get(r('users/'+id)).then(s=>{if(cardId!==id)return;const v=s.val()||{};if(cardName==='?'&&v.name){cardName=String(v.name).slice(0,15);$('cname').textContent=cardName;$('cav').textContent=([...cardName][0]||'?').toUpperCase()}$('clvl').textContent=lvLabel(+v.xp||0)}).catch(()=>{});
+    if(id!==me&&!friends[id]&&!freqs[id])get(r(`friendReq/${id}/${me}`)).then(s=>{if(s.exists())sentReq.add(id);else sentReq.delete(id);renderCardBtns()}).catch(()=>{});
+  }
+  renderCardBtns();$('card').hidden=false;
 }
-document.addEventListener('click',e=>{const el=e.target.closest('[data-card]');if(el&&code){$('playersSheet').hidden=true;openCard(el.dataset.card)}});
+function renderCardBtns(){
+  const id=cardId;if(!id)return;const bl=!!myBlocks[id];
+  $('csocial').hidden=!acct||id===me;
+  const fb=$('cfriend');
+  fb.textContent=T(friends[id]?'removeFriend':freqs[id]?'acceptReq':sentReq.has(id)?'reqSent':'addFriend');
+  fb.className=friends[id]?'':'pri';fb.disabled=bl||(!friends[id]&&!freqs[id]&&sentReq.has(id));
+  $('cmsg').disabled=bl;$('cblock').textContent=T(bl?'unblock':'blockUser');
+  $('kickBtn').hidden=!(code&&isHost()&&id!==me&&players[id]);
+}
+document.addEventListener('click',e=>{const el=e.target.closest('[data-card]');if(el&&!e.target.closest('button:not([data-card])')){$('playersSheet').hidden=true;openCard(el.dataset.card,el.dataset.n)}});
 $('cclose').addEventListener('click',()=>{$('card').hidden=true});
 $('kickBtn').addEventListener('click',()=>{
   const id=cardId;$('card').hidden=true;if(!isHost()||!id||id===me)return;
@@ -540,19 +560,19 @@ function startGame(){
   if(!isHost())return;$('startBtn').disabled=true;$('rematch').disabled=true;
   tx(d=>{
     const order=activeIds();if(order.length<2||!arr(d.settings&&d.settings.cats).length)return;
-    const g={...d,order,draws:{},scores:{},last:null,vote:null,lastVote:null,phase:'play',turn:null,allow:null};
+    const g={...d,order,draws:{},scores:{},last:null,vote:null,lastVote:null,phase:'play',turn:null,allow:null,gid:Math.random().toString(36).slice(2,12)};
     const nx=nextTurn(g,1,null);if(!nx)return;
     return {...g,turn:nx.turn,draws:nx.draws,used:nx.used,aliveAt:now()};
-  }).then(()=>{remove(r(base()+'/board')).catch(()=>{});remove(r(base()+'/guesses')).catch(()=>{})}).catch(wErr).finally(()=>{$('rematch').disabled=false});
+  }).then(res=>{remove(r(base()+'/board')).catch(()=>{});remove(r(base()+'/guesses')).catch(()=>{});if(res&&res.committed)bump('games')}).catch(wErr).finally(()=>{$('rematch').disabled=false});
 }
 $('startBtn').addEventListener('click',startGame);
 $('rematch').addEventListener('click',startGame);
 // kind: 'guess' (opt: winner, text, at) | 'time' | 'skip' | 'left'
 function advance(kind,opt){
-  if(advBusy||!M||!M.turn)return;advBusy=true;const myN=M.turn.n;opt=opt||{};
+  if(advBusy||!M||!M.turn)return;advBusy=true;const myN=M.turn.n;opt=opt||{};let swk='';
   tx(d=>{
     if(d.phase!=='play'||!d.turn||d.turn.n!==myN)return;
-    const t=d.turn,sc={...(d.scores||{})};
+    const t=d.turn,sc={...(d.scores||{})};swk=t.choosing?'':(t.wk||'');
     const last={word:t.word,cat:t.cat,drawer:t.drawer,kind};
     if(kind==='guess'){
       const dur=t.end?(t.end-t.start):120000,el=Math.min(1,Math.max(0,((opt.at||now())-t.start)/dur));
@@ -564,7 +584,7 @@ function advance(kind,opt){
     }
     const nx=nextTurn(d,t.n+1,t.drawer);
     return {...d,scores:sc,last,vote:null,turn:nx?nx.turn:null,draws:nx?nx.draws:d.draws,used:nx?nx.used:d.used,phase:nx?'play':'end',aliveAt:now()};
-  }).then(res=>{if(res.committed){remove(r(base()+'/board')).catch(()=>{});remove(r(base()+'/guesses')).catch(()=>{});remove(r(base()+'/votes')).catch(()=>{})}})
+  }).then(res=>{if(res.committed){remove(r(base()+'/board')).catch(()=>{});remove(r(base()+'/guesses')).catch(()=>{});remove(r(base()+'/votes')).catch(()=>{});wordStat(swk,kind==='guess'?'g':(kind==='time'||kind==='skip')?'n':'')}})
   .catch(wErr).finally(()=>{advBusy=false});
 }
 function chooseWord(word,cat,wk,used){
@@ -623,7 +643,7 @@ function resolveVote(){
     }
     const t={...d.turn};if(t.end)t.end+=Math.max(0,now()-(v.at||now()));
     return {...d,vote:null,lastVote:res,turn:t};
-  }).then(res=>{if(res.committed){remove(r(base()+'/votes')).catch(()=>{});if(blocked){remove(r(base()+'/board')).catch(()=>{});remove(r(base()+'/guesses')).catch(()=>{})}}})
+  }).then(res=>{if(res.committed){remove(r(base()+'/votes')).catch(()=>{});if(blocked){wordStat(v.wk,'b');remove(r(base()+'/board')).catch(()=>{});remove(r(base()+'/guesses')).catch(()=>{})}}})
   .catch(wErr).finally(()=>{voteBusy=false});
 }
 function applyVoteResult(){
@@ -834,13 +854,13 @@ const LINK_RE=/(https?:\/\/|www\.|\b[a-z0-9-]+\.(com|net|org|io|gg|me|ly|app|co|
 function renderChat(){
   const box=$('msgs');if(!box)return;
   const atBottom=box.scrollHeight-box.scrollTop-box.clientHeight<40;
-  box.innerHTML=chat.filter(m=>m&&typeof m.text==='string').map(m=>{
+  box.innerHTML=chat.filter(m=>m&&typeof m.text==='string'&&!myBlocks[m.uid]).map(m=>{
     const mine=m.uid===me,hid=hasAnswer(m.text);
-    return `<div class="msg${mine?' me':''}${hid?' hid':''}"><small>${esc(nameOf(m.uid)==='?'?(m.name||'?'):nameOf(m.uid))}</small>${esc(hid?T('chatHidden'):m.text)}</div>`}).join('');
+    return `<div class="msg${mine?' me':''}${hid?' hid':''}"><small>${esc(nameOf(m.uid)==='?'?(m.name||'?'):nameOf(m.uid))}</small>${esc(hid?T('chatHidden'):maskBad(m.text))}</div>`}).join('');
   if(atBottom||!renderChat.done){box.scrollTop=box.scrollHeight;renderChat.done=true}
   const open=!$('chatSheet').hidden;
   if(open)chatSeen=Math.max(chatSeen,...chat.map(m=>m.at||0),Date.now());
-  const unread=open?0:chat.filter(m=>m.uid!==me&&(m.at||0)>chatSeen).length;
+  const unread=open?0:chat.filter(m=>m.uid!==me&&!myBlocks[m.uid]&&(m.at||0)>chatSeen).length;
   document.querySelectorAll('[data-chat] .dotn').forEach(d=>{d.hidden=!unread;d.textContent=unread>9?'9+':unread});
   const muted=amDrawer()&&live();
   $('chnote').textContent=muted?T('drawerMuted'):'';$('chinp2').disabled=muted;
@@ -868,6 +888,7 @@ function renderEnd(){
   $('rank').innerHTML=ids.map((id,i)=>`<li class="tap${online.has(id)?'':' off'}" data-card="${esc(id)}"><span class="n">${i+1}</span>${avHTML(id)}<span class="nm">${esc(nameOf(id))}</span>${M.hostId===id?CROWN:''}<b>${sc[id]||0}</b></li>`).join('');
   const h=isHost();$('rematch').hidden=!h;$('toLobby').hidden=!h;
   if(!$('emsg').classList.contains('err'))msg($('emsg'),h?'':T('waitNext'));
+  $('exp').textContent=xpMsg[M.gid]||'';awardXP();
 }
 
 /* ---------- drawing board ----------
@@ -1020,11 +1041,462 @@ $('wno').addEventListener('click',()=>{$('wheelSheet').hidden=true});
 $('wyes').addEventListener('click',()=>{customColor=toHex(hsv2rgb(wh,wsat,wv));ls.set('dg_custom',customColor);color=customColor;if(tool==='eraser')tool='brush';$('wheelSheet').hidden=true;syncTools()});
 syncTools();
 
+/* =====================================================================
+   PART 2: friends, messages, block & report, swear filter, levels & XP,
+   leaderboard, suggestions, admin
+   ===================================================================== */
+Object.assign(L.en,{
+friends:'Friends',messages:'Messages',leaderboard:'Leaderboard',suggest:'Suggestions',admin:'Admin',back:'Back',
+sugHint:'Suggest a category, report a bug, help us improve!',level:'Level',lv:'Lv',
+friendReqs:'Friend requests',addFriend:'Add friend',yourFriends:'Your friends',noFriends:'No friends yet. Search for a username above, or tap a player during a game.',
+reqSent:'Request sent',friendsYes:'Friends ✓',acceptReq:'Accept request',removeFriend:'Remove friend',removeFriendQ:'Remove {n} from your friends?',remove:'Remove',
+friendAdded:'You are now friends with',reqSentTo:'Friend request sent to',message:'Message',blockUser:'Block',unblock:'Unblock',blockedList:'Blocked players',blockedTag:'Blocked',
+blockQ:'Block {n}? They won\'t be able to message you, invite you or add you as a friend.',blockedNote:'You blocked this player.',cantMsg:'You can\'t message this player.',
+report:'Report',reportTitle:'Report {n}',rBad:'Bad words',rCheat:'Cheating',rSpam:'Spam',rOther:'Other',reportPh:'Tell us what happened (optional)',reportSent:'Thanks. Your report was sent to the admin.',
+onlineS:'Online',playing:'Playing',offlineS:'Offline',
+noChats:'No messages yet. Open a friend or a player card to start a chat.',dmNote:'Text only, no links. The game admin may read chats to keep players safe.',dmEmpty:'Say hi 👋',
+delMsgQ:'Delete this message for everyone?',del:'Delete',clearChat:'Clear chat',clearQ:'Clear this chat? Messages are removed from your screen only.',clearYes:'Clear',
+newMsgFrom:'New message from',viewProfile:'View profile',
+lbWeekly:'This week',lbAll:'All time',lbNote:'The weekly board starts again every Sunday.',lbEmpty:'No scores yet. Play a game to be first!',
+sugTitle:'Send a suggestion',sugPh:'Your idea, a new category, or a bug you found…',words:'words',sugSent:'Thanks! The admin will read it.',sugLong:'Please keep it under 300 words.',wait1:'Please wait a minute before sending again.',
+badName:'Please choose a different username.',xpEarned:'You earned',levelUp:'Level up!',
+aOverview:'Overview',aInbox:'Inbox',aWords:'Words',aGames:'Games played',aRooms:'Rooms created',aUsers:'Players',aOnline:'Online now',aOffline:'Offline',
+aReports:'Reports',aSugs:'Suggestions',aReply:'Reply',aDone:'Done',aEmpty:'Nothing here.',aGuessed:'Most guessed',aNever:'Never guessed',aBlocked:'Most blocked',
+aViewChats:'View chats',aSince:'Joined',aWins:'Wins',aJoinedR:'Rooms joined',aPoints:'Total points',aReadOnly:'Read only (admin view)',aAbout:'about',aNoPerm:'Admin access failed. Check that the new database rules are published.',aViewChat:'View chat',aTimes:'times'},
+);
+Object.assign(L.ar,{
+friends:'الأصدقاء',messages:'الرسائل',leaderboard:'المتصدرون',suggest:'اقتراحات',admin:'الإدارة',back:'رجوع',
+sugHint:'اقترح فئة، بلّغ عن مشكلة، وساعدنا نطوّر اللعبة!',level:'المستوى',lv:'مستوى',
+friendReqs:'طلبات الصداقة',addFriend:'إضافة صديق',yourFriends:'أصدقاؤك',noFriends:'لا يوجد أصدقاء بعد. ابحث باسم المستخدم في الأعلى، أو اضغط على لاعب أثناء اللعب.',
+reqSent:'تم إرسال الطلب',friendsYes:'أصدقاء ✓',acceptReq:'قبول الطلب',removeFriend:'إزالة الصديق',removeFriendQ:'إزالة {n} من أصدقائك؟',remove:'إزالة',
+friendAdded:'أصبحتما صديقين:',reqSentTo:'تم إرسال طلب صداقة إلى',message:'مراسلة',blockUser:'حظر',unblock:'إلغاء الحظر',blockedList:'اللاعبون المحظورون',blockedTag:'محظور',
+blockQ:'حظر {n}؟ لن يستطيع مراسلتك أو دعوتك أو إضافتك كصديق.',blockedNote:'قمت بحظر هذا اللاعب.',cantMsg:'لا يمكنك مراسلة هذا اللاعب.',
+report:'إبلاغ',reportTitle:'الإبلاغ عن {n}',rBad:'كلام غير لائق',rCheat:'غش',rSpam:'إزعاج',rOther:'أخرى',reportPh:'اكتب لنا ماذا حدث (اختياري)',reportSent:'شكراً. تم إرسال بلاغك إلى الإدارة.',
+onlineS:'متصل',playing:'يلعب الآن',offlineS:'غير متصل',
+noChats:'لا توجد رسائل بعد. افتح صفحة صديق أو بطاقة لاعب لبدء محادثة.',dmNote:'نصوص فقط، بدون روابط. قد تطّلع إدارة اللعبة على المحادثات لحماية اللاعبين.',dmEmpty:'قل مرحباً 👋',
+delMsgQ:'حذف هذه الرسالة عند الجميع؟',del:'حذف',clearChat:'مسح المحادثة',clearQ:'مسح هذه المحادثة؟ تُحذف الرسائل من شاشتك فقط.',clearYes:'مسح',
+newMsgFrom:'رسالة جديدة من',viewProfile:'عرض الملف',
+lbWeekly:'هذا الأسبوع',lbAll:'كل الأوقات',lbNote:'ترتيب الأسبوع يبدأ من جديد كل يوم أحد.',lbEmpty:'لا توجد نتائج بعد. العب لتكون الأول!',
+sugTitle:'أرسل اقتراحاً',sugPh:'فكرتك، أو فئة جديدة، أو مشكلة واجهتك…',words:'كلمة',sugSent:'شكراً! ستقرأه الإدارة.',sugLong:'الحد الأقصى 300 كلمة.',wait1:'انتظر دقيقة قبل الإرسال مرة أخرى.',
+badName:'اختر اسم مستخدم آخر من فضلك.',xpEarned:'حصلت على',levelUp:'مستوى جديد!',
+aOverview:'نظرة عامة',aInbox:'البريد',aWords:'الكلمات',aGames:'الألعاب الملعوبة',aRooms:'الغرف المُنشأة',aUsers:'اللاعبون',aOnline:'متصل الآن',aOffline:'غير متصل',
+aReports:'البلاغات',aSugs:'الاقتراحات',aReply:'رد',aDone:'تم',aEmpty:'لا يوجد شيء.',aGuessed:'الأكثر تخميناً',aNever:'لم يخمّنها أحد',aBlocked:'الأكثر حظراً',
+aViewChats:'عرض المحادثات',aSince:'انضم',aWins:'الانتصارات',aJoinedR:'الغرف التي دخلها',aPoints:'مجموع النقاط',aReadOnly:'للقراءة فقط (عرض الإدارة)',aAbout:'عن',aNoPerm:'تعذّر فتح الإدارة. تأكد أن قواعد قاعدة البيانات الجديدة منشورة.',aViewChat:'عرض المحادثة',aTimes:'مرة'});
+
+const ADMIN_EMAIL=emailFor('admin');
+let isAdmin=false;
+const Tn=(k,n)=>T(k).replace('{n}',n);
+const n15=v=>String(v??'?').slice(0,15);
+const okId=id=>/^[A-Za-z0-9]{10,40}$/.test(id||'');
+const avFor=(id,n)=>`<span class="av" style="background:${avColor(id)}">${initial(n)}</span>`;
+function nameFromEmail(e){const m=/^u([0-9a-f]+)@drawguess\.app$/.exec(e||'');if(!m)return '';try{return new TextDecoder().decode(new Uint8Array(m[1].match(/../g).map(h=>parseInt(h,16))))}catch(x){return ''}}
+const bump=k=>{if(db&&acct)set(r('stats/'+k),increment(1)).catch(()=>{})};
+const bumpMe=k=>{if(db&&acct)set(r(`users/${me}/stats/${k}`),increment(1)).catch(()=>{})};
+const wordStat=(wk,f)=>{if(db&&f&&wk&&/^[a-z0-9_-]+$/.test(wk))set(r(`wordStats/${wk}/${f}`),increment(1)).catch(()=>{})};
+const fmtTime=at=>{if(!at)return '';const d=new Date(at),t=new Date(),loc=ui==='ar'?'ar-KW-u-nu-latn':'en-GB';
+  return d.toDateString()===t.toDateString()?d.toLocaleTimeString(loc,{hour:'2-digit',minute:'2-digit'}):d.toLocaleDateString(loc,{day:'numeric',month:'short'})};
+
+/* ---------- swear filter ---------- */
+const deleet=s=>String(s||'').toLowerCase().replace(/[0@4$5137]/g,c=>({'0':'o','@':'a','4':'a','$':'s','5':'s','1':'i','3':'e','7':'t'}[c]));
+const BAD_SET=new Set((W.BAD_WORDS||[]).map(w=>normW(w)).filter(Boolean));
+const BAD_ROOTS=['fuck','shit','bitch','cunt','nigg','fagg','whore','slut','porn','dildo','wank','asshole','bastard','pussy'];
+const AR_PRE=['وال','بال','لل','ال','يا','و'];
+function badTok(t){
+  if(BAD_SET.has(t))return true;
+  for(const p of AR_PRE)if(t.length>p.length+1&&t.startsWith(p)&&BAD_SET.has(t.slice(p.length)))return true;
+  return BAD_ROOTS.some(b=>t.includes(b));
+}
+const tokOf=w=>normW(deleet(w));
+function maskBad(s){
+  s=String(s||'');
+  return s.replace(/\S+/g,w=>{const t=tokOf(w),t2=normW(w);return (t&&badTok(t))||(t2&&badTok(t2))?'*'.repeat(Math.min(6,Math.max(3,[...w].length))):w});
+}
+const hasBad=s=>maskBad(s)!==String(s||'');
+const RESERVED=(W.RESERVED_NAMES||['admin']).map(x=>normW(x));
+function badName(n){
+  const a=normW(n),b=tokOf(n);
+  if(RESERVED.some(x=>a===x||b===x)||a.startsWith('admin')||b.startsWith('admin'))return true;
+  if(hasBad(n))return true;
+  for(const w of BAD_SET){if(w.length>=4&&(a.includes(w)||b.includes(w)))return true}
+  return BAD_ROOTS.some(x=>a.includes(x)||b.includes(x));
+}
+
+/* ---------- levels & XP ----------
+   Reaching level L needs 25 × (L−1)² XP in total, so every level needs a bit more than the one before.
+   A game gives your room points (max 1000) + 20 for finishing. Level 100 ≈ 800 games. */
+const MAXLV=100;
+const lvTotal=l=>25*(l-1)*(l-1);
+const levelOf=xp=>Math.min(MAXLV,Math.floor(Math.sqrt(Math.max(0,+xp||0)/25))+1);
+const TITLES=Array.isArray(W.LEVEL_TITLES)&&W.LEVEL_TITLES.length?W.LEVEL_TITLES:[['Scribbler','مُخربِش']];
+const titleOf=l=>L2(TITLES[Math.min(TITLES.length-1,Math.floor(l/10))]);
+const lvLabel=xp=>{const l=levelOf(xp);return T('level')+' '+l+' · '+titleOf(l)};
+const weekId=()=>'w'+Math.floor((now()+3*3600000-Date.UTC(1970,0,4))/604800000); // weeks start Sunday, Kuwait time
+let myXp=0;
+const xpMsg={},awarded=new Set();
+function renderLevel(){
+  if(!acct)return;const l=levelOf(myXp);
+  $('lvname').textContent=lvLabel(myXp);
+  $('lvxp').textContent=l>=MAXLV?myXp+' XP':(myXp-lvTotal(l))+' / '+(lvTotal(l+1)-lvTotal(l))+' XP';
+  $('lvbar').style.width=(l>=MAXLV?100:Math.round((myXp-lvTotal(l))/(lvTotal(l+1)-lvTotal(l))*100))+'%';
+}
+async function awardXP(){
+  if(!db||!acct||!M||M.phase!=='end'||!M.gid||awarded.has(M.gid)||!M.order.includes(me))return;
+  awarded.add(M.gid);if(ls.get('dg_xpg')===M.gid)return;ls.set('dg_xpg',M.gid);
+  const gid=M.gid,sc=M.scores||{},my=Math.max(0,sc[me]||0);
+  const gain=Math.min(1000,my)+20,top=Math.max(0,...M.order.map(id=>sc[id]||0)),win=my>0&&my===top;
+  try{
+    const wk=weekId();
+    const [xs,ws]=await Promise.all([get(r(`users/${me}/xp`)),get(r(`lb/${wk}/${me}/xp`))]);
+    const oldXp=+xs.val()||0,newXp=oldXp+gain;
+    const u={[`users/${me}/xp`]:newXp,[`users/${me}/xpAt`]:serverTimestamp(),[`users/${me}/stats/games`]:increment(1),[`users/${me}/stats/points`]:increment(my),
+      [`lb/${wk}/${me}`]:{name:acct.name,xp:(+ws.val()||0)+gain,lvl:levelOf(newXp)}};
+    if(win)u[`users/${me}/stats/wins`]=increment(1);
+    await update(ref(db),u);
+    const up=levelOf(newXp)>levelOf(oldXp);
+    xpMsg[gid]=T('xpEarned')+' +'+gain+' XP'+(up?' · '+T('levelUp')+' '+lvLabel(newXp):'');
+    if(M&&M.gid===gid&&M.phase==='end'){$('exp').textContent=xpMsg[gid];if(up)confetti()}
+  }catch(e){console.warn('xp',e)}
+}
+
+/* ---------- pages (full-screen, on top of the game) ---------- */
+const PAGES=['friendsPg','inboxPg','dmPg','lbPg','adminPg'];
+let pageStack=[];
+function showPage(){const top=pageStack[pageStack.length-1];for(const p of PAGES)$(p).hidden=p!==top;document.body.classList.toggle('pg',!!top)}
+function openPage(id){pageStack=pageStack.filter(x=>x!==id);pageStack.push(id);showPage();$(id).scrollTop=0}
+function backPage(){const top=pageStack.pop();if(top==='dmPg')closeDm();if(top==='adminPg')stopAdminOnline();showPage();if(pageStack[pageStack.length-1]==='adminPg')loadAdmin()}
+function closePages(){if(pageStack.includes('dmPg'))closeDm();stopAdminOnline();pageStack=[];showPage()}
+document.querySelectorAll('[data-back]').forEach(b=>b.addEventListener('click',backPage));
+
+/* ---------- global online status ---------- */
+function armOnline(){
+  if(!db||!acct||!connected)return;const p=r('online/'+acct.uid);
+  onDisconnect(p).remove().then(()=>set(p,{name:acct.name,lvl:levelOf(myXp),room:code?1:0,at:serverTimestamp()})).catch(()=>{});
+}
+function setOnlineRoom(){if(db&&acct&&connected)update(r('online/'+acct.uid),{name:acct.name,room:code?1:0,at:serverTimestamp()}).catch(()=>{})}
+
+/* ---------- social listeners ---------- */
+let friends={},freqs={},myBlocks={},chats={},chatsReady=false,socUnsubs=[],fOn={},fOnUnsub={};
+function startSocial(){
+  if(!db||!acct)return;stopListeners();const u=acct.uid;
+  socUnsubs.push(onValue(r(`users/${u}/xp`),s=>{const old=myXp;myXp=+s.val()||0;renderLevel();if(levelOf(old)!==levelOf(myXp)&&connected)update(r('online/'+u),{lvl:levelOf(myXp)}).catch(()=>{})},()=>{}));
+  socUnsubs.push(onValue(r('friends/'+u),s=>{friends=s.val()||{};syncFriendOnline();renderFriends();renderCardBtns()},()=>{}));
+  socUnsubs.push(onValue(r('friendReq/'+u),s=>{freqs=s.val()||{};renderFriends();renderCardBtns()},()=>{}));
+  socUnsubs.push(onValue(r('blocks/'+u),s=>{myBlocks=s.val()||{};renderFriends();renderChat();renderInbox();if(dmCid)renderDm();renderCardBtns()},()=>{}));
+  socUnsubs.push(onValue(r('userChats/'+u),s=>{const v=s.val()||{};notifyNew(v);chats=v;chatsReady=true;renderBadges();renderInbox();if(dmCid)renderDm()},()=>{}));
+  armOnline();
+}
+function stopListeners(){for(const f of socUnsubs){try{f()}catch(e){}}socUnsubs=[];for(const k of Object.keys(fOnUnsub)){fOnUnsub[k]();delete fOnUnsub[k]}fOn={};chatsReady=false}
+async function stopSocial(){
+  if(db&&acct&&connected){const p=r('online/'+acct.uid);try{await onDisconnect(p).cancel();await remove(p)}catch(e){}}
+  stopListeners();friends={};freqs={};myBlocks={};chats={};myXp=0;sentReq.clear();closePages();renderBadges();
+}
+function syncFriendOnline(){
+  for(const id of Object.keys(friends))if(!fOnUnsub[id]&&okId(id))fOnUnsub[id]=onValue(r('online/'+id),s=>{fOn[id]=s.val();renderFriends()},()=>{});
+  for(const id of Object.keys(fOnUnsub))if(!friends[id]){fOnUnsub[id]();delete fOnUnsub[id];delete fOn[id]}
+}
+const stOf=id=>fOn[id]?(fOn[id].room?'pl':'on'):'';
+const stHTML=id=>{const s=stOf(id);return `<small><i class="st ${s}"></i> ${esc(T(s==='pl'?'playing':s==='on'?'onlineS':'offlineS'))}</small>`};
+const stRank=id=>({on:2,pl:1}[stOf(id)]||0);
+function notifyNew(v){
+  if(!chatsReady)return;
+  for(const c of Object.keys(v)){const x=v[c]||{},o=chats[c]||{};
+    if((x.unread||0)>(o.unread||0)&&c!==dmCid&&!myBlocks[x.with])toast(T('newMsgFrom')+' '+n15(x.name))}
+}
+function renderBadges(){
+  const nf=Object.keys(freqs).filter(id=>!myBlocks[id]&&!friends[id]).length;
+  const nm=Object.values(chats).reduce((a,x)=>a+(x&&!myBlocks[x.with]?(x.unread|0):0),0);
+  document.querySelectorAll('[data-friends] .dotn').forEach(d=>{d.hidden=!nf;d.textContent=nf>9?'9+':nf});
+  document.querySelectorAll('[data-inbox] .dotn').forEach(d=>{d.hidden=!nm;d.textContent=nm>9?'9+':nm});
+}
+
+/* ---------- friends ---------- */
+function friendBtn(id,n){
+  if(myBlocks[id])return `<span class="badge">${esc(T('blockedTag'))}</span>`;
+  if(friends[id])return `<span class="badge">${esc(T('friendsYes'))}</span>`;
+  if(freqs[id])return `<button class="pri" data-facc="${esc(id)}">${esc(T('accept'))}</button>`;
+  if(sentReq.has(id))return `<button disabled>${esc(T('reqSent'))}</button>`;
+  return `<button class="pri" data-fadd="${esc(id)}" data-n="${esc(n)}">${esc(T('addFriend'))}</button>`;
+}
+function renderFriends(){
+  if(!acct)return;
+  const reqIds=Object.keys(freqs).filter(id=>okId(id)&&!myBlocks[id]&&!friends[id]);
+  $('freqBox').hidden=!reqIds.length;
+  $('freqList').innerHTML=reqIds.map(id=>{const n=n15(freqs[id].name);return `<li><span class="tap row1" data-card="${esc(id)}" data-n="${esc(n)}">${avFor(id,n)}<span class="nm">${esc(n)}</span></span><button class="pri" data-facc="${esc(id)}">${esc(T('accept'))}</button><button data-fdec="${esc(id)}" aria-label="${esc(T('decline'))}">✕</button></li>`}).join('');
+  const ids=Object.keys(friends).filter(okId).sort((a,b)=>(stRank(b)-stRank(a))||n15(friends[a].name).localeCompare(n15(friends[b].name)));
+  $('fcount').textContent=ids.length||'';
+  $('flist').innerHTML=ids.map(id=>{const n=n15(friends[id].name);return `<li><span class="tap row1" data-card="${esc(id)}" data-n="${esc(n)}">${avFor(id,n)}<span class="nm">${esc(n)}${stHTML(id)}</span></span><button data-dm="${esc(id)}" data-n="${esc(n)}">${esc(T('message'))}</button></li>`}).join('');
+  $('fempty').textContent=ids.length?'':T('noFriends');
+  const bl=Object.keys(myBlocks).filter(okId);
+  $('fblockBox').hidden=!bl.length;
+  $('fblocked').innerHTML=bl.map(id=>{const n=n15(myBlocks[id]&&myBlocks[id].name);return `<li>${avFor(id,n)}<span class="nm">${esc(n)}</span><button data-unbl="${esc(id)}">${esc(T('unblock'))}</button></li>`}).join('');
+  renderBadges();
+  if(code&&M&&M.phase==='lobby'&&!$('psearch').value.trim())renderInviteFriends();
+}
+function renderInviteFriends(){
+  const ids=Object.keys(friends).filter(id=>okId(id)&&!myBlocks[id]).sort((a,b)=>stRank(b)-stRank(a));
+  $('presults').innerHTML=ids.length?`<li class="sub2">${esc(T('friends'))}</li>`+ids.map(id=>{const n=n15(friends[id].name),inR=players[id]&&!gone(id),sent=sentInv.has(id);
+    return `<li>${avFor(id,n)}<span class="nm">${esc(n)}${stHTML(id)}</span>${inR?`<span class="badge">${esc(T('inRoom'))}</span>`:`<button class="${sent?'':'pri'}" data-inv="${esc(id)}" data-n="${esc(n)}"${sent?' disabled':''}>${esc(T(sent?'invited':'invite'))}</button>`}</li>`}).join(''):'';
+}
+async function addFriend(id,n){
+  if(!acct||!okId(id)||id===me||friends[id]||myBlocks[id])return;
+  if(freqs[id])return acceptFriend(id);
+  try{await set(r(`friendReq/${id}/${me}`),{name:acct.name,at:serverTimestamp()});sentReq.add(id);toast(T('reqSentTo')+' '+n15(n));renderCardBtns();renderFriendSearch()}catch(e){wErr(e)}
+}
+async function acceptFriend(id){
+  if(!acct||!okId(id)||!freqs[id])return;const n=n15(freqs[id].name);
+  try{await update(ref(db),{[`friends/${me}/${id}`]:{name:n,at:serverTimestamp()},[`friends/${id}/${me}`]:{name:acct.name,at:serverTimestamp()},[`friendReq/${me}/${id}`]:null,[`friendReq/${id}/${me}`]:null});
+    sentReq.delete(id);toast(T('friendAdded')+' '+n)}catch(e){wErr(e)}
+}
+const declineFriend=id=>{if(okId(id))remove(r(`friendReq/${me}/${id}`)).catch(wErr)};
+const removeFriend=id=>{if(okId(id))update(ref(db),{[`friends/${me}/${id}`]:null,[`friends/${id}/${me}`]:null}).catch(wErr)};
+function blockUser(id,n){
+  if(!okId(id)||id===me)return;
+  update(ref(db),{[`blocks/${me}/${id}`]:{name:n15(n),at:serverTimestamp()},[`friends/${me}/${id}`]:null,[`friends/${id}/${me}`]:null,[`friendReq/${me}/${id}`]:null}).catch(wErr);
+  remove(r(`friendReq/${id}/${me}`)).catch(()=>{});sentReq.delete(id);
+}
+const unblockUser=id=>{if(okId(id))remove(r(`blocks/${me}/${id}`)).catch(wErr)};
+let fsT=0;
+$('fsearch').addEventListener('input',()=>{clearTimeout(fsT);fsT=setTimeout(renderFriendSearch,300)});
+let fsLast=[];
+async function renderFriendSearch(){
+  const q=norm($('fsearch').value);
+  if(!q){$('fresults').innerHTML='';return}
+  try{
+    const s=await get(query(r('users'),orderByChild('lower'),startAt(q),endAt(q+'\uf8ff'),limitToFirst(8)));
+    if(norm($('fsearch').value)!==q)return;
+    fsLast=[];s.forEach(c=>{if(c.key!==me)fsLast.push([c.key,c.val()||{}])});
+    $('fresults').innerHTML=fsLast.length?fsLast.map(([id,v])=>{const n=n15(v.name);return `<li><span class="tap row1" data-card="${esc(id)}" data-n="${esc(n)}">${avFor(id,n)}<span class="nm">${esc(n)}<small>${esc(T('lv'))} ${levelOf(v.xp)}</small></span></span>${friendBtn(id,n)}</li>`}).join(''):`<li><span class="nm note">${esc(T('noResults'))}</span></li>`;
+  }catch(e){wErr(e)}
+}
+// one click handler for all friend buttons on every page
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b||!acct)return;const d=b.dataset;
+  if(d.fadd){b.disabled=true;addFriend(d.fadd,d.n)}
+  else if(d.facc){b.disabled=true;acceptFriend(d.facc)}
+  else if(d.fdec)declineFriend(d.fdec);
+  else if(d.unbl)unblockUser(d.unbl);
+  else if(d.dm&&!b.closest('#ilist'))openDm(d.dm,d.n);
+});
+$('friendsBtn').addEventListener('click',()=>{if(!ready())return;$('fsearch').value='';$('fresults').innerHTML='';renderFriends();openPage('friendsPg')});
+
+/* ---------- player card buttons ---------- */
+$('cfriend').addEventListener('click',()=>{
+  const id=cardId,n=cardName;if(!id)return;
+  if(friends[id]){$('card').hidden=true;ask(Tn('removeFriendQ',n),T('remove'),()=>removeFriend(id))}
+  else if(freqs[id])acceptFriend(id);else addFriend(id,n);
+});
+$('cmsg').addEventListener('click',()=>{const id=cardId,n=cardName;$('card').hidden=true;openDm(id,n)});
+$('cblock').addEventListener('click',()=>{const id=cardId,n=cardName;$('card').hidden=true;if(myBlocks[id])unblockUser(id);else ask(Tn('blockQ',n),T('blockUser'),()=>blockUser(id,n))});
+$('creport').addEventListener('click',()=>{const id=cardId,n=cardName;$('card').hidden=true;openReport(id,n,dmWith===id?dmCid:null)});
+
+/* ---------- confirm sheet ---------- */
+let confirmFn=null;
+function ask(q,ok,fn){$('cfq').textContent=q;$('cfok').textContent=ok;confirmFn=fn;$('confirmSheet').hidden=false}
+$('cfok').addEventListener('click',()=>{$('confirmSheet').hidden=true;const f=confirmFn;confirmFn=null;if(f)f()});
+$('cfno').addEventListener('click',()=>{$('confirmSheet').hidden=true;confirmFn=null});
+
+/* ---------- report ---------- */
+let rep=null,repReason='bad',repAt=0;
+const REASONS=[['bad','rBad'],['cheat','rCheat'],['spam','rSpam'],['other','rOther']];
+function openReport(id,n,cid){
+  if(!acct||!okId(id))return;rep={id,n:n15(n),cid:cid||''};repReason='bad';
+  $('rptitle').textContent=Tn('reportTitle',rep.n);$('rptext').value='';$('rpnote').textContent='';
+  $('rpreasons').innerHTML=REASONS.map(([k,t])=>`<button type="button" data-rr="${k}" aria-pressed="${k===repReason}">${esc(T(t))}</button>`).join('');
+  $('reportSheet').hidden=false;
+}
+$('rpreasons').addEventListener('click',e=>{const b=e.target.closest('[data-rr]');if(!b)return;repReason=b.dataset.rr;$('rpreasons').querySelectorAll('[data-rr]').forEach(x=>x.setAttribute('aria-pressed',x===b))});
+$('rpno').addEventListener('click',()=>{$('reportSheet').hidden=true});
+$('rpyes').addEventListener('click',async()=>{
+  if(!rep)return;if(Date.now()-repAt<30000){$('rpnote').textContent=T('wait1');return}
+  $('rpyes').disabled=true;
+  try{await push(r('reports'),clean({from:me,fromName:acct.name,about:rep.id,aboutName:rep.n,reason:repReason,text:$('rptext').value.trim().slice(0,500),cid:rep.cid||null,room:code||null,at:serverTimestamp()}));
+    repAt=Date.now();$('reportSheet').hidden=true;toast(T('reportSent'))}catch(e){wErr(e)}finally{$('rpyes').disabled=false}
+});
+
+/* ---------- suggestions ---------- */
+let hintShown=false;
+function showSugHint(){
+  if(hintShown)return;hintShown=true;const h=$('sugHint');h.hidden=false;h.classList.remove('fade');
+  setTimeout(()=>h.classList.add('fade'),5000);setTimeout(()=>{h.hidden=true},5700);
+}
+const wordCount=s=>(s.trim().match(/\S+/g)||[]).length;
+$('sugBtn').addEventListener('click',()=>{if(!ready())return;$('sugHint').hidden=true;$('sugtext').value='';$('sugnote').textContent='';$('sugcount').textContent='0 / 300 '+T('words');$('sugSheet').hidden=false});
+$('sugtext').addEventListener('input',()=>{const n=wordCount($('sugtext').value);$('sugcount').textContent=n+' / 300 '+T('words');$('sugcount').classList.toggle('err',n>300)});
+$('sugno').addEventListener('click',()=>{$('sugSheet').hidden=true});
+$('sugyes').addEventListener('click',async()=>{
+  const v=$('sugtext').value.trim();if(!v){$('sugtext').focus();return}
+  if(wordCount(v)>300||v.length>2500){$('sugnote').textContent=T('sugLong');return}
+  if(Date.now()-(+ls.get('dg_sug')||0)<60000){$('sugnote').textContent=T('wait1');return}
+  $('sugyes').disabled=true;
+  try{await push(r('suggestions'),{from:me,fromName:acct.name,text:v,lang:ui,at:serverTimestamp()});ls.set('dg_sug',String(Date.now()));$('sugSheet').hidden=true;toast(T('sugSent'))}
+  catch(e){wErr(e)}finally{$('sugyes').disabled=false}
+});
+
+/* ---------- messages: inbox ---------- */
+function renderInbox(){
+  if(!acct)return;
+  const ids=Object.keys(chats).filter(c=>chats[c]&&okId(chats[c].with)&&chats[c].at).sort((a,b)=>(chats[b].at||0)-(chats[a].at||0));
+  $('ilist').innerHTML=ids.map(c=>{const x=chats[c],n=n15(x.name),bl=!!myBlocks[x.with],u=bl?0:(x.unread|0);
+    return `<li class="tap" data-dm="${esc(x.with)}" data-n="${esc(n)}">${avFor(x.with,n)}<span class="nm"><b>${esc(n)}</b><small>${esc(bl?T('blockedTag'):maskBad(x.last||''))}</small></span><span class="tm">${esc(fmtTime(x.at))}</span>${u?`<span class="cnt">${u>9?'9+':u}</span>`:''}</li>`}).join('');
+  $('iempty').textContent=ids.length?'':T('noChats');
+}
+$('ilist').addEventListener('click',e=>{const li=e.target.closest('[data-dm]');if(li)openDm(li.dataset.dm,li.dataset.n)});
+document.querySelectorAll('[data-inbox]').forEach(b=>b.addEventListener('click',()=>{if(!ready())return;renderInbox();openPage('inboxPg')}));
+
+/* ---------- messages: one chat ---------- */
+let dmCid=null,dmWith=null,dmName='',dmMsgs=[],dmUnsub=null,dmRO=null;
+const cidFor=(a,b)=>a<b?a+'_'+b:b+'_'+a;
+function openDm(id,n,ro){
+  if(!db||!acct)return;
+  closeDm();
+  if(ro){dmRO=ro;dmCid=ro.cid;dmWith=null;dmName=ro.title}
+  else{if(!okId(id)||id===me)return;dmWith=id;dmCid=cidFor(me,id);dmName=n15(n&&n!=='?'?n:(friends[id]&&friends[id].name)||(chats[dmCid]&&chats[dmCid].name)||'?')}
+  $('dmname').textContent=dmName;
+  const avId=ro?ro.a:id;$('dmav').style.background=avColor(avId);$('dmav').textContent=([...(ro?ro.an:dmName)][0]||'?').toUpperCase();
+  $('dminp').value='';$('dmnote2').textContent='';dmMsgs=[];renderDm.done=false;renderDm();
+  const c=dmCid;
+  dmUnsub=onValue(query(r(`dms/${c}/msgs`),limitToLast(150)),s=>{if(dmCid!==c)return;const v=s.val()||{};dmMsgs=Object.keys(v).sort().map(k=>({...v[k],key:k}));renderDm();markRead()},e=>{if(dmCid===c){$('dmnote2').textContent=T('failed');console.warn(e)}});
+  openPage('dmPg');
+}
+function closeDm(){if(dmUnsub){try{dmUnsub()}catch(e){}dmUnsub=null}dmCid=null;dmWith=null;dmRO=null;dmMsgs=[]}
+function markRead(){if(dmRO||!dmCid||!acct)return;const c=chats[dmCid];if(c&&c.unread)update(r(`userChats/${me}/${dmCid}`),{unread:0}).catch(()=>{})}
+function renderDm(){
+  if(!dmCid)return;const box=$('dmmsgs');
+  const atBottom=box.scrollHeight-box.scrollTop-box.clientHeight<60;
+  const cleared=dmRO?0:((chats[dmCid]||{}).cleared||0);
+  const list=dmMsgs.filter(m=>m&&typeof m.text==='string'&&(!m.at||m.at>cleared));
+  box.innerHTML=list.length?list.map(m=>{
+    const mine=dmRO?m.uid===dmRO.a:m.uid===me;
+    const who=dmRO?`<small>${esc(m.uid===dmRO.a?dmRO.an:dmRO.bn)}</small>`:'';
+    return `<div class="msg${mine?' me':''}"${!dmRO&&m.uid===me?` data-dmk="${esc(m.key)}"`:''}>${who}${esc(dmRO?m.text:maskBad(m.text))}<time>${esc(fmtTime(m.at))}</time></div>`}).join(''):`<p class="note" style="text-align:center;margin:auto">${esc(T('dmEmpty'))}</p>`;
+  if(atBottom||!renderDm.done){box.scrollTop=box.scrollHeight;renderDm.done=true}
+  const bl=dmWith&&myBlocks[dmWith];
+  $('dmform').hidden=!!dmRO;$('dmmenu').hidden=!!dmRO;$('dminp').disabled=!!bl;
+  if(dmRO)$('dmnote2').textContent=T('aReadOnly');else if(bl)$('dmnote2').textContent=T('blockedNote');
+  else if($('dmnote2').textContent===T('blockedNote')||$('dmnote2').textContent===T('aReadOnly'))$('dmnote2').textContent='';
+}
+$('dmform').addEventListener('submit',async e=>{
+  e.preventDefault();if(!dmCid||dmRO||!dmWith)return;
+  const v=$('dminp').value.trim().replace(/\s+/g,' ').slice(0,300);if(!v)return;
+  if(myBlocks[dmWith]){$('dmnote2').textContent=T('blockedNote');return}
+  if(LINK_RE.test(v)){$('dmnote2').textContent=T('noLinks');return}
+  $('dminp').value='';$('dmnote2').textContent='';
+  const c=dmCid,to=dmWith,tn=dmName,k=push(r(`dms/${c}/msgs`)).key;
+  try{await set(r(`dms/${c}/msgs/${k}`),{uid:me,text:v,at:serverTimestamp()})}
+  catch(err){$('dmnote2').textContent=connected?T('cantMsg'):T('offline');$('dminp').value=v;return}
+  const last=maskBad(v).slice(0,60);
+  update(ref(db),{[`userChats/${me}/${c}/with`]:to,[`userChats/${me}/${c}/name`]:tn,[`userChats/${me}/${c}/last`]:last,[`userChats/${me}/${c}/at`]:serverTimestamp(),[`userChats/${me}/${c}/unread`]:0,
+    [`userChats/${to}/${c}/with`]:me,[`userChats/${to}/${c}/name`]:acct.name,[`userChats/${to}/${c}/last`]:last,[`userChats/${to}/${c}/at`]:serverTimestamp(),[`userChats/${to}/${c}/unread`]:increment(1)}).catch(()=>{});
+});
+$('dmmsgs').addEventListener('click',e=>{
+  const el=e.target.closest('[data-dmk]');if(!el||dmRO||!dmCid)return;const k=el.dataset.dmk,c=dmCid,to=dmWith;
+  ask(T('delMsgQ'),T('del'),()=>{
+    const wasLast=dmMsgs.length&&dmMsgs[dmMsgs.length-1].key===k;
+    remove(r(`dms/${c}/msgs/${k}`)).then(()=>{if(wasLast&&to)update(ref(db),{[`userChats/${me}/${c}/last`]:'',[`userChats/${to}/${c}/last`]:''}).catch(()=>{})}).catch(wErr);
+  });
+});
+$('dmmenu').addEventListener('click',()=>{if(!dmWith)return;$('dmblock').textContent=T(myBlocks[dmWith]?'unblock':'blockUser');$('dmMenuSheet').hidden=false});
+$('dmwho').addEventListener('click',()=>{if(dmWith)openCard(dmWith,dmName)});
+$('dmprof').addEventListener('click',()=>{$('dmMenuSheet').hidden=true;if(dmWith)openCard(dmWith,dmName)});
+$('dmclear').addEventListener('click',()=>{$('dmMenuSheet').hidden=true;const c=dmCid,to=dmWith,n=dmName;if(!c)return;
+  ask(T('clearQ'),T('clearYes'),()=>update(r(`userChats/${me}/${c}`),{with:to,name:n,cleared:serverTimestamp(),last:'',unread:0,at:serverTimestamp()}).catch(wErr))});
+$('dmblock').addEventListener('click',()=>{$('dmMenuSheet').hidden=true;const id=dmWith,n=dmName;if(!id)return;if(myBlocks[id])unblockUser(id);else ask(Tn('blockQ',n),T('blockUser'),()=>blockUser(id,n))});
+$('dmreport').addEventListener('click',()=>{$('dmMenuSheet').hidden=true;if(dmWith)openReport(dmWith,dmName,dmCid)});
+$('dmcancel').addEventListener('click',()=>{$('dmMenuSheet').hidden=true});
+
+/* ---------- leaderboard ---------- */
+let lbTab='w';
+$('lbBtn').addEventListener('click',()=>{if(!ready())return;openPage('lbPg');loadLb()});
+$('lvlcard').addEventListener('click',()=>{if(!ready())return;openPage('lbPg');loadLb()});
+$('lbTabs').addEventListener('click',e=>{const b=e.target.closest('[data-l]');if(!b)return;lbTab=b.dataset.l;loadLb()});
+async function loadLb(){
+  $('lbTabs').querySelectorAll('[data-l]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.l===lbTab));
+  $('lbnote').textContent=lbTab==='w'?T('lbNote'):'';
+  $('lblist').innerHTML=`<li><span class="nm note">${esc(T('connecting'))}</span></li>`;
+  const tab=lbTab;
+  try{
+    const rows=[];
+    if(tab==='w'){const s=await get(query(r('lb/'+weekId()),orderByChild('xp'),limitToLast(50)));s.forEach(c=>{const v=c.val()||{};if(v.xp>0)rows.push({id:c.key,name:v.name,xp:+v.xp||0,lvl:v.lvl|0})})}
+    else{const s=await get(query(r('users'),orderByChild('xp'),limitToLast(50)));s.forEach(c=>{const v=c.val()||{};if(v.xp>0)rows.push({id:c.key,name:v.name,xp:+v.xp||0,lvl:levelOf(v.xp)})})}
+    if(tab!==lbTab)return;
+    rows.sort((a,b)=>b.xp-a.xp);
+    $('lblist').innerHTML=rows.length?rows.map((x,i)=>{const n=n15(x.name);return `<li class="tap${x.id===me?' meRow':''}" data-card="${esc(x.id)}" data-n="${esc(n)}"><span class="n">${i+1}</span>${avFor(x.id,n)}<span class="nm">${esc(n)}<small>${esc(T('lv'))} ${x.lvl||1} · ${esc(titleOf(x.lvl||1))}</small></span><b>${x.xp}</b></li>`}).join(''):`<li><span class="nm note">${esc(T('lbEmpty'))}</span></li>`;
+  }catch(e){wErr(e)}
+}
+
+/* ---------- admin ---------- */
+let admTab='ov',admOnUnsub=null,admPlayer=null;
+function stopAdminOnline(){if(admOnUnsub){try{admOnUnsub()}catch(e){}admOnUnsub=null}}
+$('adminBtn').addEventListener('click',()=>{if(!isAdmin)return;admPlayer=null;openPage('adminPg');loadAdmin()});
+$('admTabs').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;admTab=b.dataset.a;admPlayer=null;loadAdmin()});
+const tile=(n,t)=>`<div class="tile"><b>${n}</b><span>${esc(t)}</span></div>`;
+const WMAP={};for(const c of Object.keys(WORDS))for(const lvl of WORDS[c])for(const w of lvl)WMAP[w.k]=w;
+const wLabel=k=>{const w=WMAP[k];return w?(w.en===w.ar?w.en:w.en+' · '+w.ar):k};
+const wCat=k=>{const c=Object.keys(WORDS).find(c=>k.startsWith(c+'_'));return c?catName(c):''};
+async function loadAdmin(){
+  if(!isAdmin)return;stopAdminOnline();
+  $('admTabs').querySelectorAll('[data-a]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.a===admTab));
+  const box=$('adm'),tab=admTab;box.innerHTML=`<p class="note">${esc(T('connecting'))}</p>`;
+  try{
+    if(tab==='ov'){
+      const [st,us]=await Promise.all([get(r('stats')),get(r('users'))]);
+      const S=st.val()||{},total=Object.keys(us.val()||{}).length;
+      admOnUnsub=onValue(r('online'),s=>{
+        if(admTab!=='ov')return;const on=s.val()||{},ids=Object.keys(on).filter(okId);
+        box.innerHTML=`<div class="tiles">${tile(S.games||0,T('aGames'))}${tile(S.rooms||0,T('aRooms'))}${tile(total,T('aUsers'))}${tile(ids.length,T('aOnline'))}${tile(Math.max(0,total-ids.length),T('aOffline'))}</div>
+          <h2>${esc(T('aOnline'))} · ${ids.length}</h2><ul class="plist scrollbox">${ids.map(id=>{const n=n15(on[id].name);return `<li class="tap" data-card="${esc(id)}" data-n="${esc(n)}">${avFor(id,n)}<span class="nm">${esc(n)}<small><i class="st ${on[id].room?'pl':'on'}"></i> ${esc(T(on[id].room?'playing':'onlineS'))} · ${esc(T('lv'))} ${on[id].lvl|0||1}</small></span></li>`}).join('')||`<li><span class="nm note">${esc(T('aEmpty'))}</span></li>`}</ul>`;
+      },()=>{box.innerHTML=`<p class="note err">${esc(T('aNoPerm'))}</p>`});
+    }else if(tab==='in'){
+      const [rs,ss]=await Promise.all([get(r('reports')),get(r('suggestions'))]);
+      const R=Object.entries(rs.val()||{}).sort((a,b)=>(b[1].at||0)-(a[1].at||0)),S=Object.entries(ss.val()||{}).sort((a,b)=>(b[1].at||0)-(a[1].at||0));
+      const rsn=k=>{const x=REASONS.find(z=>z[0]===k);return x?T(x[1]):''};
+      box.innerHTML=`<h2>${esc(T('aReports'))} · ${R.length}</h2>`+(R.map(([k,x])=>`<div class="item rep"><div><b>${esc(n15(x.fromName))}</b> → <b class="tap" data-card="${esc(x.about)}" data-n="${esc(n15(x.aboutName))}">${esc(n15(x.aboutName))}</b> · ${esc(rsn(x.reason))}</div>${x.text?`<div>${esc(x.text)}</div>`:''}<div class="meta">${esc(fmtTime(x.at))}${x.room?' · '+esc(x.room):''}</div><div class="btns"><button class="pri" data-dm="${esc(x.from)}" data-n="${esc(n15(x.fromName))}">${esc(T('aReply'))}</button>${x.cid?`<button data-rocid="${esc(x.cid)}" data-ra="${esc(x.about)}" data-ran="${esc(n15(x.aboutName))}" data-rb="${esc(x.from)}" data-rbn="${esc(n15(x.fromName))}">${esc(T('aViewChat'))}</button>`:''}<button data-adel="reports/${esc(k)}">${esc(T('aDone'))}</button></div></div>`).join('')||`<p class="note">${esc(T('aEmpty'))}</p>`)
+        +`<h2 style="margin-top:12px">${esc(T('aSugs'))} · ${S.length}</h2>`+(S.map(([k,x])=>`<div class="item"><div><b class="tap" data-card="${esc(x.from)}" data-n="${esc(n15(x.fromName))}">${esc(n15(x.fromName))}</b></div><div style="white-space:pre-wrap">${esc(x.text)}</div><div class="meta">${esc(fmtTime(x.at))}</div><div class="btns"><button class="pri" data-dm="${esc(x.from)}" data-n="${esc(n15(x.fromName))}">${esc(T('aReply'))}</button><button data-adel="suggestions/${esc(k)}">${esc(T('aDone'))}</button></div></div>`).join('')||`<p class="note">${esc(T('aEmpty'))}</p>`);
+    }else if(tab==='pl'){
+      box.innerHTML=`<input id="asearch" maxlength="15" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${esc(T('searchPh'))}"><ul class="plist" id="aresults"></ul><div id="aplayer" class="stack"></div>`;
+      $('asearch').addEventListener('input',()=>{clearTimeout(fsT);fsT=setTimeout(adminSearch,300)});
+      if(admPlayer)adminPlayer(admPlayer.id,admPlayer.n);
+    }else if(tab==='wd'){
+      const s=await get(r('wordStats'));const all=Object.entries(s.val()||{});
+      const row=([k,v],f)=>`<li><span class="nm">${esc(wLabel(k))}<small>${esc(wCat(k))}</small></span><b>${v[f]|0}</b></li>`;
+      const gu=all.filter(x=>x[1].g).sort((a,b)=>b[1].g-a[1].g).slice(0,25);
+      const nv=all.filter(x=>x[1].n&&!x[1].g).sort((a,b)=>b[1].n-a[1].n).slice(0,50);
+      const bl=all.filter(x=>x[1].b).sort((a,b)=>b[1].b-a[1].b).slice(0,25);
+      const sec=(t,l,f)=>`<h2>${esc(t)}</h2><ul class="plist rank">${l.map(x=>row(x,f)).join('')||`<li><span class="nm note">${esc(T('aEmpty'))}</span></li>`}</ul>`;
+      box.innerHTML=sec(T('aGuessed'),gu,'g')+sec(T('aNever'),nv,'n')+sec(T('aBlocked'),bl,'b');
+    }
+  }catch(e){console.warn(e);if(admTab===tab)box.innerHTML=`<p class="note err">${esc(T('aNoPerm'))}</p>`}
+}
+async function adminSearch(){
+  const q=norm(($('asearch')||{}).value||'');if(!q){$('aresults').innerHTML='';return}
+  try{const s=await get(query(r('users'),orderByChild('lower'),startAt(q),endAt(q+'\uf8ff'),limitToFirst(10)));
+    const l=[];s.forEach(c=>{l.push([c.key,c.val()||{}])});
+    $('aresults').innerHTML=l.map(([id,v])=>{const n=n15(v.name);return `<li class="tap" data-ap="${esc(id)}" data-n="${esc(n)}">${avFor(id,n)}<span class="nm">${esc(n)}<small>${esc(lvLabel(v.xp))}</small></span></li>`}).join('')||`<li><span class="nm note">${esc(T('noResults'))}</span></li>`;
+  }catch(e){wErr(e)}
+}
+async function adminPlayer(id,n){
+  admPlayer={id,n};const box=$('aplayer');if(!box)return;$('aresults').innerHTML='';
+  try{
+    const [us,ch]=await Promise.all([get(r('users/'+id)),get(r('userChats/'+id))]);
+    const v=us.val()||{},st=v.stats||{},C=Object.entries(ch.val()||{}).filter(([c,x])=>x&&okId(x.with)).sort((a,b)=>(b[1].at||0)-(a[1].at||0));
+    const name=n15(v.name||n);
+    box.innerHTML=`<div class="cardhead">${avFor(id,name).replace('class="av"','class="av big"')}<div><b>${esc(name)}</b><div class="q">${esc(lvLabel(v.xp))} · ${v.xp|0} XP</div><div class="q">${esc(T('aSince'))} ${esc(v.createdAt?new Date(v.createdAt).toLocaleDateString():'?')}</div></div></div>
+      <div class="tiles">${tile(st.games|0,T('aGames'))}${tile(st.wins|0,T('aWins'))}${tile(st.created|0,T('aRooms'))}${tile(st.joined|0,T('aJoinedR'))}${tile(st.points|0,T('aPoints'))}</div>
+      <div class="two"><button class="pri" data-dm="${esc(id)}" data-n="${esc(name)}">${esc(T('message'))}</button><button data-card="${esc(id)}" data-n="${esc(name)}">${esc(T('viewProfile'))}</button></div>
+      <h2>${esc(T('aViewChats'))} · ${C.length}</h2><ul class="plist">${C.map(([c,x])=>`<li class="tap" data-rocid="${esc(c)}" data-ra="${esc(id)}" data-ran="${esc(name)}" data-rb="${esc(x.with)}" data-rbn="${esc(n15(x.name))}">${avFor(x.with,x.name)}<span class="nm">${esc(n15(x.name))}<small>${esc(x.last||'')}</small></span><span class="tm">${esc(fmtTime(x.at))}</span></li>`).join('')||`<li><span class="nm note">${esc(T('aEmpty'))}</span></li>`}</ul>`;
+  }catch(e){box.innerHTML=`<p class="note err">${esc(T('aNoPerm'))}</p>`}
+}
+$('adm').addEventListener('click',e=>{
+  const ap=e.target.closest('[data-ap]');if(ap){adminPlayer(ap.dataset.ap,ap.dataset.n);return}
+  const ro=e.target.closest('[data-rocid]');if(ro){const d=ro.dataset;openDm(null,null,{cid:d.rocid,a:d.ra,an:d.ran,b:d.rb,bn:d.rbn,title:d.ran+' ↔ '+d.rbn});return}
+  const del=e.target.closest('[data-adel]');if(del){del.disabled=true;remove(r(del.dataset.adel)).then(loadAdmin).catch(wErr)}
+});
+
 /* ---------- start ---------- */
 applyLang();
 const h0=(location.hash||'').slice(1).toUpperCase();if(/^[A-Z]{4}$/.test(h0))$('jcode').value=h0;
 if(!configured){msg($('hmsg'),T('setup'),true)}
 else{
   onValue(r('.info/serverTimeOffset'),s=>{off=s.val()||0});
-  onValue(r('.info/connected'),s=>{connected=!!s.val();if(connected)armPresence()});
+  onValue(r('.info/connected'),s=>{connected=!!s.val();if(connected){armPresence();armOnline()}});
 }
