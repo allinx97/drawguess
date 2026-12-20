@@ -2,7 +2,7 @@
 // This file adds everything new from the "Major update" plan on top of app.js.
 // app.js shares its tools through window.DG (see the end of app.js).
 import {AVATARS2,BANNERS2} from './art.js?v=11';
-import {ico} from './icons.js?v=16';
+import {ico} from './icons.js?v=17';
 const D=window.DG;
 const {$,esc,r,get,set,update,remove,push,onValue,query,limitToLast,orderByChild,runTransaction,serverTimestamp,increment}=D;
 const X=window.DGX={};               // hooks that app.js calls back into
@@ -32,7 +32,7 @@ const ECO0={
   finishCoins:20,winCoins:30,dailyCoins:25,likeCoins:2,
   paintPerGuess:1,canvasPerDraw:1,woodFinish:2,woodWin:2,
   firstWinXp:100,firstWinCoins:30,firstWinPaint:2,
-  levelUpCoins:5,titleCoins:100,museumFee:5,minPrice:10,maxPrice:5000,
+  levelUpCoins:5,titleCoins:100,museumFee:5,minPrice:25,maxPrice:5000,
   sellBase:2,artistTip:3,dayLimitSellBreak:3,mpValue:50,
   tradeXpSold:30,tradeXpBought:10,tradeXpCraft:15,tradeXpBreak:5,tradeXpSupplies:5,tradeXpCap:200,
   welcomeCoins:100,welcomePaint:5,welcomeCanvas:5,welcomeWood:10,
@@ -218,7 +218,8 @@ const css=document.createElement('style');css.textContent=`
 .mjbtns:empty{display:none}
 .mjpage{position:fixed;inset:0;z-index:150;background:var(--bg,#fff);overflow:auto;-webkit-overflow-scrolling:touch}
 .mjpage .scr{gap:12px}
-.mjhead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mjhead{display:flex;align-items:center;justify-content:space-between;gap:8px;position:sticky;top:0;z-index:30;background:var(--bg,#fff);margin:-14px -16px 0;padding:10px 16px 8px;box-shadow:0 1px 0 var(--line,#e6e7eb)}
+.mstick{position:sticky;top:var(--mjh,60px);z-index:25;background:var(--bg,#fff);margin:0 -16px;padding:6px 16px 8px;display:grid;gap:8px;box-shadow:0 1px 0 var(--line,#e6e7eb)}
 .mjhead h1{font-size:20px;margin:0;flex:1;text-align:center}
 .mjtabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
 .mjtabs button{flex:none;min-height:36px;padding:0 13px;border-radius:12px;background:var(--panel);border:0;font-size:14px}
@@ -250,7 +251,7 @@ const css=document.createElement('style');css.textContent=`
 .tour .tip{position:absolute;left:16px;right:16px;background:#fff;color:#16171b;border-radius:18px;padding:14px;display:grid;gap:8px;box-shadow:0 8px 30px rgba(0,0,0,.3)}
 .tour .tip .row{display:flex;justify-content:space-between;gap:8px;align-items:center}
 .road .tcard{color:#1b1d24;border:2px solid #f2b233;background:#fff8e1;border-radius:16px;padding:12px;display:grid;gap:4px}
-.road .tcard.done{color:#1b1d24;border-color:#bfe9cd;background:#f1fbf3}.road .tcard.lockd{border-color:var(--line);background:var(--panel)}
+.road .tcard.done{color:#1b1d24;border-color:#bfe9cd;background:#f1fbf3}.road .tcard.lockd{border-color:var(--line);background:var(--panel);color:var(--ink)}.road .tcard.lockd small,.road .tcard.lockd span{opacity:.9}
 .road .lrow{display:flex;gap:10px;align-items:flex-start;padding:8px 6px;border-inline-start:3px solid var(--line);margin-inline-start:12px}
 .road .lrow .nd{width:24px;height:24px;border-radius:50%;background:var(--panel);display:grid;place-items:center;font-size:11px;flex:none;margin-inline-start:-19px}
 .road .lrow.done{opacity:.6;border-color:#3cc15a}.road .lrow.done .nd{background:#3cc15a;color:#fff}
@@ -578,7 +579,7 @@ function openGift(to,name,opts={}){
     const k=push(r('gifts/'+to)).key,upd={[`gifts/${to}/${k}`]:g,...perkUsedUpd('gift')};
     if(opts.extra)Object.assign(upd,opts.extra);
     try{if(await eco(upd,{coinsDelta:-amt.coins,sup:{paint:-amt.paint,canvas:-amt.canvas,wood:-amt.wood}})){
-      D.toast('🎁 ✓ '+tx('Gift sent to ','الهدية وصلت ')+name);if(D.isAdmin)adminLog('gift',{to,name,...amt,frame});if(opts.done)opts.done()}}catch(e){D.wErr(e)}
+      D.toast('🎁 ✓ '+tx('Gift sent to ','الهدية وصلت ')+name);if(D.isAdmin)adminLog('gift',{to,name,...amt,frame});if(opts.done)opts.done(g)}}catch(e){D.wErr(e)}
   }
 }
 X.openGift=openGift;
@@ -813,7 +814,7 @@ function renderAnn(){const b=$('annBar');if(!b)return;const a=ANN;const on=a&&a.
 /* ---------- start ---------- */
 let startedFor='';
 export function start(){
-  for(const f of ['paint','people','admin2','play'])import(`./${f}.js?v=16`).then(m=>m.init&&m.init()).catch(e=>console.warn(f,e));
+  for(const f of ['paint','people','admin2','play'])import(`./${f}.js?v=17`).then(m=>m.init&&m.init()).catch(e=>console.warn(f,e));
   try{D.applyLang()}catch(e){}
   onValue(r('config/eco'),s=>{ECO={...ECO0,...(s.val()||{})};refreshOpen()},()=>{});
   onValue(r('config/events'),s=>{EVENTS=s.val()||{};refreshOpen()},()=>{});
@@ -853,7 +854,7 @@ X.whatsNew=whatsNew;
 
 /* ---------- drawn icons instead of emojis: see icons.js ---------- */
 X.ICO=(k,size)=>ico(k,size);
-X.VERSION='1.6 (Dec 20)';
+X.VERSION='1.7 (Dec 20)';
 
 
 /* ---------- drawn icons on the main menu tiles ---------- */

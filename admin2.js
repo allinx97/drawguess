@@ -23,7 +23,7 @@ const css=document.createElement('style');css.textContent=`
 async function counts(){
   const seen=+localStorage.getItem('dg_adm_seen')||0,o={};
   try{const [rp,sg,us]=await Promise.all([get(r('reports')),get(r('suggestions')),get(query(r('users'),orderByChild('createdAt'),startAt(seen+1)))]);
-    o.in=Object.values(rp.val()||{}).filter(x=>x&&(x.at|0)>seen).length+Object.values(sg.val()||{}).filter(x=>x&&(x.at|0)>seen&&!x.reply).length;
+    o.in=Object.values(rp.val()||{}).filter(x=>x&&(+x.at||0)>seen).length+Object.values(sg.val()||{}).filter(x=>x&&(+x.at||0)>seen&&!x.reply).length;
     o.pl=Object.keys(us.val()||{}).length}catch(e){}
   return o;
 }
@@ -42,7 +42,7 @@ X.openAdmin=openAdmin;
 async function openInbox(){
   localStorage.setItem('dg_adm_seen',String(D.now()));
   const [rs,ss]=await Promise.all([get(r('reports')),get(r('suggestions'))]);
-  const R=Object.entries(rs.val()||{}).sort((a,b)=>(b[1].at|0)-(a[1].at|0)),SG=Object.entries(ss.val()||{}).sort((a,b)=>(b[1].at|0)-(a[1].at|0));
+  const R=Object.entries(rs.val()||{}).sort((a,b)=>(+b[1].at||0)-(+a[1].at||0)),SG=Object.entries(ss.val()||{}).sort((a,b)=>(+b[1].at||0)-(+a[1].at||0));
   const ty={idea:'💡 '+tx('Idea','فكرة'),cat:'🗂️ '+tx('New category','فئة جديدة'),bug:'🐞 '+tx('Bug','مشكلة'),other:'💬 '+tx('Other','شي ثاني')};
   const h=`<div class="mjsec">🚩 ${esc(tx('Reports','البلاغات'))} · ${R.length}</div>`+R.map(([k,x])=>`<div class="hrow" style="align-items:flex-start"><div class="grow"><span><b data-pp="${esc(x.from)}" data-n="${esc(x.fromName||'')}">${esc(D.n15(x.fromName||'?'))}</b> → <b data-pp="${esc(x.about)}" data-n="${esc(x.aboutName||'')}">${esc(D.n15(x.aboutName||'?'))}</b> · ${esc(x.reason||'')}</span>${x.text?`<span>${esc(x.text)}</span>`:''}${x.pid?`<button class="mini" data-pid="${esc(x.pid)}">🖼️ ${esc(tx('Open painting','افتح اللوحة'))}</button>`:''}<span class="ltag">${esc(D.fmtTime(x.at))}</span></div><button class="mini" data-delr="${esc(k)}">✓</button></div>`).join('')
     +`<div class="mjsec">💡 ${esc(tx('Suggestions','الاقتراحات'))} · ${SG.length}</div>`+SG.map(([k,x])=>`<div class="hrow" style="align-items:flex-start"><div class="grow"><span><b>${esc(ty[x.type]||ty.other)}</b> · <b data-pp="${esc(x.from)}" data-n="${esc(x.fromName||'')}">${esc(D.n15(x.fromName||'?'))}</b></span><span style="white-space:pre-wrap">${esc(x.text)}</span>${x.reply?`<div class="feeline">👑 ${esc(x.reply)}</div>`:''}<span class="ltag">${esc(D.fmtTime(x.at))}</span>
@@ -69,16 +69,16 @@ async function openPlayers(){
   const isOn=id=>!!ON[id],modOf=id=>{const m=MD[id]||{};return m.ban>now?'ban':m.mute>now?'mute':''};
   const cnt={on:all.filter(([id])=>isOn(id)).length,off:all.filter(([id])=>!isOn(id)).length,all:all.length};
   let list=all.filter(([id])=>plTab==='all'||(plTab==='on'?isOn(id):!isOn(id)));
-  if(plFilt==='new')list=list.filter(([id,v])=>(v.createdAt|0)>now-7*86400000);
+  if(plFilt==='new')list=list.filter(([id,v])=>(+v.createdAt||0)>now-7*86400000);
   if(plFilt==='mod')list=list.filter(([id])=>modOf(id));
-  list.sort((a,b)=>plSort==='new'?(b[1].createdAt|0)-(a[1].createdAt|0):plSort==='name'?String(a[1].name).localeCompare(b[1].name):(b[1].xp|0)-(a[1].xp|0));
+  list.sort((a,b)=>plSort==='new'?(+b[1].createdAt||0)-(+a[1].createdAt||0):plSort==='name'?String(a[1].name).localeCompare(b[1].name):(b[1].xp|0)-(a[1].xp|0));
   const h=`<input class="mjinput" data-q placeholder="🔍 ${esc(tx('Search players','دوّر لاعبين'))}">
     <div class="mjtabs">${[['on',tx('Online','متصل')],['off',tx('Offline','غير متصل')],['all',tx('All','الكل')]].map(([k,n])=>`<button data-pt="${k}" class="${plTab===k?'on':''}">${esc(n)} · ${cnt[k]}</button>`).join('')}</div>
     <div class="filt">${[['',tx('Everyone','الكل')],['new','🆕 '+tx('New players','لاعبين جدد')],['mod','🔇 '+tx('Muted/banned','مكتوم/محظور')]].map(([k,n])=>`<button data-pf="${k}" class="${plFilt===k?'on':''}">${esc(n)}</button>`).join('')}
     ${[['lv','⬆️ '+tx('Level','المستوى')],['new','🕒 '+tx('Newest','الأحدث')],['name','🔤 '+tx('Name','الاسم')]].map(([k,n])=>`<button data-ps="${k}" class="${plSort===k?'on':''}">${esc(n)}</button>`).join('')}</div>
     <div class="grid1" data-pl></div>`;
   const el=page('admPl','👥 '+tx('Players','اللاعبين'),h);
-  const row=([id,v])=>{const lv=D.levelOf(v.xp|0),o=ON[id]||{},m=modOf(id),nw=(v.createdAt|0)>now-7*86400000;
+  const row=([id,v])=>{const lv=D.levelOf(v.xp|0),o=ON[id]||{},m=modOf(id),nw=(+v.createdAt||0)>now-7*86400000;
     return `<div class="fsrow" data-pc="${esc(id)}" data-n="${esc(v.name)}">${D.avFor(id,v.name)}<div class="grow"><b>${esc(D.n15(v.name))} ${nw?'<span class="modtag" style="background:#2f9e44">NEW</span>':''} ${m?`<span class="modtag" style="background:${m==='ban'?'#e03131':'#f08c00'}">${m==='ban'?'BAN':'MUTE'}</span>`:''}</b>
       <span class="ltag">${esc(tx('Level','مستوى'))} ${lv} · ${esc(D.titleOf(lv))} · ${isOn(id)?(o.room?'🎮 '+tx('In a game','في لعبة'):'🟢 '+tx('Main menu','القائمة')):'⚪ '+tx('Offline','غير متصل')}</span></div></div>`};
   const box=el.querySelector('[data-pl]');const draw=q=>{const L0=q?list.filter(([id,v])=>String(v.lower||v.name).toLowerCase().includes(q)):list;box.innerHTML=L0.slice(0,200).map(row).join('')||`<p class="mjsub">${esc(tx('Nobody here.','ما في أحد.'))}</p>`;
@@ -189,7 +189,7 @@ function openGiftAll(){
     const note=el.querySelector('[data-note]').value.trim().slice(0,80);
     try{const [us,on]=await Promise.all([get(r('users')),who==='on'?get(r('online')):Promise.resolve(null)]);const U=us.val()||{},ON=on?on.val()||{}:null;
       const dt=who==='early'?new Date((el.querySelector('[data-date]')||{}).value||0).getTime():0,ml=who==='lv'?+(el.querySelector('[data-minlv]')||{}).value||1:0;
-      const ids=Object.keys(U).filter(id=>D.okId(id)&&id!==D.me&&(who!=='on'||ON[id])&&(who!=='early'||(U[id].createdAt|0)<dt)&&(who!=='lv'||D.levelOf(U[id].xp|0)>=ml));
+      const ids=Object.keys(U).filter(id=>D.okId(id)&&id!==D.me&&(who!=='on'||ON[id])&&(who!=='early'||(+U[id].createdAt||0)<dt)&&(who!=='lv'||D.levelOf(U[id].xp|0)>=ml));
       D.ask(tx(`Send this gift to ${ids.length} players?`,`ترسل الهدية لـ ${ids.length} لاعب؟`),tx('Send','أرسل'),async()=>{const o={};
         for(const id of ids){const k=push(r('gifts/'+id)).key;o[`gifts/${id}/${k}`]={...g,note:note||null,from:D.me,fromName:'Admin',kind:'gift',at:serverTimestamp()}}
         await update(D.ref(D.db),o);adminLog('gift everyone',{who,players:ids.length,...g});D.toast('🎁 ✓')});
@@ -226,13 +226,17 @@ X.hangOnWall=function(p){
   const w=document.querySelector('.mjwrap:last-child');
   w.querySelector('[data-i="0"]').onclick=async e=>{e.stopPropagation();gift=w.querySelector('[data-g]').checked;w.remove();
     const done=async(sent)=>{try{const k=push(r('wall')).key,o={[`wall/${k}`]:{pid:p.pid,at:serverTimestamp()}};
-        if(!sent){const nk=push(r('notifs/'+p.uid)).key;o[`notifs/${p.uid}/${nk}`]={type:'hang',from:D.me,fromName:'Admin',pid:p.pid,word:p.word||'',at:serverTimestamp()}}
+        // always tell the artist in their notifications (with the gift and note, if any)
+        const nk=push(r('notifs/'+p.uid)).key,nt={type:'hang',from:D.me,fromName:'Admin',pid:p.pid,word:p.word||'',at:serverTimestamp()};
+        if(sent&&typeof sent==='object'){const parts=[];if(sent.coins)parts.push('🪙 '+sent.coins);for(const [s2,e2] of [['paint','🎨'],['canvas','🖼️'],['wood','🪵']])if(sent[s2])parts.push(e2+' '+sent[s2]);if(sent.frame)parts.push('🖼️ '+(X.frameName?X.frameName(sent.frame):sent.frame));
+          nt.gift=parts.join(' · ').slice(0,120);if(sent.note)nt.text=String(sent.note).slice(0,60)}
+        o[`notifs/${p.uid}/${nk}`]=nt;
         await update(D.ref(D.db),o);adminLog('hang on wall',{pid:p.pid,artist:p.name,gift:!!sent});D.toast('⭐ ✓')}catch(err){D.wErr(err)}};
-    if(gift)X.openGift(p.uid,p.name,{kind:'wall',done:()=>done(true)});else done(false);
+    if(gift)X.openGift(p.uid,p.name,{kind:'wall',done:g=>done(g||true)});else done(false);
   };
 };
 async function openWall(){
-  const w=(await get(r('wall'))).val()||{};const L0=Object.entries(w).filter(([k,v])=>v&&D.okPid(v.pid)).sort((a,b)=>(b[1].at|0)-(a[1].at|0));
+  const w=(await get(r('wall'))).val()||{};const L0=Object.entries(w).filter(([k,v])=>v&&D.okPid(v.pid)).sort((a,b)=>(+b[1].at||0)-(+a[1].at||0));
   await Promise.all(L0.map(([k,v])=>X.loadP(v.pid)));
   const row=([k,v])=>{const p=D.postCache[v.pid]||{};return `<div class="hrow"><span style="width:58px" data-op="${esc(v.pid)}">${X.framed(p)}</span><div class="grow"><b>${esc(p.word||tx('Untitled','بدون اسم'))}</b><span class="ltag">${esc(tx('by','بريشة'))} ${esc(p.name||'?')}</span></div>
     <button class="mini" data-ar="${esc(k)}" data-v="${v.arch?0:1}">${esc(v.arch?tx('Put back','رجّعها'):tx('Archive','أرشف'))}</button><button class="mini danger" data-del="${esc(k)}">🗑️</button></div>`};

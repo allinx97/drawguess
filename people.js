@@ -13,7 +13,10 @@ const isAdminId=id=>!!id&&id===adminUid();
 const css=document.createElement('style');css.textContent=`
 #prPg2 .scr{padding-top:0}
 .prban{position:relative;margin:0 -16px;aspect-ratio:1/1;max-height:62vh;background:#dfe6ff center/cover no-repeat;overflow:hidden}
-.prban .bntop{position:absolute;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;z-index:2}
+.prban .bntop{position:fixed;top:calc(10px + env(safe-area-inset-top));left:10px;right:10px;max-width:620px;margin:0 auto;display:flex;justify-content:space-between;z-index:40}
+#prPg2[hidden] .bntop{display:none}
+.prban .bntop.solid{top:0;left:0;right:0;max-width:none;padding:calc(8px + env(safe-area-inset-top)) 10px 8px;background:var(--bg,#fff);box-shadow:0 1px 0 var(--line,#e6e7eb);align-items:center}
+.prban .bntop .bnname{display:none;font-weight:900;font-size:17px;color:var(--ink,#16171b)}.prban .bntop.solid .bnname{display:block}
 .prban .bntop button{background:#000a;color:#fff;border:0;min-height:38px;border-radius:12px;padding:0 12px;font-weight:800}
 .prban .bncr{position:absolute;bottom:10px;inset-inline-end:10px;background:#000a;color:#fff;border-radius:10px;padding:2px 8px;font-size:12px;font-weight:700;z-index:2}
 .mjptop{display:flex;flex-direction:column;align-items:center;gap:4px;margin-top:-52px;position:relative;z-index:3;text-align:center}
@@ -68,7 +71,7 @@ async function openProfile(id,name){
   const bg=X.BGS.find(b=>b.id===prof.bg)||X.BGS[0],dark=bg.id==='starry'||bg.id==='night';
   const glow=lv>=100&&!adm;
   let h=`<div class="prban" data-ban><div class="bntop"><button data-back2>‹ ${esc(tx('Back','رجوع'))}</button>${me?`<button data-edit>✏️ ${esc(tx('Edit profile','تعديل الملف'))}</button>`:adm?'':`<button data-menu>⋯</button>`}</div><span class="bncr" data-bncr hidden></span></div>
-   <div class="mjptop"><span class="avwrap">${D.avTag(id,name,'big')}${!me&&!iFollow?`<button class="plus" data-follow>+</button>`:''}</span>
+   <div class="mjptop"><span class="avwrap">${D.avTag(id,name,'big')}${!me&&!iFollow&&!adm?`<button class="plus" data-follow>+</button>`:''}</span>
    <div class="mjpname ${glow?'glowname':''}">${esc(name)}</div>
    ${adm?`<div><span class="adminb">ADMIN</span></div><div class="mjsub">${esc(tx("The game's maker 🎨","صانع اللعبة 🎨"))}</div>`:`<div><b>${esc(tx('Level','مستوى'))} ${lv}</b> · ${esc(D.titleOf?D.titleOf(lv):'')}</div>`}
    ${prof.bio?`<div class="mjsub" style="max-width:340px">${esc(D.maskBad(prof.bio))}</div>`:''}</div>
@@ -83,12 +86,16 @@ async function openProfile(id,name){
   // tabs: Favorites | Showroom
   const favs=Object.keys(me?S.favs||{}:(u.favs||{})).filter(D.okPid).slice(0,6);
   const show=Object.keys((await get(r('drafts/'+id)).catch(()=>null))?.val()||{}).filter(D.okPid);
-  let wall=[];if(adm){try{const w=(await get(r('wall'))).val()||{};wall=Object.entries(w).filter(([k,v])=>v&&!v.arch&&D.okPid(v.pid)).sort((a,b)=>(b[1].at|0)-(a[1].at|0))}catch(e){}}
+  let wall=[];if(adm){try{const w=(await get(r('wall'))).val()||{};wall=Object.entries(w).filter(([k,v])=>v&&!v.arch&&D.okPid(v.pid)).sort((a,b)=>(+b[1].at||0)-(+a[1].at||0))}catch(e){}}
   const max=me?X.showroomMax():null;
   h+=`<div class="mjtabs" style="justify-content:center"><button data-pt="fav" class="${prTab==='fav'?'on':''}">⭐ ${esc(tx('Favorites','المفضّلة'))} ${favs.length}/6</button><button data-pt="show" class="${prTab==='show'?'on':''}">🖼️ ${esc(tx('Showroom','المعرض'))} ${show.length+wall.length}${max?'/'+max:''}</button></div>
     ${prTab==='show'?`<p class="mjsub" style="text-align:center">${esc(tx('A public gallery of paintings.','معرض عام للوحات.'))} <button class="help" data-help="showroom">?</button></p>`:''}<div class="mjgrid" data-pgrid>…</div>`;
   const el=page('prPg2',name,h);
   watchProfile(id);
+  { // the top bar stays; once the banner scrolls away it gets a solid background and the player's name
+    const bt=el.querySelector('.bntop'),bn=el.querySelector('.prban');
+    if(bt&&!bt.querySelector('.bnname')){const n=document.createElement('span');n.className='bnname';n.textContent=D.n15(name);bt.firstElementChild.after(n)}
+    const onS=()=>{if(!bt||!bn)return;bt.classList.toggle('solid',el.scrollTop>bn.offsetHeight-70)};el.onscroll=onS;onS();}
   el.classList.toggle('prdark',dark);el.classList.toggle('prlight',!dark);el.style.background=bg.css;
   const hd=el.querySelector('.mjhead');if(hd)hd.style.display='none';
   // banner
@@ -174,7 +181,7 @@ async function openFollows(tab,id,name){
   el.querySelectorAll('[data-ft]').forEach(b=>b.onclick=()=>openFollows(b.dataset.ft,id,name));
   const row=(u,n,act)=>`<div class="fsrow">${D.avFor(u,n)}<div class="grow" data-op="${esc(u)}" data-n="${esc(n)}"><b>${esc(D.n15(n))}</b></div>${act||''}</div>`;
   const list=(await get(r((flTab==='following'?'follows/':'followers/')+id)).catch(()=>null))?.val()||{};
-  const ids=Object.keys(list).filter(D.okId).sort((a,b)=>(list[b].at|0)-(list[a].at|0));
+  const ids=Object.keys(list).filter(D.okId).sort((a,b)=>(+list[b].at||0)-(+list[a].at||0));
   const box=el.querySelector('[data-fl]');
   box.innerHTML=ids.map(u=>row(u,list[u].name||'?',own?(flTab==='following'?`<button class="mini" data-uf="${esc(u)}">${esc(tx('Unfollow','إلغاء'))}</button>`:(FOL[u]?'':`<button class="mini pri" data-fw="${esc(u)}" data-n="${esc(list[u].name||'')}">${esc(tx('Follow back','تابعه'))}</button>`)):'')).join('')
     ||`<p class="mjsub" style="text-align:center">${esc(flTab==='following'?tx('Not following anyone yet. Search for players above!','ما تتابع أحد للحين. دوّر لاعبين فوق!'):tx('No followers yet.','ما في متابعين للحين.'))}</p>`;
@@ -307,7 +314,7 @@ function sugForm(type='idea'){
 async function openMySuggestions(){
   X.markSeen&&X.markSeen('sseen');
   const ids=Object.keys((await get(r(`users/${D.me}/sugs`)).catch(()=>null))?.val()||{});
-  const L0=(await Promise.all(ids.map(k=>get(r('suggestions/'+k)).then(s=>s.val()?{k,...s.val()}:null).catch(()=>null)))).filter(Boolean).sort((a,b)=>(b.at|0)-(a.at|0));
+  const L0=(await Promise.all(ids.map(k=>get(r('suggestions/'+k)).then(s=>s.val()?{k,...s.val()}:null).catch(()=>null)))).filter(Boolean).sort((a,b)=>(+b.at||0)-(+a.at||0));
   page('mySugPg','📋 '+tx('My suggestions','اقتراحاتي'),L0.map(s=>{const t=SUGT.find(x=>x[0]===s.type)||SUGT[3];return `<div class="hrow" style="align-items:flex-start"><b style="font-size:22px">${t[1]}</b><div class="grow"><span>${esc(s.text)}</span>
     <span class="${s.reply?'st-g':'ltag'}">${s.reply?'✓ '+esc(tx('Replied','انرد عليه')):esc(tx('Sent','انرسل'))} · ${esc(D.fmtTime(s.at))}</span>${s.reply?`<div class="feeline">👑 ${esc(s.reply)}</div>`:''}</div></div>`}).join('')||`<p class="mjsub">${esc(tx('No suggestions yet.','ما في اقتراحات للحين.'))}</p>`);
 }

@@ -78,7 +78,8 @@ function applyLiveWords(v){
     WORDS[c]=[0,1,2].map(i=>base[i].filter(w=>!del[w.k]).concat(String((x.add||{})[i]||'').split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const [en,ar]=l.split('|');return {en:en.trim(),ar:(ar||en).trim(),k:c+'_'+slug(en)}})));
   }
 }
-const CATS=[...Object.keys(CATEGORIES).filter(k=>isCustom(k)||(CATEGORIES[k]&&CATEGORIES[k].mix)||WORDS[k]),...Object.keys(WORDS).filter(k=>!CATEGORIES[k])];
+const HIDE_CUSTOM=true; // Custom (party mode) is hidden for now; set to false to bring it back
+const CATS=[...Object.keys(CATEGORIES).filter(k=>(isCustom(k)&&!HIDE_CUSTOM)||(CATEGORIES[k]&&CATEGORIES[k].mix)||WORDS[k]),...Object.keys(WORDS).filter(k=>!CATEGORIES[k])];
 /* room settings come from ROOM_SETTINGS in words.js */
 const setDef=st=>st.default==='app'?ui:Array.isArray(st.default)?st.default.slice():st.default;
 const settingDefaults=()=>Object.fromEntries(ROOM_SETTINGS.map(st=>[st.key,setDef(st)]));
@@ -572,7 +573,7 @@ function nextTurn(d,n,afterDrawer){
   for(let i=0;i<order.length;i++){const id=order[(i0+i)%order.length];const p=players[id];if((draws[id]||0)<T2&&p&&!p.left&&!kk[id]&&online.has(id)){pick=id;break}}
   if(!pick)return null;
   draws[pick]=(draws[pick]||0)+1;
-  let cats=arr(d.settings.cats);if(d.settings.pub)cats=cats.filter(k=>!isCustom(k)); // party mode (Custom) only in private rooms
+  let cats=arr(d.settings.cats);if(d.settings.pub||HIDE_CUSTOM)cats=cats.filter(k=>!isCustom(k));if(!cats.length)cats=['animals']; // party mode (Custom) only in private rooms
   if(!cats.length)cats=['animals'];const cat=cats[Math.random()*cats.length|0];
   const start=now()+(n===1?2500:10000),tm=d.settings.time||0;
   if(isCustom(cat))return {turn:{n,drawer:pick,word:'',wk:'',cat,choosing:true,start,end:0},draws,used:arr(d.used)};
@@ -583,7 +584,7 @@ function tx(fn){return runTransaction(r(base()+'/meta'),d=>{if(!d)return;const o
 function startGame(){
   if(!isHost())return;$('startBtn').disabled=true;$('rematch').disabled=true;
   tx(d=>{
-    const order=activeIds();if(order.length<2||!arr(d.settings&&d.settings.cats).length)return;
+    const order=activeIds();if(order.length<2||!arr(d.settings&&d.settings.cats).filter(k=>!(HIDE_CUSTOM&&isCustom(k))).length)return;
     const g={...d,order,draws:{},scores:{},last:null,vote:null,lastVote:null,phase:'play',turn:null,allow:null,gid:Math.random().toString(36).slice(2,12)};
     const nx=nextTurn(g,1,null);if(!nx)return;
     return {...g,turn:nx.turn,draws:nx.draws,used:nx.used,aliveAt:now()};
@@ -2361,4 +2362,4 @@ else{
   onValue(r('.info/connected'),s=>{connected=!!s.val();if(connected){armPresence();armOnline()}});
 }
 // load the Major update features (kept in their own file)
-import('./major.js?v=16').then(m=>m.start&&m.start()).catch(e=>console.error('major.js',e));
+import('./major.js?v=17').then(m=>m.start&&m.start()).catch(e=>console.error('major.js',e));

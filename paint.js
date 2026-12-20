@@ -56,7 +56,7 @@ const CC={};
 async function ownerCc(uid){if(CC[uid]!==undefined)return CC[uid];try{CC[uid]=(await get(r(`users/${uid}/prof/cc`))).val()||null}catch(e){CC[uid]=null}return CC[uid]}
 async function byHtml(p,big){
   const glow=await artistGlow(p.uid),o=own(p);
-  let st='';if(!glow&&o&&o!==p.uid){const cc=await ownerCc(o);if(cc)st=X.ccStyle(cc)}
+  let st='';if(!glow&&o&&o!=='museum'){const cc=o===D.me?(S.prof&&S.prof.cc)||null:await ownerCc(o);if(cc)st=X.ccStyle(cc)}
   return `<span class="byn${glow?' glowname':''}${big?' big':''}" data-prof="${esc(p.uid)}" data-pn="${esc(p.name)}" style="${st}">${esc(tx('by','بريشة'))} ${esc(D.n15(p.name))}</span>`;
 }
 /* a painting in its frame */
@@ -249,6 +249,7 @@ async function openPainting(pid){
   if(D.isAdmin)h+=adminTools(p);
   h+=await commentsHtml(p);
   const el=page('ptPg','🖼️ '+tx('Painting','اللوحة'),h);
+  {const h1=el.querySelector('.mjhead h1');if(h1)h1.textContent=nameOf(p)}
   const hd=el.querySelector('.mjhead');if(hd&&!hd.querySelector('[data-share]')){const b=hd.lastElementChild;b.outerHTML=`<button class="mini" data-share>📤 ${esc(tx('Share','شارك'))}</button>`}
   wirePainting(el,p);
 }
@@ -308,7 +309,7 @@ function adminTools(p){
   </div>${p.real?`<div class="ltag">${esc(tx('Real artist','الرسّام الحقيقي'))}: ${esc(p.real.n||p.real.u)}</div>`:''}`;
 }
 async function commentsHtml(p){
-  const cs=Object.entries(p.comments||{}).filter(([u])=>!(D.myBlocks||{})[u]).sort((a,b)=>(b[1].at|0)-(a[1].at|0));
+  const cs=Object.entries(p.comments||{}).filter(([u])=>!(D.myBlocks||{})[u]).sort((a,b)=>(+b[1].at||0)-(+a[1].at||0));
   const mine=p.comments&&p.comments[D.me];
   return `<div class="mjsec">💬 ${esc(tx('Comments','التعليقات'))} (${cs.length})</div>
    ${mine||p.st==='c'?'':`<form data-cform class="exrow" style="display:flex;gap:8px"><input class="mjinput" data-cinp maxlength="60" placeholder="${esc(tx('Say something nice…','قول شي حلو…'))}" style="flex:1"><button class="pri">${esc(tx('Send','أرسل'))}</button></form>`}
@@ -360,12 +361,12 @@ function numSheet(title,html,init,min,max,cb,extra){
 function setPrice(p){
   const ex=extraOf(p),clearOk=hasPerk(50)&&perkLeft('clear')>0,minTot=p.lastSold&&!clearOk?p.lastSold+1:0;
   const minP=Math.max(E('minPrice'),minTot-ex);
-  numSheet(tx('Sell for a price','بيع بسعر'),`<p class="mjsub">${esc(tx('Price for the painting. The frame and name value are added on top.','سعر اللوحة. البرواز وقيمة الاسم تنضاف فوقه.'))}${p.lastSold?'<br>'+esc(tx(`Last sold for 🪙 ${p.lastSold}, so the total must be higher.`,`آخر بيعة بـ 🪙 ${p.lastSold}، فلازم المجموع يكون أعلى.`)):''}</p>`,
+  numSheet(tx('Sell for a price','بيع بسعر'),`<p class="mjsub">${esc(tx('Price for the painting. The frame and name value are added on top.','سعر اللوحة. البرواز وقيمة الاسم تنضاف فوقه.'))}${p.lastSold?'<br>'+esc(tx(`Last sold for 🪙 ${p.lastSold}, so the total must be higher.`,`آخر بيعة بـ 🪙 ${p.lastSold}، فلازم المجموع يكون أعلى.`)):''}</p><div class="ltag" style="text-align:center;font-weight:800">${esc(tx(`Lowest price 🪙 ${fmt(minP)} · Highest 🪙 ${fmt(E('maxPrice'))}`,`أقل سعر 🪙 ${fmt(minP)} · أعلى سعر 🪙 ${fmt(E('maxPrice'))}`))}</div>`,
     Math.max(p.price||50,minP),minP,E('maxPrice'),async n=>{
       const tot=n+ex,o={[`posts/${p.pid}/price`]:n,[`posts/${p.pid}/listedAt`]:serverTimestamp()};
       if(p.lastSold&&tot<=p.lastSold){if(!clearOk){D.toast(tx('Too low.','أقل من اللازم.'),true);return}Object.assign(o,perkUsedUpd('clear'))}
       try{await update(D.ref(D.db),o);D.toast('✓ '+tx('Listed in the Museum','انعرضت في المتحف'));reopen(p.pid)}catch(e){D.wErr(e)}
-    },n=>{const tot=n+ex;return `<div class="ltag" style="text-align:center">${esc(tx('Buyer pays','المشتري يدفع'))} 🪙 ${fmt(tot)}</div>${feeLine(tot)}${p.lastSold&&tot<=p.lastSold?`<div class="st-r" style="text-align:center">${esc(clearOk?tx('Below last price: uses your Clearance perk','أقل من آخر سعر: بتستخدم ميزة التصفية'):tx('Must be higher than the last price','لازم أعلى من آخر سعر'))}</div>`:''}`});
+    },n=>{const tot=n+ex;return `${n<minP?`<div class="st-r" style="text-align:center;font-weight:800">${esc(tx(`Too low. The lowest price is 🪙 ${fmt(minP)}.`,`أقل من اللازم. أقل سعر 🪙 ${fmt(minP)}.`))}</div>`:''}<div class="ltag" style="text-align:center">${esc(tx('Buyer pays','المشتري يدفع'))} 🪙 ${fmt(tot)}</div>${feeLine(tot)}${p.lastSold&&tot<=p.lastSold?`<div class="st-r" style="text-align:center">${esc(clearOk?tx('Below last price: uses your Clearance perk','أقل من آخر سعر: بتستخدم ميزة التصفية'):tx('Must be higher than the last price','لازم أعلى من آخر سعر'))}</div>`:''}`});
 }
 async function stopSell(p){try{await update(r('posts/'+p.pid),{price:null,listedAt:null});reopen(p.pid)}catch(e){D.wErr(e)}}
 function setMinBid(p){numSheet(tx('Lowest bid','أقل مزايدة'),`<p class="mjsub">${esc(tx('Bids must start at this. 0 = any amount.','المزايدات تبدأ من هذا الرقم. ٠ = أي مبلغ.'))}</p>`,p.minBid||0,0,E('maxPrice'),async n=>{try{await update(r('posts/'+p.pid),{minBid:n||null});reopen(p.pid)}catch(e){D.wErr(e)}})}
@@ -507,7 +508,20 @@ function breakIt(p){
    TITLE PERKS ON PAINTINGS
    ===================================================================== */
 function perkGone(id){D.toast(tx('No uses left for now. They come back soon!','خلصت مرات الاستخدام. ترجع قريب!'),true)}
+const PERK_LV={name:10,spot:30,rename:40,clear:50,forge:70,paint:80};
 async function usePerk(id,p){
+  const pid0=p&&p.pid;
+  // every perk: unlocked by title, only on a painting you own, and limited per day/week (+ a cost for most)
+  if(!D.isAdmin){
+    if(!hasPerk(PERK_LV[id]||999)){D.toast(tx(`Unlocks at ${D.titleOf(PERK_LV[id])} (level ${PERK_LV[id]}).`,`ينفتح عند ${D.titleOf(PERK_LV[id])} (مستوى ${PERK_LV[id]}).`),true);return}
+    p=await loadP(pid0,true);if(p)p={...p,pid:pid0};if(!p||!isMine(p)||p.st==='c'||p.st==='x'){D.toast(tx('You can only use perks on a painting you own.','تقدر تستخدم الميزات بس على لوحة تملكها.'),true);return}
+    if(p.price>0&&(id==='forge'||id==='paint')){D.toast(tx('Stop selling it first.','وقّف بيعها أول.'),true);return}
+    if(id==='name'&&(p.word||'').trim()){D.toast(tx('This painting already has a name.','هذي اللوحة لها اسم.'),true);return}
+    if((id==='name'||id==='rename')&&(D.myCoins|0)<E(id==='name'?'perkNameFee':'perkRenameFee')){D.toast(tx(`You need 🪙 ${E(id==='name'?'perkNameFee':'perkRenameFee')}.`,`تحتاج 🪙 ${E(id==='name'?'perkNameFee':'perkRenameFee')}.`),true);return}
+    if(id==='forge'&&(S.sup.paint|0)<E('perkForgePaint')){D.toast(tx(`Forging needs 🎨 ${E('perkForgePaint')}.`,`التزوير يحتاج 🎨 ${E('perkForgePaint')}.`),true);return}
+    if(id==='spot'&&(+p.spot||0)>D.now()){D.toast(tx('This painting is already in the spotlight.','هذي اللوحة تحت الأضواء أصلاً.'),true);return}
+  }
+  p.pid=p.pid||pid0||ppPid;
   if(perkLeft(id)<1){perkGone(id);return}
   if(id==='name'||id==='rename'){
     const fee=E(id==='name'?'perkNameFee':'perkRenameFee');
@@ -577,9 +591,10 @@ let mTab='all',mFilt='all';
 async function cardHtml(pid){
   const p=PC[pid]||await loadP(pid);if(!p||p.st==='x')return '';
   const spot=p.spot>D.now();
+  const glw=await artistGlow(p.uid),ow=own(p);let cst='';if(!glw&&ow&&ow!=='museum'){const cc=ow===D.me?(S.prof&&S.prof.cc)||null:await ownerCc(ow);if(cc)cst=X.ccStyle(cc)}
   const tag=p.st==='c'?`<span class="ptag">🪙 ${fmt(p.cp||collPrice(p))}</span>`:p.price>0?`<span class="ptag">🪙 ${fmt(totalOf(p))}</span>`:p.top?`<span class="btag">🔨 ${fmt(p.top.a)}</span>`:'';
   return `<div class="mjcard" data-open="${esc(pid)}"><div class="pcwrap">${spot?`<span class="spotb">🔦</span>`:''}${framed(p)}</div><span class="t">${esc(nameOf(p))}</span>
-    <div class="row2"><span class="byn" data-prof="${esc(p.uid)}" data-pn="${esc(p.name)}">${esc(D.n15(p.name))}</span><span>❤️ ${p.likes|0}</span></div>
+    <div class="row2"><span class="byn${glw?' glowname':''}" data-prof="${esc(p.uid)}" data-pn="${esc(p.name)}" style="${cst}">${esc(D.n15(p.name))}</span><span>❤️ ${p.likes|0}</span></div>
     <div class="row2">${tag}${p.lastSold?`<span class="ltag">${esc(tx('last','آخر'))} ${fmt(p.lastSold)}</span>`:''}</div></div>`;
 }
 X.cardHtml=cardHtml;
@@ -593,27 +608,31 @@ async function museumIds(){
   let ids=[];
   if(mTab==='coll'){ids=snapList(await get(query(r('posts'),orderByChild('st'),equalTo('c'),limitToLast(60)))).reverse()}
   else if(mTab==='week'){const s=await get(query(r('lbArt/'+D.weekId()),D.orderByValue(),limitToLast(40)));const w={};s.forEach(c=>{w[c.key]=c.val()|0});ids=Object.keys(w).filter(D.okPid).sort((a,b)=>w[b]-w[a]);await Promise.all(ids.map(k=>loadP(k)))}
+  else if(mTab==='mine'){ // my own paintings that are for sale or have a bid
+    const dr=(await get(r('drafts/'+D.me)).catch(()=>null))?.val()||{};const ks=Object.keys(dr).filter(D.okPid);
+    await Promise.all(ks.map(k=>loadP(k)));ids=ks.filter(k=>PC[k]&&(PC[k].price>0||PC[k].top)).sort((a,b)=>(+(PC[b].listedAt||PC[b].at)||0)-(+(PC[a].listedAt||PC[a].at)||0))}
   else if(mTab==='fol'){const fol=Object.keys(X.following?X.following():{}).filter(D.okId).slice(0,40);
-    const all=await Promise.all(fol.map(u=>get(query(r('posts'),orderByChild('uid'),equalTo(u))).then(s=>snapList(s).sort((a,b)=>(PC[b].at|0)-(PC[a].at|0)).slice(0,4)).catch(()=>[])));ids=all.flat().sort((a,b)=>(PC[b].at|0)-(PC[a].at|0))}
+    const all=await Promise.all(fol.map(u=>get(query(r('posts'),orderByChild('uid'),equalTo(u))).then(s=>snapList(s).sort((a,b)=>(+PC[b].at||0)-(+PC[a].at||0)).slice(0,4)).catch(()=>[])));ids=all.flat().sort((a,b)=>(+PC[b].at||0)-(+PC[a].at||0))}
   else if(mFilt==='sale'){ids=snapList(await get(query(r('posts'),orderByChild('price'),startAt(1),limitToLast(60)))).reverse()}
   else if(mFilt==='bid'){ids=snapList(await get(query(r('posts'),orderByChild('top/a'),startAt(1),limitToLast(60)))).reverse()}
-  else{ids=snapList(await get(query(r('posts'),orderByChild('likes'),limitToLast(60))));ids.sort((a,b)=>(PC[b].likes|0)-(PC[a].likes|0));if(mFilt==='all')ids=ids.filter(k=>(PC[k].likes|0)>0||PC[k].price>0||PC[k].top)}
+  else if(mFilt==='likes'){ids=snapList(await get(query(r('posts'),orderByChild('likes'),limitToLast(60))));ids.sort((a,b)=>(PC[b].likes|0)-(PC[a].likes|0))}
+  else{ids=snapList(await get(query(r('posts'),orderByChild('at'),limitToLast(60))));ids.sort((a,b)=>(+PC[b].at||0)-(+PC[a].at||0))} // All: newest paintings first
   ids=ids.filter(ok);
   if(mTab==='all'){ // spotlight first
-    try{const sp=snapList(await get(query(r('posts'),orderByChild('spot'),startAt(D.now()),limitToLast(10)))).filter(ok);ids=[...sp,...ids.filter(k=>!sp.includes(k))]}catch(e){}
+    try{const sp=snapList(await get(query(r('posts'),orderByChild('spot'),startAt(D.now()),limitToLast(10)))).filter(ok).filter(k=>(+PC[k].spot||0)>D.now());ids=[...sp,...ids.filter(k=>!sp.includes(k))]}catch(e){}
   }
   return [...new Set(ids)];
 }
 async function openMuseum(tab){
   if(tab)mTab=tab;
   localStorage.setItem('dg_mseen_'+D.me,String(D.now()));badge();
-  const tabs=[['all',tx('All','الكل')],['fol',tx('Following','أتابعهم')],['week',tx('This week','هذا الأسبوع')],['coll','🏛️ '+tx('Collection','مقتنيات المتحف')]];
+  const tabs=[['all',tx('All','الكل')],['fol',tx('Following','أتابعهم')],['mine','🖼️ '+tx('Mine','لوحاتي')],['week',tx('This week','هذا الأسبوع')],['coll','🏛️ '+tx('Collection','مقتنيات المتحف')]];
   const filts=[['all',tx('All','الكل')],['likes','❤️ '+tx('Top likes','الأكثر إعجاب')],['sale','🪙 '+tx('For sale','للبيع')],['bid','🔨 '+tx('For bid','للمزايدة')],['hof','🏆 '+tx('Hall of Fame','قاعة المشاهير')]];
   const nb=myNews();
   let h=`<div class="mbar" data-mybids><span>🔨 ${esc(tx('My bids & sales','مزايداتي ومبيعاتي'))}${nb?`<span class="mjbadge">${nb}</span>`:''}</span><span>›</span></div>
     <div class="hof" data-hofstrip><b style="white-space:nowrap">🏆 ${esc(tx('Hall of Fame','قاعة المشاهير'))}</b><span class="mjsub">…</span></div>
-    <div class="mjtabs">${tabs.map(([k,n])=>`<button data-mt="${k}" class="${mTab===k?'on':''}">${esc(n)}</button>`).join('')}</div>
-    ${mTab==='all'?`<div class="filt">${filts.map(([k,n])=>`<button data-mf="${k}" class="${mFilt===k?'on':''}">${esc(n)}</button>`).join('')}</div>`:''}
+    <div class="mstick"><div class="mjtabs">${tabs.map(([k,n])=>`<button data-mt="${k}" class="${mTab===k?'on':''}">${esc(n)}</button>`).join('')}</div>
+    ${mTab==='all'?`<div class="filt">${filts.map(([k,n])=>`<button data-mf="${k}" class="${mFilt===k?'on':''}">${esc(n)}</button>`).join('')}</div>`:''}</div>
     ${mTab==='coll'?`<p class="mjsub">${esc(tx('Paintings sold to the game. Buy one, then Break it or take its frame off.','لوحات انباعت للعبة. اشترِ وحدة وفكّكها أو شيل بروازها.'))} <button class="help" data-help="collection">?</button></p>`:''}
     <div class="grid2" data-mgrid><p class="mjsub">${esc(D.T('connecting')||'…')}</p></div>`;
   const el=page('musePg2','🏛️ '+tx('Museum','المتحف'),h);
@@ -623,7 +642,7 @@ async function openMuseum(tab){
   el.querySelectorAll('[data-mf]').forEach(b=>b.onclick=()=>{if(b.dataset.mf==='hof'){openHof();return}mFilt=b.dataset.mf;openMuseum()});
   hofStrip(el.querySelector('[data-hofstrip]'));
   try{const ids=await museumIds();const g=el.querySelector('[data-mgrid]');if(!g)return;
-    g.innerHTML=(await Promise.all(ids.slice(0,60).map(cardHtml))).join('')||`<p class="mjsub">${esc(tx('Nothing here yet.','ما في شي هني للحين.'))}</p>`;wireCards(g)}catch(e){D.wErr(e)}
+    g.innerHTML=(await Promise.all(ids.slice(0,60).map(cardHtml))).join('')||`<p class="mjsub">${esc(mTab==='mine'?tx('None of your paintings are for sale or have a bid yet. Open one in your Showroom to sell it.','ولا لوحة من لوحاتك معروضة للبيع أو عليها مزايدة. افتح لوحة من معرضك عشان تبيعها.'):tx('Nothing here yet.','ما في شي هني للحين.'))}</p>`;wireCards(g)}catch(e){D.wErr(e)}
 }
 X.openMuseum=openMuseum;
 
@@ -646,7 +665,7 @@ async function openHof(){
   el.querySelectorAll('[data-ht]').forEach(b=>b.onclick=()=>{hofTab=b.dataset.ht;openHof()});
   el.querySelectorAll('[data-hv]').forEach(b=>b.onclick=()=>{hofView=b.dataset.hv;localStorage.setItem('dg_hofv',hofView);openHof()});
   try{const since=hofTab==='week'?D.now()-7*86400000:hofTab==='month'?D.now()-30*86400000:0;
-    const L0=(await hofList()).filter(x=>(x.at|0)>=since).slice(0,50);await Promise.all(L0.map(x=>loadP(x.pid)));
+    const L0=(await hofList()).filter(x=>(+x.at||0)>=since).slice(0,50);await Promise.all(L0.map(x=>loadP(x.pid)));
     const box=el.querySelector('[data-hl]');
     const row=(x,i)=>{const p=PC[x.pid]||{img:''},m=i<3?' medal'+(i+1):'';
       if(hofView==='list')return `<div class="hrow${m}" data-open="${esc(x.pid)}"><b style="width:26px;text-align:center">${['🥇','🥈','🥉'][i]||i+1}</b><span style="width:58px">${framed(p)}</span><div class="grow"><b>${esc(x.word||tx('Untitled','بدون اسم'))} · 🪙 ${fmt(x.a)}</b>
@@ -680,7 +699,7 @@ async function openMyBids(tab){
       else if(mbTab==='selling')for(const pid of mine){const p=PC[pid];if(!p||!(p.price>0)||own(p)!==D.me)continue;
         rows.push(`<div class="hrow" data-open="${esc(pid)}"><span style="width:58px">${framed(p)}</span><div class="grow"><b>${esc(nameOf(p))}</b><span class="ptag" style="align-self:flex-start">🪙 ${fmt(totalOf(p))}</span><button class="mini" data-stop="${esc(pid)}" style="align-self:flex-start">${esc(tx('Stop selling','وقّف البيع'))}</button></div></div>`)}
       else{const [a,b]=await Promise.all([get(query(r('hof'),orderByChild('own'),equalTo(D.me),limitToLast(40))),get(query(r('hof'),orderByChild('sel'),equalTo(D.me),limitToLast(40)))]);
-        const L0=[];a.forEach(c=>{L0.push({...c.val(),k:c.key,dir:'b'})});b.forEach(c=>{L0.push({...c.val(),k:c.key,dir:'s'})});L0.sort((x,y)=>(y.at|0)-(x.at|0));
+        const L0=[];a.forEach(c=>{L0.push({...c.val(),k:c.key,dir:'b'})});b.forEach(c=>{L0.push({...c.val(),k:c.key,dir:'s'})});L0.sort((x,y)=>(+y.at||0)-(+x.at||0));
         for(const x of L0)rows.push(`<div class="hrow" data-open="${esc(x.pid)}"><b style="font-size:20px">${x.dir==='b'?'🛒':'💰'}</b><div class="grow"><b>${esc(x.word||tx('Untitled','بدون اسم'))} · 🪙 ${fmt(x.a)}</b><span>${x.dir==='b'?esc(tx('Bought from','شريتها من'))+' '+esc(D.n15(x.selName||'')):esc(tx('Sold to','بعتها على'))+' '+esc(D.n15(x.ownName||''))}</span><span class="ltag">${esc(D.fmtTime(x.at))}</span></div></div>`)}
     }
     box.innerHTML=rows.join('')||`<p class="mjsub">${esc(tx('Nothing here yet.','ما في شي هني للحين.'))}</p>`;
@@ -698,12 +717,13 @@ const NT={like:['liked your drawing','عجبته رسمتك'],comment:['commente
   sold:['bought your painting','اشترى لوحتك'],won:['accepted your bid. The painting is yours!','قبل مزايدتك. اللوحة صارت لك!'],bid:['bid on your painting','زايد على لوحتك'],
   outbid:['bid higher than you','زايد أعلى منك'],coll:['bought your painting from the Museum Collection (you got a tip)','اشترى لوحتك من مقتنيات المتحف (وصلتك إكرامية)'],
   forged:['forged your painting! Level up to Legend to make your work Unforgeable.','زوّر لوحتك! وصّل لقب أسطورة عشان لوحاتك ما تنزوّر.'],
-  follow:['started following you','صار يتابعك'],hang:['👑 The admin loved your art and hung it on his Showroom wall!','👑 الأدمن عجبه رسمك وعلّقه على جدار معرضه!'],
+  follow:['started following you','صار يتابعك'],hang:['👑 admired your painting and hung it on the wall! See it on the admin\'s profile.','👑 عجبته لوحتك وعلّقها على الجدار! شوفها في ملف الأدمن.'],
   reply:['replied to your suggestion','ردّ على اقتراحك'],ann:['sent an announcement','أرسل إعلان']};
-X.notifText=x=>{const t=NT[x&&x.type]||NT.comment;let s=ar()?t[1]:t[0];if(x&&x.a)s+=' · 🪙 '+fmt(x.a);if(x&&x.word&&x.type!=='follow')s+=' · '+x.word;return s};
+X.notifText=x=>{const t=NT[x&&x.type]||NT.comment;let s=ar()?t[1]:t[0];if(x&&x.type==='hang'&&x.gift)s+=' 🎁 '+tx('Gift','هدية')+': '+x.gift;if(x&&x.a)s+=' · 🪙 '+fmt(x.a);if(x&&x.word&&x.type!=='follow')s+=' · '+x.word;return s};
 X.notifOpen=x=>{
   if(!x)return false;
   if(x.type==='follow'){D.openProfile(x.from,x.fromName);return true}
+  if(x.type==='hang'){X.openProfile(x.from,'Admin');setTimeout(()=>{const b=document.querySelector('#prPg2 [data-pt="show"]');if(b&&!b.classList.contains('on'))b.click()},700);return true}
   if(['bid','outbid','sold','won'].includes(x.type)){openMyBids(x.type==='bid'?'offers':x.type==='sold'?'hist':'bids');return true}
   if(x.type==='forged'){popup(`<div class="mjpop-ic">🥷</div><h2>${esc(tx('Your painting was forged!','لوحتك انزوّرت!'))}</h2><p>${esc(tx(`${x.fromName} put their name on “${x.word||'Untitled'}”. Reach Legend (level 60) to make your paintings Unforgeable. If this looks like a trick or a bug, report it.`,`${x.fromName} حط اسمه على “${x.word||'بدون اسم'}”. وصّل أسطورة (مستوى ٦٠) عشان لوحاتك ما تنزوّر. إذا تحس إنها خدعة أو مشكلة، بلّغ عنها.`))}</p>`,
     [{t:'🚩 '+tx('Report','بلّغ'),fn:async()=>{try{await push(r('reports'),{from:D.me,fromName:D.acct.name,about:x.from,aboutName:x.fromName,reason:'forgery',pid:x.pid||'',at:serverTimestamp()});D.toast('✓ '+tx('Sent to the admin','انرسل للأدمن'))}catch(e){D.wErr(e)}}},{t:tx('OK','تمام'),pri:1}]);return true}
@@ -747,3 +767,4 @@ export function init(){
     if(D.isAdmin&&ADMIN_UID!==D.me)set(r('config/adminUid'),D.me).then(()=>{ADMIN_UID=D.me}).catch(()=>{});
   },800);
 }
+X.usePerk=usePerk;
