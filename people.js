@@ -126,7 +126,15 @@ async function openProfile(id,name){
   if(me&&!D.isAdmin)X.paintWallet&&X.paintWallet();
   wireHelp(el);
 }
-X.openProfile=openProfile;
+// opening a profile from anywhere closes whatever is on top first, so pages never pile up
+X.openProfile=(id,name)=>{
+  if(!D.okId(id))return;
+  document.querySelectorAll('.mjwrap').forEach(w=>w.remove());
+  document.querySelectorAll('.mjpage').forEach(p=>{if(p.id!=='prPg2'&&!p.hidden)X.closeMj(p.id)});
+  try{D.closePages&&D.closePages()}catch(e){}
+  const c=$('card');if(c)c.hidden=true;
+  return openProfile(id,name);
+};
 /* live refresh: while a profile is open, re-draw it when its Showroom or Favorites change */
 let prWatch=null,prWatchId=null,prT=null;
 function watchProfile(id){
@@ -195,6 +203,17 @@ X.redBadges=function(){
 };
 function watchFollowers(){if(frsOff)frsOff();FRS={};if(!D.me)return;frsOff=onValue(r('followers/'+D.me),s=>{FRS=s.val()||{};X.redBadges()},()=>{})}
 X.watchFollowers=watchFollowers;
+/* friends from before the follow system become follows (both ways), once, with no notifications */
+async function migrateFriends(){
+  const me=D.me;if(!me)return;const key='dg_migF2_'+me;try{if(localStorage.getItem(key))return}catch(e){}
+  try{const fr=(await get(r('friends/'+me))).val()||{};const o={};
+    for(const [id,v] of Object.entries(fr)){if(!D.okId(id))continue;const n=D.n15((v&&v.name)||'?');
+      o[`follows/${me}/${id}`]={name:n,at:serverTimestamp()};o[`followers/${id}/${me}`]={name:D.acct.name,at:serverTimestamp()}}
+    if(Object.keys(o).length)await update(D.ref(D.db),o);
+    try{const rq=(await get(r('friendReq/'+me))).val()||{};const q={};for(const id of Object.keys(rq))q[`friendReq/${me}/${id}`]=null;if(Object.keys(q).length)await update(D.ref(D.db),q)}catch(e){} // old friend requests are not used any more
+    try{localStorage.setItem(key,'1')}catch(e){}
+  }catch(e){}
+}
 X.openFollows=()=>{const hasNew=Object.values(FRS).some(x=>x&&(+x.at||0)>seen('fseen'));markSeen('fseen');return openFollows(hasNew?'followers':'following')};
 X.markSeen=markSeen;
 setInterval(()=>{if(D.acct)X.redBadges()},5000);
@@ -301,7 +320,7 @@ export function init(){
   // any old "Edit profile" button opens the new editor (new avatars, banners, backgrounds, colours)
   const pe=$('predit');if(pe){const ne=pe.cloneNode(true);pe.replaceWith(ne);ne.onclick=()=>{D.closePages&&D.closePages();openEdit()}}
   const sb=$('sugBtn');if(sb){const nb=sb.cloneNode(true);sb.replaceWith(nb);nb.onclick=()=>{if(!D.acct)return;openTalk()}}
-  setInterval(()=>{if(!D.acct){pFor='';return}if(pFor===D.me)return;pFor=D.me;watchFollows();watchFollowers();
+  setInterval(()=>{if(!D.acct){pFor='';return}if(pFor===D.me)return;pFor=D.me;watchFollows();watchFollowers();migrateFriends();
     if(!X.adminUidVal)get(r('config/adminUid')).then(s=>{X.adminUidVal=s.val()}).catch(()=>{})},800);
 }
 

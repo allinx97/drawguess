@@ -1308,7 +1308,7 @@ function notifyNew(v){
     if((x.unread||0)>(o.unread||0)&&c!==dmCid&&!myBlocks[x.with])toast(T('newMsgFrom')+' '+n15(x.name))}
 }
 function renderBadges(){
-  const nf=Object.keys(freqs).filter(id=>!myBlocks[id]&&!friends[id]).length;
+  const nf=window.DGX?0:Object.keys(freqs).filter(id=>!myBlocks[id]&&!friends[id]).length;
   const nm=Object.values(chats).reduce((a,x)=>a+(x&&!myBlocks[x.with]?(x.unread|0):0),0);
   document.querySelectorAll('[data-friends] .dotn').forEach(d=>{d.hidden=!nf;d.textContent=nf>9?'9+':nf});
   document.querySelectorAll('[data-inbox] .dotn').forEach(d=>{d.hidden=!nm;d.textContent=nm>9?'9+':nm});
@@ -1344,12 +1344,14 @@ function renderInviteFriends(){
     return `<li>${avFor(id,n)}<span class="nm">${esc(n)}${stHTML(id)}</span>${inR?`<span class="badge">${esc(T('inRoom'))}</span>`:`<button class="${sent?'':'pri'}" data-inv="${esc(id)}" data-n="${esc(n)}"${sent?' disabled':''}>${esc(T(sent?'invited':'invite'))}</button>`}</li>`}).join(''):'';
 }
 async function addFriend(id,n){
+  if(window.DGX&&DGX.follow)return DGX.follow(id,n); // friends are follows now
   if(!acct||!okId(id)||id===me||friends[id]||myBlocks[id])return;
   if(freqs[id])return acceptFriend(id);
   try{await set(r(`friendReq/${id}/${me}`),{name:acct.name,at:serverTimestamp()});sentReq.add(id);toast(T('reqSentTo')+' '+n15(n));renderCardBtns();renderFriendSearch()}catch(e){wErr(e)}
 }
 async function acceptFriend(id){
   if(!acct||!okId(id)||!freqs[id])return;const n=n15(freqs[id].name);
+  if(window.DGX&&DGX.follow){remove(r(`friendReq/${me}/${id}`)).catch(()=>{});return DGX.follow(id,n)}
   try{await update(ref(db),{[`friends/${me}/${id}`]:{name:n,at:serverTimestamp()},[`friends/${id}/${me}`]:{name:acct.name,at:serverTimestamp()},[`friendReq/${me}/${id}`]:null,[`friendReq/${id}/${me}`]:null});
     sentReq.delete(id);toast(T('friendAdded')+' '+n)}catch(e){wErr(e)}
 }
@@ -1987,24 +1989,25 @@ function renderBell(){
   if(!acct)return;const t=seenAt();
   const n=Object.entries(notifs).filter(([k,x])=>k!=='_loaded'&&x&&x.at>t&&!myBlocks[x.from]).length
     +Object.values(chats).reduce((a,x)=>a+(x&&!myBlocks[x.with]&&x.unread?1:0),0)
-    +Object.keys(freqs).filter(id=>!myBlocks[id]&&!friends[id]).length;
+    +(window.DGX?0:Object.keys(freqs).filter(id=>!myBlocks[id]&&!friends[id]).length);
   document.querySelectorAll('[data-bell] .dotn').forEach(d=>{d.hidden=!n;d.textContent=n>9?'9+':n});
 }
 function renderNotifs(){
   const t=seenAt(),items=[];
   for(const [k,x] of Object.entries(notifs))if(k!=='_loaded'&&x&&x.type&&!myBlocks[x.from])items.push({at:x.at||0,html:`<li class="tap${x.at>t?' new':''}" data-nk="${esc(k)}" data-npost="${esc(x.pid||'')}">${avFor(x.from,x.fromName)}<span class="nm"><b>${esc(n15(x.fromName))}</b> ${esc((window.DGX&&DGX.notifText?DGX.notifText(x):T(x.type==='like'?'nLike':x.type==='sale'?'nSale':'nComment')))}<small>${esc(x.word||'')}${x.text?' · '+esc(x.text):''}</small></span><span class="tm">${esc(fmtTime(x.at))}</span></li>`});
   for(const [c,x] of Object.entries(chats))if(x&&okId(x.with)&&x.unread&&!myBlocks[x.with])items.push({at:x.at||0,html:`<li class="tap new" data-dm="${esc(x.with)}" data-n="${esc(n15(x.name))}">${avFor(x.with,x.name)}<span class="nm"><b>${esc(n15(x.name))}</b> ${esc(T('nMsg'))}<small>${esc(maskBad(x.last||''))}</small></span><span class="cnt">${x.unread>9?'9+':x.unread}</span></li>`});
-  for(const id of Object.keys(freqs))if(okId(id)&&!myBlocks[id]&&!friends[id])items.push({at:freqs[id].at||0,html:`<li class="tap new" data-nreq="1">${avFor(id,freqs[id].name)}<span class="nm"><b>${esc(n15(freqs[id].name))}</b> ${esc(T('nReq'))}</span><span class="tm">${esc(fmtTime(freqs[id].at))}</span></li>`});
+  if(!window.DGX)for(const id of Object.keys(freqs))if(okId(id)&&!myBlocks[id]&&!friends[id])items.push({at:freqs[id].at||0,html:`<li class="tap new" data-nreq="${esc(id)}" data-n="${esc(n15(freqs[id].name))}">${avFor(id,freqs[id].name)}<span class="nm"><b>${esc(n15(freqs[id].name))}</b> ${esc(T('nReq'))}</span><span class="tm">${esc(fmtTime(freqs[id].at))}</span></li>`});
   items.sort((a,b)=>b.at-a.at);
   $('nlist').innerHTML=items.map(x=>x.html).join('');$('nempty').textContent=items.length?'':T('noNotifs');
 }
 document.querySelectorAll('[data-bell]').forEach(b=>b.addEventListener('click',()=>{if(!ready())return;renderNotifs();openPage('notifPg');ls.set('dg_nseen_'+acct.uid,String(now()));renderBell()}));
 $('nlist').addEventListener('click',e=>{
   const li=e.target.closest('li');if(!li)return;
-  if(li.dataset.nk&&window.DGX&&DGX.notifOpen&&DGX.notifOpen(notifs[li.dataset.nk]))return;
-  if(li.dataset.npost)openPost(li.dataset.npost);
-  else if(li.dataset.dm)openDm(li.dataset.dm,li.dataset.n);
-  else if(li.dataset.nreq){renderFriends();openPage('friendsPg')}
+  const closeN=()=>{$('notifPg').hidden=true}; // the notifications page closes when you go somewhere from it
+  if(li.dataset.nk&&window.DGX&&DGX.notifOpen&&DGX.notifOpen(notifs[li.dataset.nk])){closeN();return}
+  if(li.dataset.npost){closeN();openPost(li.dataset.npost)}
+  else if(li.dataset.dm){closeN();openDm(li.dataset.dm,li.dataset.n)}
+  else if(li.dataset.nreq){closeN();if(okId(li.dataset.nreq)&&window.DGX&&DGX.openProfile)DGX.openProfile(li.dataset.nreq,li.dataset.n);else{renderFriends();openPage('friendsPg')}}
 });
 
 /* ---------- likes give the artist a little XP (5 per like, collected when they log in) ---------- */
@@ -2101,6 +2104,7 @@ openCard=function(id,n){if(!id)return;openProfile(id,n)};
 const _openProfile=openProfile;
 openProfile=function(id,n){
   if(!acct||!okId(id))return;
+  if(window.DGX&&DGX.openProfile){$('card').hidden=true;return DGX.openProfile(id,n)} // always the new profile page
   cardId=id;cardName=n15((players[id]&&players[id].name)||n||(friends[id]&&friends[id].name)||'?');
   profId=id;$('prname').textContent=cardName;$('prav').setAttribute('data-avu',id);$('prav').removeAttribute('data-avd');$('prav').textContent=initial(cardName);$('prav').style.background=avColor(id);
   $('prbanner').style.background='var(--panel)';$('prbanner').style.backgroundImage='';$('prcredit').hidden=true;$('prbio').textContent='';$('prstats').innerHTML='';
@@ -2357,4 +2361,4 @@ else{
   onValue(r('.info/connected'),s=>{connected=!!s.val();if(connected){armPresence();armOnline()}});
 }
 // load the Major update features (kept in their own file)
-import('./major.js?v=15').then(m=>m.start&&m.start()).catch(e=>console.error('major.js',e));
+import('./major.js?v=16').then(m=>m.start&&m.start()).catch(e=>console.error('major.js',e));

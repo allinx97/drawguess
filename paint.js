@@ -717,6 +717,10 @@ const GO={follow:['See profile','شوف الملف'],bid:['Go to My bids & sales
 function markLong(){const ul=$('nlist');if(!ul)return;ul.querySelectorAll('li').forEach(li=>{const nm=li.querySelector('.nm');if(!nm||li.querySelector('.rall'))return;
   if((nm.clientHeight&&nm.scrollHeight>nm.clientHeight+2)||nm.textContent.length>70){li.dataset.long=1;nm.insertAdjacentHTML('afterend',`<span class="rall">${esc(tx('Tap to read all','اضغط عشان تقرا الكل'))}</span>`)}})}
 {const ul=$('nlist');if(ul){new MutationObserver(()=>requestAnimationFrame(markLong)).observe(ul,{childList:true});
+  ul.addEventListener('click',e=>{ // tapping the name or picture in a notification opens that player's profile
+    const hit=e.target.closest('.av,.nm b');const li=e.target.closest('li');if(!hit||!li||X._nAll)return;
+    const x=li.dataset.nk&&D.notifs?D.notifs[li.dataset.nk]:null;const id=x?x.from:li.dataset.dm||li.dataset.nreq;const n=x?x.fromName:li.dataset.n;
+    if(!id||!D.okId(id))return;e.stopImmediatePropagation();X.openProfile(id,n||'')},true);
   ul.addEventListener('click',e=>{const li=e.target.closest('li[data-long]');if(!li||X._nAll)return;e.stopImmediatePropagation();
     const nm=li.querySelector('.nm'),k=li.dataset.nk,x=k&&D.notifs?D.notifs[k]:null;
     const go=()=>{X._nAll=1;try{li.click()}finally{X._nAll=0}};
