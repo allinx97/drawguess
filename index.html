@@ -73,6 +73,11 @@ h2{font-size:18px;margin:0 0 8px;font-weight:700}
 body.in #create{background:#2fbf71;border-color:#2fbf71;color:#fff;font-weight:800}
 body.in #join{background:#e5484d;border-color:#e5484d;color:#fff;font-weight:800;flex:none;min-width:76px;padding:0 14px;display:flex;align-items:center;justify-content:center;text-align:center}
 body.in .crrow .joinrow input{flex:1;width:0}
+
+/* light boxes keep dark text, also in the Dark look */
+.wallet,.wallet *,.dailybar,.dailybar span,.dailybar b,.dailybar small,.mjwal,.mjwal *,.artbar,.artbar b,.mt.sug b{color:#1b1d24}
+.artbar small,.mt.sug small{color:#6b5a1e}
+.artbar small{color:#6b6f7b}
 </style>
 <script>try{var t=localStorage.getItem('dg_theme');if(t==='light'||t==='dark')document.documentElement.style.colorScheme=t}catch(e){}</script>
 </head>
@@ -806,6 +811,6 @@ textarea{min-height:130px;resize:vertical}
 </div></div>
 
 <canvas id="confetti"></canvas>
-<script type="module" src="app.js?v=13"></script>
+<script type="module" src="app.js?v=14"></script>
 </body>
 </html>

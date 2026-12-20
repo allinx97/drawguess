@@ -2,7 +2,7 @@
 // This file adds everything new from the "Major update" plan on top of app.js.
 // app.js shares its tools through window.DG (see the end of app.js).
 import {AVATARS2,BANNERS2} from './art.js?v=11';
-import {ico} from './icons.js?v=13';
+import {ico} from './icons.js?v=14';
 const D=window.DG;
 const {$,esc,r,get,set,update,remove,push,onValue,query,limitToLast,orderByChild,runTransaction,serverTimestamp,increment}=D;
 const X=window.DGX={};               // hooks that app.js calls back into
@@ -271,6 +271,7 @@ const css=document.createElement('style');css.textContent=`
 function page(id,title,bodyHtml,{onBack}={}){
   let el=$(id);
   if(!el){el=document.createElement('section');el.id=id;el.className='mjpage';el.hidden=true;document.body.appendChild(el)}
+  if(el.hidden&&el!==document.body.lastElementChild)document.body.appendChild(el); // a newly opened page always goes on top
   const wasOpen=!el.hidden,y1=el.scrollTop,y2=el.firstElementChild?el.firstElementChild.scrollTop:0;
   el.innerHTML=`<div class="scr"><div class="mjhead"><button class="mini" data-mjback>‹ ${esc(T('back')||tx('Back','رجوع'))}</button><h1>${esc(title)}</h1><span style="width:64px"></span></div>${bodyHtml}</div>`;
   el.hidden=false;el.scrollTop=wasOpen?y1:0;if(wasOpen&&el.firstElementChild)el.firstElementChild.scrollTop=y2;
@@ -811,7 +812,7 @@ function renderAnn(){const b=$('annBar');if(!b)return;const a=ANN;const on=a&&a.
 /* ---------- start ---------- */
 let startedFor='';
 export function start(){
-  for(const f of ['paint','people','admin2','play'])import(`./${f}.js?v=13`).then(m=>m.init&&m.init()).catch(e=>console.warn(f,e));
+  for(const f of ['paint','people','admin2','play'])import(`./${f}.js?v=14`).then(m=>m.init&&m.init()).catch(e=>console.warn(f,e));
   try{D.applyLang()}catch(e){}
   onValue(r('config/eco'),s=>{ECO={...ECO0,...(s.val()||{})};refreshOpen()},()=>{});
   onValue(r('config/events'),s=>{EVENTS=s.val()||{};refreshOpen()},()=>{});
@@ -851,7 +852,7 @@ X.whatsNew=whatsNew;
 
 /* ---------- drawn icons instead of emojis: see icons.js ---------- */
 X.ICO=(k,size)=>ico(k,size);
-X.VERSION='1.3 (Dec 20)';
+X.VERSION='1.4 (Dec 20)';
 
 
 /* ---------- drawn icons on the main menu tiles ---------- */

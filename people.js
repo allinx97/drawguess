@@ -55,7 +55,7 @@ async function removeFollower(id){try{await update(D.ref(D.db),{[`followers/${D.
 X.follow=follow;X.unfollow=unfollow;
 
 /* ---------- profile ---------- */
-let prId=null,prName='',prTab='fav';
+let prId=null,prName='',prTab='fav',oldPins=[];
 async function openProfile(id,name){
   if(!D.okId(id))return;if(prId!==id)prTab='fav';prId=id;prName=name||'';
   const me=id===D.me,adm=isAdminId(id)||(me&&D.isAdmin);
@@ -87,6 +87,7 @@ async function openProfile(id,name){
   h+=`<div class="mjtabs" style="justify-content:center"><button data-pt="fav" class="${prTab==='fav'?'on':''}">⭐ ${esc(tx('Favorites','المفضّلة'))} ${favs.length}/6</button><button data-pt="show" class="${prTab==='show'?'on':''}">🖼️ ${esc(tx('Showroom','المعرض'))} ${show.length+wall.length}${max?'/'+max:''}</button></div>
     ${prTab==='show'?`<p class="mjsub" style="text-align:center">${esc(tx('A public gallery of paintings.','معرض عام للوحات.'))} <button class="help" data-help="showroom">?</button></p>`:''}<div class="mjgrid" data-pgrid>…</div>`;
   const el=page('prPg2',name,h);
+  watchProfile(id);
   el.classList.toggle('prdark',dark);el.style.background=bg.css;
   const hd=el.querySelector('.mjhead');if(hd)hd.style.display='none';
   // banner
@@ -101,11 +102,13 @@ async function openProfile(id,name){
   let cards=(await Promise.all(ids.map(k=>X.cardHtml(k)))).join('');
   if(prTab==='show'&&wall.length)cards=(await Promise.all(wall.map(async([k,w])=>{const c=await X.cardHtml(w.pid);return c.replace('<div class="pcwrap">',`<div class="pcwrap"><span class="featured">⭐ ${esc(tx('Featured','مميّزة'))}</span>`).replace('data-open=',`data-wk="${esc(k)}" data-open=`)}))).join('')+cards;
   if(prTab==='fav'&&!favs.length){ // older pinned paintings (before the update)
-    try{const a=(await get(r('art/'+id))).val()||{};cards+=Object.values(a).filter(x=>x&&D.IMG_RE.test(x.img||'')).slice(0,6).map(x=>`<div class="mjcard">${X.framed({img:x.img})}</div>`).join('')}catch(e){}
+    try{const a=(await get(r('art/'+id))).val()||{};const old=Object.values(a).filter(x=>x&&D.IMG_RE.test(x.img||'')).slice(0,6);oldPins=old;
+      cards+=old.map((x,i)=>`<div class="mjcard" data-oldpin="${i}"><div class="pcwrap">${X.framed({img:x.img,fr:'wood'})}</div><span class="t">${esc(tx('Untitled','بدون اسم'))}</span><div class="row2"><span class="byn">${esc(D.n15(name||''))}</span></div></div>`).join('')}catch(e){}
   }
   grid.innerHTML=cards||`<p class="mjsub" style="grid-column:1/-1;text-align:center">${esc(prTab==='fav'?(me?tx('Open a painting in your Showroom and tap “Add to Favorites”.','افتح لوحة من معرضك واضغط “أضف للمفضّلة”.'):tx('No favorites yet.','ما في مفضّلة للحين.')):(me?D.T('noDrafts'):tx('Nothing here yet.','ما في شي هني للحين.')))}</p>`;
   grid.className=prTab==='fav'?'mjgrid':'grid2';
   X.wireCards(grid);
+  grid.querySelectorAll('[data-oldpin]').forEach(c=>c.onclick=()=>{const x=oldPins[+c.dataset.oldpin];if(x)popup(`<div style="display:flex;justify-content:center">${X.framed({img:x.img,fr:'wood'},260)}</div><p class="mjsub" style="text-align:center">${esc(tx('An older painting, pinned before the update.','لوحة قديمة، مثبّتة قبل التحديث.'))}</p>`,[{t:tx('Close','إغلاق'),pri:1}])});
   if(D.isAdmin&&me)grid.querySelectorAll('[data-wk]').forEach(c=>{c.addEventListener('contextmenu',e=>{e.preventDefault();X.wallMenu&&X.wallMenu(c.dataset.wk)})});
   D.avRefresh(id,true);
   // wiring
@@ -123,6 +126,16 @@ async function openProfile(id,name){
   wireHelp(el);
 }
 X.openProfile=openProfile;
+/* live refresh: while a profile is open, re-draw it when its Showroom or Favorites change */
+let prWatch=null,prWatchId=null,prT=null;
+function watchProfile(id){
+  if(prWatchId===id)return;
+  if(prWatch)prWatch.forEach(u=>{try{u()}catch(e){}});prWatch=null;prWatchId=id;
+  const kick=()=>{clearTimeout(prT);prT=setTimeout(()=>{const el=$('prPg2');if(el&&!el.hidden&&prId===id)openProfile(id,prName);else stop()},250)};
+  const stop=()=>{if(prWatch)prWatch.forEach(u=>{try{u()}catch(e){}});prWatch=null;prWatchId=null};
+  const first={};const w=path=>onValue(r(path),()=>{if(!first[path]){first[path]=1;return}kick()},()=>{});
+  try{prWatch=[w('drafts/'+id),w('users/'+id+'/favs'),w('art/'+id),w('users/'+id+'/prof'),w('avatars/'+id)]}catch(e){prWatch=null;prWatchId=null}
+}
 function profMenu(id,name,iFollow){
   get(r(`follows/${id}/${D.me}`)).then(s=>{const theyFollow=!!s.val();
     const btns=[];
@@ -194,7 +207,7 @@ async function openEdit(){
     h+=`<p class="mjsub">${esc(tx('The colour of the “by” name on paintings you bought.','لون اسم الرسّام على اللوحات اللي شريتها.'))}</p><div class="edgrid">`+X.CCS.filter(c=>mine('cc',c)).map(c=>{const st=X.unlockState(c,'cc');
       return `<button class="mjit ${st==='lock'?'mjlk':''}" data-cc="${c.id}" class2="${(S.prof.cc||'black')===c.id?'sel':''}"><span class="pv dot" style="background:${c.css}"></span><span class="nm">${esc(X.itemName(c))}</span>${tag(st,c)}</button>`}).join('')+'</div>';
   }else{
-    h+=`<textarea class="mjinput" data-bio maxlength="80" style="min-height:90px">${esc(S.prof.bio||'')}</textarea><p class="mjsub">${esc(tx('Up to 80 letters. No links.','لين ٨٠ حرف. بدون روابط.'))}</p><button class="pri" data-biosave>${esc(tx('Save','احفظ'))}</button>`;
+    h+=`<textarea class="mjinput" data-bio maxlength="80" style="min-height:90px">${esc(S.prof.bio||'')}</textarea><p class="mjsub">${esc(tx('Up to 80 letters. No links.','لين ٨٠ حرف. بدون روابط.'))}</p><button class="pri" data-biosave disabled>${esc(S.prof.bio?tx('✓ Saved','✓ محفوظة'):tx('Save','احفظ'))}</button>`;
   }
   if(edTab!=='bio')h+=`<button data-more style="margin-top:12px;width:100%">🛍️ ${esc(tx('Get more in the Shop','جيب أكثر من المتجر'))}</button>`;
   const el=page('edPg2','✏️ '+tx('Edit profile','تعديل الملف'),h);
@@ -211,8 +224,11 @@ async function openEdit(){
   el.querySelectorAll('[data-bg]').forEach(b=>b.onclick=()=>{const it=X.BGS.find(x=>x.id===b.dataset.bg);pick('bg',it,()=>saveProf({bg:it.id}))});
   el.querySelectorAll('[data-cc]').forEach(b=>b.onclick=()=>{const it=X.CCS.find(x=>x.id===b.dataset.cc);pick('cc',it,()=>saveProf({cc:it.id}))});
   const dr=el.querySelector('[data-draw]');if(dr)dr.onclick=()=>{closeMj('edPg2');closeMj('prPg2');D.drawAvatar()};
-  const bs=el.querySelector('[data-biosave]');if(bs)bs.onclick=()=>{const v=el.querySelector('[data-bio]').value.trim().replace(/\s+/g,' ').slice(0,80);
-    if(/(https?:|www\.)/i.test(v)){D.toast(tx('No links please.','بدون روابط لو سمحت.'),true);return}if(v&&D.hasBad(v)){D.toast(tx('Please keep it nice.','خلها كلمات حلوة.'),true);return}saveProf({bio:v||null})};
+  const bs=el.querySelector('[data-biosave]'),bt=el.querySelector('[data-bio]');
+  const clean=v=>v.trim().replace(/\s+/g,' ').slice(0,80);
+  if(bs&&bt)bt.oninput=()=>{const ch=clean(bt.value)!==(S.prof.bio||'');bs.disabled=!ch;bs.textContent=ch?tx('Save','احفظ'):(S.prof.bio?tx('✓ Saved','✓ محفوظة'):tx('Save','احفظ'))};
+  if(bs)bs.onclick=()=>{const v=el.querySelector('[data-bio]').value.trim().replace(/\s+/g,' ').slice(0,80);
+    if(/(https?:|www\.)/i.test(v)){D.toast(tx('No links please.','بدون روابط لو سمحت.'),true);return}if(v&&D.hasBad(v)){D.toast(tx('Please keep it nice.','خلها كلمات حلوة.'),true);return}bs.disabled=true;saveProf({bio:v||null}).then(()=>D.toast(tx('✓ Bio saved','✓ انحفظت النبذة')))};
 }
 X.openEdit=openEdit;
 
