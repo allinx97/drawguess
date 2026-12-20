@@ -2075,6 +2075,9 @@ function avPaint(el,v){
   el.dataset.avd='1';el.style.backgroundImage='';
   [...el.classList].filter(c=>c.startsWith('fr-')).forEach(c=>el.classList.remove(c));
   if(!v)return;
+  // old emoji avatars (before the Major update) now show the closest new drawn avatar
+  const OLDAV={fox:'a_fox',frog:'a_frog',panda:'a_panda',monkey:'a_bear',lion:'a_golden_falcon',octo:'f_crying_onion',penguin:'a_falcon',unicorn:'a_bunny',cat:'a_cat',dog:'a_bear',tiger:'a_cat',koala:'a_bunny',alien:'f_sleepy_cloud',robot:'f_grumpy_eraser',ghost:'f_sleepy_cloud',camel:'a_camel'};
+  if(typeof v.a==='string'&&v.a.startsWith('p:')&&OLDAV[v.a.slice(2)]&&window.DGX&&DGX.avatarImg&&DGX.avatarImg(OLDAV[v.a.slice(2)]))v={...v,a:'d:'+OLDAV[v.a.slice(2)]};
   if(typeof v.a==='string'&&v.a.startsWith('d:')&&window.DGX&&DGX.avatarImg){const u=DGX.avatarImg(v.a.slice(2));if(u){el.textContent='';el.style.background='#fff';el.style.backgroundImage=u;el.style.backgroundSize='cover'}}
   else if(typeof v.a==='string'&&v.a.startsWith('p:')){const p=AVATARS.find(x=>x[0]===v.a.slice(2));if(p){el.textContent=p[1];el.style.background=p[2];el.classList.add('emo')}}
   else if(typeof v.a==='string'&&IMG_RE.test(v.a)){el.textContent='';el.style.background='#fff';el.style.backgroundImage=`url(${v.a})`;el.style.backgroundSize='cover'}
@@ -2338,7 +2341,7 @@ window.DG={
   get socUnsubs(){return socUnsubs},
   startAt,endAt,orderByValue,limitToFirst,onChildAdded,
   get aStrokes(){return aStrokes},artBase,artReset,artRebuild,artLayout,smallImg,IMG_RE,postCache,likePost,openComment,weekId,okPid,
-  FRAMES,AVATARS,ownedItem,drawAvatar:()=>{artMode='avatar';cardId=me;openArtStudio()},openReport:(...a)=>openReport(...a),blockUser:(...a)=>blockUser(...a),
+  FRAMES,AVATARS,ownedItem,buyItem:(k,it)=>buyItem(k,it),drawAvatar:()=>{artMode='avatar';cardId=me;openArtStudio()},openReport:(...a)=>openReport(...a),blockUser:(...a)=>blockUser(...a),
   get friendsMap(){return friends},isHost:()=>isHost(),nameOf:id=>nameOf(id),get online(){return online},catName,isCustom,
 applyLiveWords,WORDS,CATEGORIES,BASE_WORDS,adminOpenPlayer:(id,n)=>{admTab='pl';admPlayer={id,n};openPage('adminPg');loadAdmin()},adminOpenOld:t=>{admTab=t||'ov';admPlayer=null;openPage('adminPg');loadAdmin()},
 openInbox:()=>{renderInbox();openPage('inboxPg')},renderBell,
@@ -2352,4 +2355,4 @@ else{
   onValue(r('.info/connected'),s=>{connected=!!s.val();if(connected){armPresence();armOnline()}});
 }
 // load the Major update features (kept in their own file)
-import('./major.js?v=12').then(m=>m.start&&m.start()).catch(e=>console.error('major.js',e));
+import('./major.js?v=13').then(m=>m.start&&m.start()).catch(e=>console.error('major.js',e));

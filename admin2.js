@@ -198,7 +198,7 @@ function openGiftAll(){
 
 /* ---------- Museum tools: broken paintings (restore), forgeries, recent sales ---------- */
 async function openMuseTools(){
-  const s=await get(query(r('posts'),orderByChild('st'),D.equalTo('c'),limitToLast(100)));const brk=[],P={};s.forEach(c=>{const v=c.val();if(v){P[c.key]=v;if(v.brk)brk.push(c.key)}});
+  const s=await get(query(r('posts'),orderByChild('st'),D.equalTo('x'),limitToLast(100)));const brk=[],P={};s.forEach(c=>{const v=c.val();if(v){P[c.key]=v;if(v.brk)brk.push(c.key)}});
   let forged=[];try{const all=(await get(query(r('posts'),orderByChild('real/u'),startAt('0')))).val()||{};forged=Object.keys(all).filter(k=>all[k]&&all[k].real);Object.assign(P,all)}catch(e){}
   const hs=await get(query(r('hof'),orderByChild('at'),limitToLast(30)));const sales=[];hs.forEach(c=>{sales.push(c.val())});sales.reverse();
   const h=`<div class="mjsec">🔨 ${esc(tx('Broken paintings','لوحات مفكّكة'))} · ${brk.length}</div>`+brk.map(k=>{const p=P[k],b=p.brk;return `<div class="hrow"><span style="width:58px">${X.framed({img:p.img,fr:b.fr})}</span><div class="grow"><b>${esc(p.word||tx('Untitled','بدون اسم'))}</b><span class="ltag">${esc(tx('Broken by','فكّكها'))} ${esc(b.byName||'?')} · ${esc(D.fmtTime(b.at))}</span></div><button class="mini" data-rs="${esc(k)}">↩️ ${esc(tx('Restore','رجّعها'))}</button></div>`}).join('')

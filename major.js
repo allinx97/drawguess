@@ -2,6 +2,7 @@
 // This file adds everything new from the "Major update" plan on top of app.js.
 // app.js shares its tools through window.DG (see the end of app.js).
 import {AVATARS2,BANNERS2} from './art.js?v=11';
+import {ico} from './icons.js?v=13';
 const D=window.DG;
 const {$,esc,r,get,set,update,remove,push,onValue,query,limitToLast,orderByChild,runTransaction,serverTimestamp,increment}=D;
 const X=window.DGX={};               // hooks that app.js calls back into
@@ -168,14 +169,14 @@ async function claimGifts(all){
   }
 }
 function giftPop(g){
-  const parts=[];if(g.coins)parts.push('🪙 '+fmt(g.coins));for(const [s,e] of [['paint','🎨'],['canvas','🖼️'],['wood','🪵']])if(g[s])parts.push(e+' '+fmt(g[s]));if(g.frame)parts.push('🖼 '+frameName(FR(g.frame)));
+  const parts=[];if(g.coins)parts.push('🪙 '+fmt(g.coins));for(const [s,e] of [['paint','🎨'],['canvas','🖼️'],['wood','🪵']])if(g[s])parts.push(e+' '+fmt(g[s]));const fr=g.frame&&FR(g.frame);
   const title=g.kind==='wall'?tx('👑 The admin loved your art, hung it on his Showroom wall, and sent you a gift! 🎁','👑 الأدمن عجبه رسمك، علّقه على جدار معرضه، وأرسل لك هدية! 🎁')
     :g.kind==='tip'?tx('🏛️ Someone bought your painting from the Museum Collection. Here is your tip!','🏛️ أحد اشترى لوحتك من مقتنيات المتحف. هذي إكراميتك!')
     :g.kind==='welcome'?tx('🎉 Welcome gift!','🎉 هدية الترحيب!')
     :g.kind==='sale'?tx(`💰 ${g.fromName||'Someone'} bought your painting “${g.pname||'Untitled'}”!`,`💰 ${g.fromName||'أحد'} اشترى لوحتك “${g.pname||'بدون اسم'}”!`)
     :g.kind==='refund'?tx('↩️ Your held coins came back.','↩️ رجعت لك الكوينز المحجوزة.')
     :(g.fromName?tx(`🎁 ${g.fromName} sent you a gift!`,`🎁 ${g.fromName} أرسل لك هدية!`):tx('🎁 You got a gift!','🎁 وصلتك هدية!'));
-  popup(`<div class="mjpop-ic">🎁</div><h2>${esc(title)}</h2><p class="mjbig">${esc(parts.join('  ·  '))}</p>${g.note?`<p class="mjnote">“${esc(g.note)}”</p>`:''}`,[{t:tx('Yay!','حلو!'),pri:1}]);
+  popup(`<div class="mjpop-ic">🎁</div><h2>${esc(title)}</h2><p class="mjbig">${esc(parts.join('  ·  '))}</p>${fr?`<div style="display:flex;align-items:center;justify-content:center;gap:10px;font-weight:800"><span style="width:46px;height:46px;display:inline-block;box-sizing:border-box;background:linear-gradient(#bfe0ff 60%,#8fd18f 60%);${fr.css}"></span>+1 ${esc(frameName(fr))}</div>`:''}${g.note?`<p class="mjnote">“${esc(g.note)}”</p>`:''}`,[{t:tx('Yay!','حلو!'),pri:1}]);
   D.confetti&&D.confetti();
 }
 
@@ -303,12 +304,15 @@ X.onHome=()=>{if(D.acct){wireMenu();applyMenuLook();paintWallet();renderDaily()}
 function renderDaily(){
   const b=$('dailyBar');if(!b||!D.acct)return;
   b.hidden=D.isAdmin||(S.eco.daily|0)===D.dayId();
+  const dbl=lvl()>=90?2:1,t=b.querySelector('b');if(t&&!t.dataset.r){t.dataset.r=1;t.insertAdjacentHTML('afterend',`<small data-dr style="display:block;font-weight:700;opacity:.8"></small>`)}
+  const dr=b.querySelector('[data-dr]');if(dr)dr.textContent=`🪙 +${E('dailyCoins')*dbl}  ·  🖼️ +${dbl}`;
 }
 async function claimDaily(){
   if((S.eco.daily|0)===D.dayId())return;
   const dbl=lvl()>=90?2:1,c=E('dailyCoins')*dbl,cv=1*dbl;
   try{const ok=await eco({[`users/${D.me}/eco/daily`]:D.dayId()},{coinsDelta:c,sup:{canvas:cv}});
-    if(ok){D.confetti();D.toast(tx(`🎁 Daily reward: +${c} coins, +${cv} canvas`,`🎁 الهدية اليومية: +${c} كوينز، +${cv} كانفس`)+(dbl>1?tx(' (Royal double!)',' (دبل الملوك!)'):''))}}
+    if(ok){D.confetti();
+      popup(`<div class="mjpop-ic">🎁</div><h2>${esc(tx('Daily reward!','الهدية اليومية!'))}</h2><p class="mjbig">🪙 +${c}  ·  🖼️ +${cv}</p>${dbl>1?`<p>👑 ${esc(tx('Royal double! Your title doubles it.','دبل الملوك! لقبك يضاعفها.'))}</p>`:''}<p class="mjsub">${esc(tx('Come back tomorrow for another one!','ارجع باجر عشان تاخذ وحدة ثانية!'))}</p>`,[{t:tx('Yay!','حلو!'),pri:1}]);}}
   catch(e){D.wErr(e)}
 }
 
@@ -361,22 +365,29 @@ const walletHtml=()=>`<div class="mjwal"><span>${D.COIN}<b data-coins>${D.isAdmi
 const tagFor=(st,item)=>st==='own'?`<span class="tg own">✓ ${esc(tx('Owned','عندك'))}</span>`:st==='free'?`<span class="tg own">✓ ${esc(tx('Free','مجاني'))}</span>`
   :st==='buy'?`<span class="tg buy">🪙 ${fmt(item.price)}</span>`:st==='event'?`<span class="tg tlk">🌙</span>`:`<span class="tg tlk">🔒 ${esc(tx('Lv','مستوى'))} ${item.lv}</span>`;
 let shopTab='frames',ccPick=null;
+const AVF_N={bronze:['Bronze','برونزي'],silver:['Silver','فضي'],gold:['Gold','ذهبي'],rainbow:['Rainbow','قوس قزح'],neon:['Neon','نيون'],fire:['Fire','نار'],stars:['Stars','نجوم'],ice:['Ice','ثلج']};
 function openShop(tab){
   if(tab)shopTab=tab;
   const tabs=[['frames',tx('Frames','براويز')],['avatars',tx('Avatars','أفاتار')],['banners',tx('Banners','بنرات')],['bgs',tx('Backgrounds','خلفيات')],['colours',tx('Colours','ألوان')],['supplies',tx('Supplies','أدوات')]];
   let body=walletHtml()+`<div class="mjtabs">${tabs.map(([k,n])=>`<button data-st="${k}" class="${shopTab===k?'on':''}">${esc(n)}</button>`).join('')}</div>`;
   if(shopTab==='frames'){
     body+=`<p class="mjsub">${esc(tx('Buy with coins, or craft in the Workshop. You can own many of the same frame.','اشترِ بالكوينز، أو اصنعها في الورشة. تقدر تملك أكثر من برواز من نفس النوع.'))}</p><div class="mjgrid">`;
-    for(const f of FRAMES2){if(f.event&&!eventOn(f.event))continue;const st=f.titleOnly?(lvl()>=100||D.isAdmin?'own':'lock'):unlockState(f,'fr');const n=S.frames[f.id]|0;
+    for(const f of FRAMES2){if(f.event&&!eventOn(f.event)&&!D.isAdmin)continue;const st=f.titleOnly?(lvl()>=100||D.isAdmin?'own':'lock'):unlockState(f,'fr');const n=S.frames[f.id]|0;
       body+=`<button class="mjit ${st==='lock'||st==='event'?'mjlk':''}" data-fr="${f.id}"><span class="pv fr" style="${f.css}"></span><span class="nm">${esc(frameName(f))}</span>${
         st==='lock'?tagFor('lock',f):f.titleOnly?`<span class="tg own">👑</span>`:f.craftOnly?`<span class="tg tlk">🔨 ${esc(tx('Craft only','صنع فقط'))}</span>`:`<span class="tg buy">🪙 ${fmt(f.price)}</span>`}${n?`<small>×${n}</small>`:''}</button>`}
     body+='</div>';
   }else if(shopTab==='avatars'||shopTab==='banners'){
     const list=shopTab==='avatars'?AVATARS2:BANNERS2,kind=shopTab==='avatars'?'av2':'bn2';
     body+=`<p class="mjsub">${esc(shopTab==='avatars'?tx('Title avatars unlock for free with each title.','أفاتار الألقاب تنفتح مجانًا مع كل لقب.'):tx('Banners are square, like paintings.','البنرات مربعة مثل اللوحات.'))}</p><div class="mjgrid">`;
-    for(const it of list){if(it.event&&!eventOn(it.event)&&!isOwned(kind,it.id))continue;const st=unlockState(it,kind);
+    for(const it of list){if(it.event&&!eventOn(it.event)&&!isOwned(kind,it.id)&&!D.isAdmin)continue;const st=unlockState(it,kind);
       body+=`<button class="mjit ${st==='lock'||st==='event'?'mjlk':''}" data-it="${it.id}" data-kind="${kind}"><span class="pv ${kind==='bn2'?'sq':''}" style="background-image:${svgUrl(it.svg)}"></span><span class="nm">${esc(itemName(it))}</span>${tagFor(st,it)}</button>`}
     body+='</div>';
+    if(shopTab==='avatars'){ // rings around your avatar
+      body+=`<div class="mjsec">⭕ ${esc(tx('Avatar frames','براويز الأفاتار'))}</div><p class="mjsub">${esc(tx('A ring around your avatar. Buy once, yours forever.','حلقة حول الأفاتار. اشترِ مرة وتصير لك للأبد.'))}</p><div class="mjgrid">`;
+      for(const f of D.FRAMES){if(f.id==='none')continue;const own=D.isAdmin||D.ownedItem('fr',f),lk=!own&&f.lv&&lvl()<f.lv;
+        body+=`<button class="mjit ${lk?'mjlk':''}" data-avf="${f.id}"><span class="av frprev fr-${f.id}" style="width:52px;height:52px;background:#e8ecf6;color:#5b5f6b;font-weight:900;display:grid;place-items:center;border-radius:50%">${esc((D.acct.name||'?')[0].toUpperCase())}</span><span class="nm">${esc(AVF_N[f.id]?AVF_N[f.id][ar()?1:0]:f.id)}</span>${own?`<span class="tg own">✓ ${esc(tx('Owned','عندك'))}</span>`:lk?`<span class="tg tlk">🔒 ${esc(tx('Lv','مستوى'))} ${f.lv}</span>`:`<span class="tg buy">🪙 ${fmt(f.price)}</span>`}</button>`}
+      body+='</div>';
+    }
   }else if(shopTab==='bgs'){
     body+=`<p class="mjsub">${esc(tx('Shows on your profile and the main menu.','تطلع في ملفك وفي القائمة الرئيسية.'))}</p><div class="mjgrid">`;
     for(const it of BGS){const st=unlockState(it,'bg');
@@ -403,6 +414,10 @@ function openShop(tab){
   el.querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>{shopTab=b.dataset.st;openShop()});
   el.querySelectorAll('[data-fr]').forEach(b=>b.onclick=()=>shopFrame(FR(b.dataset.fr)));
   el.querySelectorAll('[data-it]').forEach(b=>b.onclick=()=>shopItem(b.dataset.kind,b.dataset.it));
+  el.querySelectorAll('[data-avf]').forEach(b=>b.onclick=async()=>{const f=D.FRAMES.find(x=>x.id===b.dataset.avf);if(!f)return;
+    if(D.isAdmin||D.ownedItem('fr',f)){try{const av=(await get(r('avatars/'+D.me))).val()||{};await set(r('avatars/'+D.me),{...av,f:f.id});D.avRefresh(D.me);D.toast('✓ '+tx('Frame on','تم لبس البرواز'))}catch(e){D.wErr(e)}return}
+    if(f.lv&&lvl()<f.lv){D.toast(tx(`Unlocks at level ${f.lv}`,`ينفتح بمستوى ${f.lv}`),true);return}
+    D.buyItem('fr',f);setTimeout(()=>openShop(),1500)});
   el.querySelectorAll('[data-buysup]').forEach(b=>b.onclick=()=>supplySheet(b.dataset.buysup,'buy'));
   const pk=el.querySelector('[data-pack]');if(pk)pk.onclick=buyPack;
   const rd=el.querySelector('[data-road]');if(rd)rd.onclick=()=>{closeMj('shopPg');openRoad('titles')};
@@ -410,13 +425,28 @@ function openShop(tab){
 }
 X.openShop=openShop;
 function needMsg(item){popup(`<div class="mjpop-ic">🔒</div><h2>${esc(itemName(item))}</h2><p>${esc(lockText(item))}</p>`,[{t:tx('OK','تمام'),pri:1},{t:'🗺️ '+tx('Level road','طريق المستويات'),fn:()=>openRoad('levels')}])}
+// a frame shown around a small example painting, plus what owning it gives you
+const SAMPLE_ART=`url('data:image/svg+xml;utf8,${encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='#cfe8ff'/><circle cx='74' cy='26' r='12' fill='#ffcf33'/><path d='M0 72l26-26 22 22 14-14 38 38v8H0z' fill='#40c37a'/><path d='M0 84c20-6 40-6 60 0s30 6 40 2v14H0z' fill='#2f9e44'/></svg>").replace(/'/g,'%27')}')`;
+function framePreview(f,size=150){return `<div style="display:flex;justify-content:center;margin:4px 0 8px"><span style="display:block;box-sizing:border-box;width:${size}px;height:${size}px;background:${SAMPLE_ART} center/cover;${f.css}"></span></div>`}
+function frameWhy(f){
+  const fv=f.price||Math.round((f.wood*E('buyWood')+f.paint*E('buyPaint'))/0.75),sv=f.wood*E('sellWood')+f.paint*E('sellPaint'),bw=Math.floor((f.wood||0)/2);
+  const cost=f.titleOnly?tx('Reward for level 100','جائزة مستوى ١٠٠'):f.craftOnly?tx(`Craft: 🪵 ${f.wood} + 🎨 ${f.paint}`,`صنع: 🪵 ${f.wood} + 🎨 ${f.paint}`):tx(`Price: 🪙 ${f.price}`,`السعر: 🪙 ${f.price}`)+(f.wood||f.paint?tx(` · or craft: 🪵 ${f.wood} + 🎨 ${f.paint}`,` · أو صنع: 🪵 ${f.wood} + 🎨 ${f.paint}`):'');
+  return `<div style="display:grid;gap:6px;font-size:15px;text-align:center"><b>${esc(cost)}</b><div>✨ ${esc(tx(`Effect: makes your painting worth 🪙 ${fv} more`,`التأثير: يخلي لوحتك أغلى بـ 🪙 ${fv}`))}</div>
+   <button class="mini" style="justify-self:center" onclick="const d=this.nextElementSibling;d.hidden=!d.hidden;this.textContent=d.hidden?this.dataset.m:this.dataset.l" data-m="${esc(tx('Show more details','عرض تفاصيل أكثر'))}" data-l="${esc(tx('Show less','تفاصيل أقل'))}">${esc(tx('Show more details','عرض تفاصيل أكثر'))}</button>
+  <div hidden style="text-align:start;display:grid;gap:6px;font-size:14px;background:var(--panel,#f4f5f9);border-radius:12px;padding:10px">
+   <div>🖼️ ${esc(tx('Put it around a painting: when you save in Express your art, or on any painting you own.','حطه حول لوحة: لما تحفظ في عبّر بفنّك، أو على أي لوحة تملكها.'))}</div>
+   <div>💰 ${esc(tx(`Makes the painting worth more: buyers pay 🪙 ${fv} extra for the frame, and that money goes to you.`,`يخلي اللوحة أغلى: المشتري يدفع 🪙 ${fv} زيادة على البرواز، والفلوس لك.`))}</div>
+   <div>🏛️ ${esc(tx(`Sell to game pays 🪙 ${sv} more with this frame. Break gives back 🪵 ${bw}.`,`البيع للعبة يعطيك 🪙 ${sv} زيادة مع هذا البرواز. والتفكيك يرجّع 🪵 ${bw}.`))}</div>
+   <div>🔁 ${esc(tx('One frame per painting. You can own many of the same frame, and take it off to use again.','برواز واحد لكل لوحة. تقدر تملك أكثر من واحد من نفس البرواز، وتشيله وتستخدمه مرة ثانية.'))}</div></div></div>`;
+}
+X.framePreview=framePreview;
 function shopFrame(f){
   if(!f)return;
-  if(f.titleOnly){popup(`<div class="mjpop-ic">👑</div><h2>${esc(frameName(f))}</h2><p>${esc(tx('A reward for reaching Masterpiece (level 100). It glows and can\'t be bought.','جائزة للي يوصل تحفة فنية (مستوى ١٠٠). يلمع وما ينشرى.'))}</p>`,[{t:tx('OK','تمام'),pri:1}]);return}
-  const st=unlockState(f,'fr');if(st==='lock'||st==='event'){needMsg(f);return}
+  if(f.titleOnly){popup(`${framePreview(f)}<h2>${esc(frameName(f))}</h2><p>${esc(tx('A reward for reaching Masterpiece (level 100). It glows and can\'t be bought.','جائزة للي يوصل تحفة فنية (مستوى ١٠٠). يلمع وما ينشرى.'))}</p>${frameWhy(f)}`,[{t:tx('OK','تمام'),pri:1}]);return}
+  const st=unlockState(f,'fr');if(st==='lock'||st==='event'){popup(`${framePreview(f)}<h2>${esc(frameName(f))}</h2><p>${esc(lockText(f))}</p>${frameWhy(f)}`,[{t:tx('OK','تمام'),pri:1},{t:'🗺️ '+tx('Level road','طريق المستويات'),fn:()=>openRoad('levels')}]);return}
   const craft=f.wood||f.paint?`<p>🔨 ${esc(tx('Or craft it in the Workshop','أو اصنعه في الورشة'))}: 🪵 ${f.wood} + 🎨 ${f.paint}</p>`:'';
-  if(f.craftOnly){popup(`<span class="pv fr" style="${f.css};margin:auto;width:90px;height:90px"></span><h2>${esc(frameName(f))}</h2><p>${esc(tx('This frame can only be crafted.','هذا البرواز ينصنع بس.'))}</p>${craft}`,[{t:tx('Open Workshop','افتح الورشة'),pri:1,fn:openWorkshop},{t:tx('Close','إغلاق')}]);return}
-  popup(`<span class="pv fr" style="${f.css};margin:auto;width:90px;height:90px"></span><h2>${esc(frameName(f))}</h2><p>${esc(tx('You have','عندك'))}: ${S.frames[f.id]|0}</p>${craft}`,
+  if(f.craftOnly){popup(`${framePreview(f)}<h2>${esc(frameName(f))}</h2>${frameWhy(f)}`,[{t:tx('Open Workshop','افتح الورشة'),pri:1,fn:openWorkshop},{t:tx('Close','إغلاق')}]);return}
+  popup(`${framePreview(f)}<h2>${esc(frameName(f))}</h2><p class="mjsub">${esc(tx('You have','عندك'))}: ${S.frames[f.id]|0}</p>${frameWhy(f)}`,
     [{t:`${tx('Buy','اشترِ')} 🪙 ${f.price}`,pri:1,fn:async()=>{try{if(await eco({[`users/${D.me}/frames/${f.id}`]:(S.frames[f.id]|0)+1,[`users/${D.me}/buyAt`]:serverTimestamp()},{coinsDelta:-f.price}))D.toast('✓ '+frameName(f))}catch(e){D.wErr(e)}}},{t:tx('Close','إغلاق')}]);
 }
 async function shopItem(kind,id){
@@ -558,8 +588,8 @@ const HELP={
   perks:['Perks come with titles. Each one has a few uses per day or week, shown here. Higher titles keep every earlier perk.','المزايا تجي مع الألقاب. كل ميزة لها عدد استخدامات باليوم أو بالأسبوع، تشوفه هني. الألقاب الأعلى تحتفظ بكل المزايا اللي قبلها.'],
   craft:['Crafting turns wood and paint into a frame. Wood comes from finishing games, paint from guessing right. Frames make your paintings look great and add their value when you sell.','الصنع يحوّل الخشب والصبغ لبرواز. الخشب من إنهاء الألعاب، والصبغ من التخمين الصح. البراويز تحلّي لوحاتك وتزيد سعرها لما تبيع.'],
   bid:['Paintings with no price tag can get bids. Your coins are held while your bid is the highest, and come back if someone outbids you or you remove it. The artist decides when to accept.','اللوحات اللي بدون سعر تقبل مزايدات. كوينزك تنحجز وقت مزايدتك الأعلى، وترجع لك إذا أحد زايد فوقك أو شلتها. الرسّام يقرر متى يقبل.'],
-  breakSell:['Sell to game gives a small price. Break gives back 1 canvas and half the frame\'s wood (never paint). Both send the painting to the Museum Collection. Up to 3 a day.','البيع للعبة يعطيك سعر بسيط. التفكيك يرجّع لك كانفس وحدة ونص خشب البرواز (بدون صبغ). الاثنين يودّون اللوحة لمقتنيات المتحف. ٣ باليوم.'],
-  collection:['The Collection has paintings sold to or broken for the game. Buy one to break it or take its frame. The artist gets a small tip.','المقتنيات فيها لوحات انباعت أو تفككت للعبة. اشترِ وحدة عشان تفككها أو تاخذ بروازها. الرسّام ياخذ إكرامية بسيطة.'],
+  breakSell:['Sell to game gives a small price. Break gives back 1 canvas and half the frame\'s wood (never paint). Selling sends the painting to the Museum Collection. Breaking makes it disappear for good. Up to 3 a day.','البيع للعبة يعطيك سعر بسيط. التفكيك يرجّع لك كانفس وحدة ونص خشب البرواز (بدون صبغ). البيع يودّي اللوحة لمقتنيات المتحف، والتفكيك يخليها تختفي للأبد. ٣ باليوم.'],
+  collection:['The Collection has paintings sold to the game. Buy one to break it or take its frame. The artist gets a small tip.','المقتنيات فيها لوحات انباعت للعبة. اشترِ وحدة عشان تفككها أو تاخذ بروازها. الرسّام ياخذ إكرامية بسيطة.'],
   gift:['Send coins and supplies to any player. You have a few gifts each week.','أرسل كوينز وأدوات لأي لاعب. عندك كم هدية كل أسبوع.'],
   express:['A painting costs 1 canvas. The pen is free; glow, spray, crayon and highlighter use 1 paint each. You only pay when you save. Normal games are always free.','اللوحة تكلف كانفس وحدة. القلم مجاني، والتوهج والبخاخ والشمع والهايلايتر كل واحد صبغة. تدفع بس لما تحفظ. الألعاب العادية دايمًا مجانية.'],
   road:['Every level gives coins and unlocks things. Every 10 levels you get a new title and a new perk.','كل مستوى يعطيك كوينز ويفتح أشياء. كل ١٠ مستويات تاخذ لقب جديد وميزة جديدة.'],
@@ -574,8 +604,35 @@ X.helpTip=helpTip;X.wireHelp=wireHelp;
 /* ---------- "How guessing works": once, the first time a player starts a game ---------- */
 const GUESS_TXT=['✍️ How guessing works: Guesses don\'t need perfect spelling or the exact same word. When YOU are drawing, be kind: double tap a guess that\'s close enough to give that player the win. Missed it? Guesses that fade away are saved in the guess history at the bottom, so you can double tap them there too.',
  '✍️ كيف التخمين: ما يحتاج التخمين يكون بنفس الكلمة أو نفس الإملاء بالضبط. إذا كنت إنت الرسّام، خلك طيب: اضغط مرتين على أي تخمين قريب عشان تعطيه الفوز. فاتك؟ التخمينات اللي تختفي تنحفظ تحت في سجل التخمينات، وتقدر تضغط عليها مرتين من هناك.'];
+/* a small moving example: the drawer double taps a close guess to give the win */
+function guessDemo(){
+  const A=ar(),w=A?'قطة':'Cat',g1=A?'كلب':'Dog',g2=A?'بسّة':'Kitty',g3=A?'أسد':'Lion';
+  return `<div class="gdemo"><div class="gdw">${esc(tx('Your word','كلمتك'))}: <b>${esc(w)}</b></div>
+   <svg viewBox="0 0 200 120" class="gdb"><rect width="200" height="120" rx="10" fill="#fff"/><g fill="none" stroke="#333" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="100" cy="66" r="30"/><path d="M76 48 L72 22 L92 38 M124 48 L128 22 L108 38"/><circle cx="89" cy="62" r="3" fill="#333"/><circle cx="111" cy="62" r="3" fill="#333"/><path d="M96 74 q4 4 8 0 M70 70 h-22 M70 78 h-20 M130 70 h22 M130 78 h20"/></g></svg>
+   <div class="gdg"><span class="gb">${esc(g1)}</span><span class="gb gt">${esc(g2)}<i class="gh">👆👆</i></span><span class="gb">${esc(g3)}</span></div>
+   <div class="gdok">✅ ${esc(tx(`Close enough! ${g2} = ${w}, they win!`,`قريبة! ${g2} = ${w}، فاز!`))}</div>
+   <div class="gdh">🕘 ${esc(tx('Guess history','سجل التخمينات'))}: <span style="opacity:.5">${esc(g1)}</span> · <span style="opacity:.5">${esc(g3)}</span></div></div>
+  <div class="gdemo gdeq"><div class="gdcat">🐱</div><div class="gdg">${['Cat','Kitty','قطة','بسّة','قطوة'].map(x=>`<span class="gb gok2">${esc(x)}</span>`).join('<b class="eq">=</b>')}</div>
+   <div class="gdh" style="font-weight:700">${esc(tx('Same thing in any language or nickname. All of them count!','نفس الشي بأي لغة أو أي اسم ثاني. كلها تنحسب!'))}</div></div>`;
+}
+const gcss=document.createElement('style');gcss.textContent=`
+.gdemo{background:var(--panel,#f4f5f9);border-radius:16px;padding:10px;display:grid;gap:8px;margin:6px 0 10px}
+.gdw{font-size:14px;text-align:center}.gdw b{background:#2f5bff;color:#fff;border-radius:8px;padding:1px 8px}
+.gdb{width:100%;max-width:260px;margin:auto;display:block;border-radius:10px;box-shadow:0 1px 4px #0002}
+.gdg{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+.gb{position:relative;background:#fff;color:#16171b;border:1px solid #d9dce4;border-radius:14px;padding:4px 12px;font-weight:700;font-size:15px}
+.gb.gt{animation:gtap 3.2s infinite}
+.gh{position:absolute;bottom:-20px;inset-inline-end:-10px;font-style:normal;font-size:18px;animation:ghand 3.2s infinite}
+@keyframes gtap{0%,35%{background:#fff;border-color:#d9dce4;color:#16171b}45%,100%{background:#2fbf71;border-color:#2fbf71;color:#fff}}
+@keyframes ghand{0%,15%{opacity:0;transform:translateY(8px)}22%,28%{opacity:1;transform:scale(.85)}25%,32%{transform:scale(1)}36%{opacity:1;transform:scale(.85)}45%,100%{opacity:0}}
+.gdok{text-align:center;font-weight:800;color:#1f9a4a;font-size:14px;animation:gok 3.2s infinite}
+@keyframes gok{0%,40%{opacity:0}48%,100%{opacity:1}}
+.gdcat{font-size:40px;text-align:center;line-height:1}.gdeq .gdg{align-items:center}.gb.gok2{background:#2fbf71;border-color:#2fbf71;color:#fff}.eq{font-size:18px;color:var(--mute,#6b6f7b)}
+.gdh{font-size:12.5px;color:var(--mute,#6b6f7b);text-align:center}
+@media (prefers-reduced-motion:reduce){.gb.gt,.gh,.gdok{animation:none}.gb.gt{background:#2fbf71;color:#fff}}`;document.head.appendChild(gcss);
 function guessExplainer(after){
-  popup(`<div class="mjpop-ic">👆👆</div><p style="text-align:start;font-size:16px;line-height:1.5">${esc(ar()?GUESS_TXT[1]:GUESS_TXT[0])}</p>`,[{t:tx('Got it!','فهمت!'),pri:1,fn:after}],{modal:true});
+  popup(`<div class="mjpop-ic">👆👆</div>${guessDemo()}<p style="text-align:start;font-size:16px;line-height:1.5">${esc(ar()?GUESS_TXT[1]:GUESS_TXT[0])}</p>`,[{t:tx('Got it!','فهمت!'),pri:1,fn:after}],{modal:true});
 }
 function hookFirstPlay(){
   for(const id of ['quick','create','join']){const b=$(id);if(!b||b._mj)continue;b._mj=1;
@@ -624,14 +681,17 @@ function welcomeScreen(){
 X.soundOn=()=>localStorage.getItem('dg_sound')!=='0';
 function openSettings(){
   const body=`<div class="mjrow"><span style="font-size:22px">🔊</span><div class="grow"><b>${esc(tx('Sounds','الأصوات'))}</b><small>${esc(tx('Ticks, confetti and game sounds','صوت المؤقت والاحتفال وأصوات اللعب'))}</small></div><button data-snd class="${X.soundOn()?'pri':''}">${esc(X.soundOn()?tx('On','شغّال'):tx('Off','طافي'))}</button></div>
+  <div class="mjrow"><span style="font-size:22px">🌗</span><div class="grow"><b>${esc(tx('Look','المظهر'))}</b><small>${esc(tx('Auto follows your phone','تلقائي يتبع جهازك'))}</small></div><span style="display:flex;gap:4px">${[['auto',tx('Auto','تلقائي')],['light',tx('Light','فاتح')],['dark',tx('Dark','داكن')]].map(([k,n])=>`<button class="mini ${(localStorage.getItem('dg_theme')||'auto')===k?'pri':''}" data-theme="${k}">${esc(n)}</button>`).join('')}</span></div>
   <div class="mjrow"><span style="font-size:22px">🌐</span><div class="grow"><b>${esc(tx('Language','اللغة'))}</b></div><button data-lng>${D.ui==='ar'?'English':'العربية'}</button></div>
   <button data-how>📖 ${esc(tx('How to play','طريقة اللعب'))}</button>
   <button data-guess>✍️ ${esc(tx('How guessing works','كيف التخمين'))}</button>
   <button data-tour>🧭 ${esc(tx('Replay the tour','عيد الجولة'))}</button>
   <button data-news>✨ ${esc(tx("What's new",'الجديد'))}</button>
   <button data-priv>🔐 ${esc(tx('Privacy policy','سياسة الخصوصية'))}</button>
-  <button data-del class="danger">🗑️ ${esc(tx('Delete my account','احذف حسابي'))}</button>`;
+  <button data-del class="danger">🗑️ ${esc(tx('Delete my account','احذف حسابي'))}</button>
+  <p style="text-align:center;opacity:.6;font-size:13px;margin:14px 0 0">${esc(tx('Version','الإصدار'))} ${X.VERSION}</p>`;
   const el=page('setPg','⚙️ '+tx('Settings','الإعدادات'),body);
+  el.querySelectorAll('[data-theme]').forEach(b=>b.onclick=()=>{const t=b.dataset.theme;try{localStorage.setItem('dg_theme',t)}catch(e){}document.documentElement.style.colorScheme=t==='auto'?'':t;openSettings()});
   el.querySelector('[data-snd]').onclick=()=>{localStorage.setItem('dg_sound',X.soundOn()?'0':'1');openSettings()};
   el.querySelector('[data-lng]').onclick=()=>{const lb=document.querySelector('[data-lang]');if(lb)lb.click();openSettings()};
   el.querySelector('[data-how]').onclick=()=>openHowTo();
@@ -751,7 +811,7 @@ function renderAnn(){const b=$('annBar');if(!b)return;const a=ANN;const on=a&&a.
 /* ---------- start ---------- */
 let startedFor='';
 export function start(){
-  for(const f of ['paint','people','admin2','play'])import(`./${f}.js?v=12`).then(m=>m.init&&m.init()).catch(e=>console.warn(f,e));
+  for(const f of ['paint','people','admin2','play'])import(`./${f}.js?v=13`).then(m=>m.init&&m.init()).catch(e=>console.warn(f,e));
   try{D.applyLang()}catch(e){}
   onValue(r('config/eco'),s=>{ECO={...ECO0,...(s.val()||{})};refreshOpen()},()=>{});
   onValue(r('config/events'),s=>{EVENTS=s.val()||{};refreshOpen()},()=>{});
@@ -788,3 +848,15 @@ function whatsNew(){
   popup(`<div class="mjpop-ic">✨</div><h2>${esc(tx("What's new · Major update",'الجديد · التحديث الكبير'))}</h2><div style="text-align:start;display:grid;gap:6px">${L0.map(x=>`<div>${esc(x)}</div>`).join('')}</div>`,[{t:tx("Let's go!",'يلا!'),pri:1}]);
 }
 X.whatsNew=whatsNew;
+
+/* ---------- drawn icons instead of emojis: see icons.js ---------- */
+X.ICO=(k,size)=>ico(k,size);
+X.VERSION='1.3 (Dec 20)';
+
+
+/* ---------- drawn icons on the main menu tiles ---------- */
+(function menuIcons(){
+  const set=(id,k)=>{const b=$(id);const mi=b&&b.querySelector('.mi');if(mi)mi.innerHTML=`<span class="ico-${k}" style="width:34px;height:34px;margin:0"></span>`};
+  set('museBtn','museum');set('friendsBtn','friends');set('inboxBtn','messages');set('lbBtn','trophy');set('shopBtn','shop');set('sugBtn','idea');
+  const ad=$('adminBtn');if(ad){const sp=ad.querySelector('span');if(sp&&sp.firstChild&&sp.firstChild.nodeType===3)sp.firstChild.nodeValue='';if(sp&&!sp.querySelector('.ico-shield'))sp.insertAdjacentHTML('afterbegin','<span class="ico-shield" style="width:22px;height:22px"></span> ')}
+})();

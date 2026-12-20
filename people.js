@@ -39,6 +39,7 @@ const css=document.createElement('style');css.textContent=`
 .sugtypes{display:flex;gap:6px;flex-wrap:wrap}.sugtypes button{min-height:34px;border-radius:18px;padding:0 12px;font-size:13px}.sugtypes button.on{background:#2f5bff;color:#fff}
 .edgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .edgrid .mjit .pv{width:56px;height:56px}
+.edgrid .mjit.sel{box-shadow:0 0 0 3px #2f5bff;position:relative}.edgrid .mjit.sel::after{content:'✓';position:absolute;top:4px;inset-inline-end:4px;background:#2f5bff;color:#fff;border-radius:50%;width:20px;height:20px;font-size:12px;font-weight:900;display:grid;place-items:center}
 `;document.head.appendChild(css);
 
 /* ---------- follows ---------- */
@@ -167,35 +168,40 @@ async function openFollows(tab,id,name){
 X.openFollows=()=>openFollows('following');
 
 /* ---------- Edit profile ---------- */
-let edTab='av';
+let edTab='av',edAv=null;
+// Edit profile = my collection: only what I own or what's free for my level (buying happens in the Shop)
+const mine=(kind,it)=>{const st=X.unlockState(it,kind);return st==='own'||st==='free'};
 async function openEdit(){
   const tabs=[['av',tx('Avatar','أفاتار')],['fr',tx('Avatar frame','برواز الأفاتار')],['bn',tx('Banner','الغلاف')],['bg',tx('Background','الخلفية')],['cc',tx('Credit colour','لون التوقيع')],['bio',tx('Bio','نبذة')]];
-  const av=(await get(r('avatars/'+D.me)).catch(()=>null))?.val()||{};
+  const av=edAv||(await get(r('avatars/'+D.me)).catch(()=>null))?.val()||{};edAv=null;
   let h=`<div class="mjtabs">${tabs.map(([k,n])=>`<button data-et="${k}" class="${edTab===k?'on':''}">${esc(n)}</button>`).join('')}</div>`;
   const tag=(st,it)=>st==='own'||st==='free'?'':st==='buy'?`<span class="tg buy">🪙 ${fmt(it.price)}</span>`:st==='event'?`<span class="tg tlk">🌙</span>`:`<span class="tg tlk">🔒 ${it.lv}</span>`;
   if(edTab==='av'){
-    h+=`<button class="pri" data-draw>✏️ ${esc(tx('Draw your own avatar','ارسم الأفاتار حقك'))}</button><div class="edgrid">`+X.AVATARS2.filter(a=>!a.event||X.eventOn(a.event)||X.isOwned('av2',a.id)).map(a=>{const st=X.unlockState(a,'av2');
-      return `<button class="mjit ${st==='lock'||st==='event'?'mjlk':''}" data-av="${a.id}" style="${av.a==='d:'+a.id?'outline:3px solid #2f5bff':''}"><span class="pv" style="background-image:${X.svgUrl(a.svg)}"></span><span class="nm">${esc(X.itemName(a))}</span>${tag(st,a)}</button>`}).join('')+'</div>';
+    h+=`<button class="pri" data-draw>✏️ ${esc(tx('Draw your own avatar','ارسم الأفاتار حقك'))}</button><div class="edgrid">`+X.AVATARS2.filter(a=>mine('av2',a)).map(a=>{const st=X.unlockState(a,'av2');
+      return `<button class="mjit ${st==='lock'||st==='event'?'mjlk':''}" data-av="${a.id}" class2="${av.a==='d:'+a.id?'sel':''}"><span class="pv" style="background-image:${X.svgUrl(a.svg)}"></span><span class="nm">${esc(X.itemName(a))}</span>${tag(st,a)}</button>`}).join('')+'</div>';
   }else if(edTab==='fr'){
-    h+=`<p class="mjsub">${esc(tx('A ring around your avatar.','حلقة حول الأفاتار.'))}</p><div class="edgrid">`+D.FRAMES.map(f=>{const ok=D.ownedItem('fr',f)||D.isAdmin;
-      return `<button class="mjit ${ok?'':'mjlk'}" data-af="${f.id}" style="${(av.f||'none')===f.id?'outline:3px solid #2f5bff':''}"><span class="av frprev fr-${f.id}" style="width:52px;height:52px;background:#e8ecf6">${esc((D.acct.name||'?')[0].toUpperCase())}</span>${ok?'':f.price?`<span class="tg buy">🪙 ${f.price}</span>`:`<span class="tg tlk">🔒 ${f.lv}</span>`}</button>`}).join('')+'</div>';
+    h+=`<p class="mjsub">${esc(tx('A ring around your avatar.','حلقة حول الأفاتار.'))}</p><div class="edgrid">`+D.FRAMES.filter(f=>f.id==='none'||D.ownedItem('fr',f)||D.isAdmin).map(f=>{const ok=true;
+      return `<button class="mjit ${ok?'':'mjlk'}" data-af="${f.id}" class2="${(av.f||'none')===f.id?'sel':''}"><span class="av frprev fr-${f.id}" style="width:52px;height:52px;background:#e8ecf6;color:#5b5f6b;font-weight:900">${esc((D.acct.name||'?')[0].toUpperCase())}</span>${ok?'':f.price?`<span class="tg buy">🪙 ${f.price}</span>`:`<span class="tg tlk">🔒 ${f.lv}</span>`}</button>`}).join('')+'</div>';
   }else if(edTab==='bn'){
-    h+=`<p class="mjsub">${esc(tx('Banners are square, like paintings. Any painting you own can be your banner too.','الأغلفة مربعة مثل اللوحات. وأي لوحة تملكها تقدر تحطها غلاف.'))}</p><div class="edgrid">`+X.BANNERS2.filter(b=>!b.event||X.eventOn(b.event)||X.isOwned('bn2',b.id)).map(b=>{const st=X.unlockState(b,'bn2');
+    h+=`<p class="mjsub">${esc(tx('Banners are square, like paintings. Any painting you own can be your banner too.','الأغلفة مربعة مثل اللوحات. وأي لوحة تملكها تقدر تحطها غلاف.'))}</p><div class="edgrid">`+X.BANNERS2.filter(b=>mine('bn2',b)).map(b=>{const st=X.unlockState(b,'bn2');
       return `<button class="mjit ${st==='lock'||st==='event'?'mjlk':''}" data-bn="${b.id}"><span class="pv sq" style="background-image:${X.svgUrl(b.svg)};border-radius:6px"></span><span class="nm">${esc(X.itemName(b))}</span>${tag(st,b)}</button>`}).join('')+'</div>';
-    const mine=Object.keys((await get(r('drafts/'+D.me)).catch(()=>null))?.val()||{}).filter(D.okPid);await Promise.all(mine.map(k=>X.loadP(k)));
-    if(mine.length)h+=`<div class="mjsec">🖼️ ${esc(tx('My paintings','لوحاتي'))}</div><div class="edgrid">${mine.map(k=>`<button class="mjit" data-bnp="${esc(k)}">${X.framed(D.postCache[k]||{},56)}</button>`).join('')}</div>`;
+    const myP=Object.keys((await get(r('drafts/'+D.me)).catch(()=>null))?.val()||{}).filter(D.okPid);await Promise.all(myP.map(k=>X.loadP(k)));
+    if(myP.length)h+=`<div class="mjsec">🖼️ ${esc(tx('My paintings','لوحاتي'))}</div><div class="edgrid">${myP.map(k=>`<button class="mjit" data-bnp="${esc(k)}">${X.framed(D.postCache[k]||{},56)}</button>`).join('')}</div>`;
   }else if(edTab==='bg'){
-    h+=`<p class="mjsub">${esc(tx('Shows on your profile and the main menu.','تطلع في ملفك وفي القائمة الرئيسية.'))}</p><div class="edgrid">`+X.BGS.map(b=>{const st=X.unlockState(b,'bg');
-      return `<button class="mjit ${st==='lock'?'mjlk':''}" data-bg="${b.id}" style="${(S.prof.bg||'white')===b.id?'outline:3px solid #2f5bff':''}"><span class="pv" style="background:${b.css};border-radius:8px"></span><span class="nm">${esc(X.itemName(b))}</span>${tag(st,b)}</button>`}).join('')+'</div>';
+    h+=`<p class="mjsub">${esc(tx('Shows on your profile and the main menu.','تطلع في ملفك وفي القائمة الرئيسية.'))}</p><div class="edgrid">`+X.BGS.filter(b=>mine('bg',b)).map(b=>{const st=X.unlockState(b,'bg');
+      return `<button class="mjit ${st==='lock'?'mjlk':''}" data-bg="${b.id}" class2="${(S.prof.bg||'white')===b.id?'sel':''}"><span class="pv" style="background:${b.css};border-radius:8px"></span><span class="nm">${esc(X.itemName(b))}</span>${tag(st,b)}</button>`}).join('')+'</div>';
   }else if(edTab==='cc'){
-    h+=`<p class="mjsub">${esc(tx('The colour of the “by” name on paintings you bought.','لون اسم الرسّام على اللوحات اللي شريتها.'))}</p><div class="edgrid">`+X.CCS.map(c=>{const st=X.unlockState(c,'cc');
-      return `<button class="mjit ${st==='lock'?'mjlk':''}" data-cc="${c.id}" style="${(S.prof.cc||'black')===c.id?'outline:3px solid #2f5bff':''}"><span class="pv dot" style="background:${c.css}"></span><span class="nm">${esc(X.itemName(c))}</span>${tag(st,c)}</button>`}).join('')+'</div>';
+    h+=`<p class="mjsub">${esc(tx('The colour of the “by” name on paintings you bought.','لون اسم الرسّام على اللوحات اللي شريتها.'))}</p><div class="edgrid">`+X.CCS.filter(c=>mine('cc',c)).map(c=>{const st=X.unlockState(c,'cc');
+      return `<button class="mjit ${st==='lock'?'mjlk':''}" data-cc="${c.id}" class2="${(S.prof.cc||'black')===c.id?'sel':''}"><span class="pv dot" style="background:${c.css}"></span><span class="nm">${esc(X.itemName(c))}</span>${tag(st,c)}</button>`}).join('')+'</div>';
   }else{
     h+=`<textarea class="mjinput" data-bio maxlength="80" style="min-height:90px">${esc(S.prof.bio||'')}</textarea><p class="mjsub">${esc(tx('Up to 80 letters. No links.','لين ٨٠ حرف. بدون روابط.'))}</p><button class="pri" data-biosave>${esc(tx('Save','احفظ'))}</button>`;
   }
+  if(edTab!=='bio')h+=`<button data-more style="margin-top:12px;width:100%">🛍️ ${esc(tx('Get more in the Shop','جيب أكثر من المتجر'))}</button>`;
   const el=page('edPg2','✏️ '+tx('Edit profile','تعديل الملف'),h);
+  const mb=el.querySelector('[data-more]');if(mb)mb.onclick=()=>X.openShop({av:'avatars',fr:'avatars',bn:'banners',bg:'bgs',cc:'colours'}[edTab]);
+  el.querySelectorAll('[class2]').forEach(b=>{if(b.getAttribute('class2'))b.classList.add('sel');b.removeAttribute('class2')});
   el.querySelectorAll('[data-et]').forEach(b=>b.onclick=()=>{edTab=b.dataset.et;openEdit()});
-  const saveAv=async patch=>{const nv={...av,...patch};try{await set(r('avatars/'+D.me),nv);D.avRefresh(D.me);D.toast('✓');openEdit()}catch(e){D.wErr(e)}};
+  const saveAv=async patch=>{const nv={...av,...patch};try{await set(r('avatars/'+D.me),nv);edAv=nv;D.avRefresh(D.me);D.toast('✓');openEdit()}catch(e){D.wErr(e)}};
   const pick=(kind,item,ok)=>{const st=X.unlockState(item,kind);if(st==='own'||st==='free'){ok();return}if(st==='buy'){X.openShop({av2:'avatars',bn2:'banners',bg:'bgs',cc:'colours'}[kind]);return}X.needMsg(item)};
   el.querySelectorAll('[data-av]').forEach(b=>b.onclick=()=>{const a=X.AVATARS2.find(x=>x.id===b.dataset.av);pick('av2',a,()=>saveAv({a:'d:'+a.id}))});
   el.querySelectorAll('[data-af]').forEach(b=>b.onclick=()=>{const f=D.FRAMES.find(x=>x.id===b.dataset.af);if(!(D.ownedItem('fr',f)||D.isAdmin)){D.toast(f.price?tx(`Costs 🪙 ${f.price}`,`سعره 🪙 ${f.price}`):tx(`Unlocks at level ${f.lv}`,`ينفتح بمستوى ${f.lv}`),true);return}saveAv({f:f.id==='none'?null:f.id})});
@@ -255,6 +261,8 @@ X.openMySuggestions=openMySuggestions;X.sugForm=sugForm;X.openTalk=openTalk;
 let pFor='';
 export function init(){
   // the Suggestions tile opens the new pop-up
+  // any old "Edit profile" button opens the new editor (new avatars, banners, backgrounds, colours)
+  const pe=$('predit');if(pe){const ne=pe.cloneNode(true);pe.replaceWith(ne);ne.onclick=()=>{D.closePages&&D.closePages();openEdit()}}
   const sb=$('sugBtn');if(sb){const nb=sb.cloneNode(true);sb.replaceWith(nb);nb.onclick=()=>{if(!D.acct)return;openTalk()}}
   setInterval(()=>{if(!D.acct){pFor='';return}if(pFor===D.me)return;pFor=D.me;watchFollows();
     if(!X.adminUidVal)get(r('config/adminUid')).then(s=>{X.adminUidVal=s.val()}).catch(()=>{})},800);

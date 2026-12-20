@@ -148,7 +148,7 @@ function paintExFrame(){
   $('exFrameBtn').textContent='🖼️ '+frameName(f);
 }
 function pickExFrame(){
-  const mine=X.FRAMES2.filter(f=>D.isAdmin?!f.event:(S.frames[f.id]|0)>0);
+  const mine=X.FRAMES2.filter(f=>D.isAdmin?true:(S.frames[f.id]|0)>0);
   const body=`<h2>🖼️ ${esc(tx('Pick a frame','اختر برواز'))}</h2><div class="mjgrid">
     <button class="mjit" data-pf=""><span class="pv fr" style="border:2px dashed #ccc"></span><span class="nm">${esc(tx('None','بدون'))}</span></button>
     ${mine.map(f=>`<button class="mjit" data-pf="${f.id}"><span class="pv fr" style="${f.css}"></span><span class="nm">${esc(frameName(f))}</span><small>×${D.isAdmin?'∞':S.frames[f.id]|0}</small></button>`).join('')}</div>
@@ -461,7 +461,7 @@ X.unbid=unbid;
    OWNER TOOLS: frame, Favorites, banner, Sell to game, Break
    ===================================================================== */
 function changeFrame(p){
-  const mine=X.FRAMES2.filter(f=>D.isAdmin?!f.event:(S.frames[f.id]|0)>0||f.id===p.fr);
+  const mine=X.FRAMES2.filter(f=>D.isAdmin?true:(S.frames[f.id]|0)>0||f.id===p.fr);
   popup(`<h2>🖼️ ${esc(tx('Change frame','غيّر البرواز'))}</h2><p class="mjsub">${esc(tx('The old frame goes back to your storage.','البرواز القديم يرجع لمخزنك.'))}</p><div class="mjgrid">
     <button class="mjit" data-pf=""><span class="pv fr" style="border:2px dashed #ccc"></span><span class="nm">${esc(tx('None','بدون'))}</span></button>
     ${mine.map(f=>`<button class="mjit" data-pf="${f.id}" ${f.id===p.fr?'style="outline:3px solid #2f5bff"':''}><span class="pv fr" style="${f.css}"></span><span class="nm">${esc(frameName(f))}</span><small>×${D.isAdmin?'∞':S.frames[f.id]|0}</small></button>`).join('')}</div>`,
@@ -495,9 +495,9 @@ function breakIt(p){
   if(dayLeft()<1){D.toast(tx(`You can Sell to game or Break ${E('dayLimitSellBreak')} a day. Come back tomorrow!`,`تقدر تبيع للعبة أو تفكّك ${E('dayLimitSellBreak')} باليوم. ارجع باجر!`),true);return}
   if(p.price>0){D.toast(tx('Stop selling first.','وقّف البيع أول.'),true);return}
   const b=breakGives(p);
-  popup(`<div class="mjpop-ic">🔨</div><h2>${esc(tx('Break this painting?','تفكّك هذي اللوحة؟'))}</h2><p class="mjbig">🖼️ ${b.canvas}${b.wood?` · 🪵 ${b.wood}`:''}</p><p class="mjsub">${esc(tx('You get 1 canvas back and half the frame\'s wood. Never paint. The painting goes to the Museum Collection without its frame, and its Masterpiece name value is gone.','ترجع لك كانفس وحدة ونص خشب البرواز. ما يرجع صبغ. اللوحة تروح لمقتنيات المتحف بدون برواز، وتروح قيمة اسم التحفة.'))}</p>`,[{t:tx('Break','فكّك'),danger:1,fn:async()=>{
-    const o=offMarket(p,{});const nb={...p,fr:null,mp:null};
-    Object.assign(o,{[`posts/${p.pid}/st`]:'c',[`posts/${p.pid}/fr`]:null,[`posts/${p.pid}/mp`]:null,[`posts/${p.pid}/cp`]:collPrice(nb),
+  popup(`<div class="mjpop-ic">🔨</div><h2>${esc(tx('Break this painting?','تفكّك هذي اللوحة؟'))}</h2><p class="mjbig">🖼️ ${b.canvas}${b.wood?` · 🪵 ${b.wood}`:''}</p><p class="mjsub">${esc(tx('You get 1 canvas back and half the frame\'s wood. Never paint. The painting disappears for good.','ترجع لك كانفس وحدة ونص خشب البرواز. ما يرجع صبغ. واللوحة تختفي للأبد.'))}</p>`,[{t:tx('Break','فكّك'),danger:1,fn:async()=>{
+    const o=offMarket(p,{});
+    Object.assign(o,{[`posts/${p.pid}/st`]:'x',[`posts/${p.pid}/fr`]:null,[`posts/${p.pid}/mp`]:null,[`posts/${p.pid}/cp`]:null, // gone for good (kept hidden so the admin can restore a mistake)
       [`posts/${p.pid}/brk`]:{by:D.me,byName:D.acct.name,at:serverTimestamp(),fr:p.fr||null,mp:p.mp||null,canvas:b.canvas,wood:b.wood,price:p.price||null,lastSold:p.lastSold||null}},dayUse());
     try{if(await eco(o,{sup:{canvas:b.canvas,wood:b.wood},xp:X.tradeXp('Break')})){D.toast('🔨 +🖼️'+b.canvas+(b.wood?' +🪵'+b.wood:''));closeMj('ptPg');X.refreshOpen()}}catch(e){D.wErr(e)}}},{t:tx('Cancel','إلغاء')}]);
 }
@@ -613,7 +613,7 @@ async function openMuseum(tab){
     <div class="hof" data-hofstrip><b style="white-space:nowrap">🏆 ${esc(tx('Hall of Fame','قاعة المشاهير'))}</b><span class="mjsub">…</span></div>
     <div class="mjtabs">${tabs.map(([k,n])=>`<button data-mt="${k}" class="${mTab===k?'on':''}">${esc(n)}</button>`).join('')}</div>
     ${mTab==='all'?`<div class="filt">${filts.map(([k,n])=>`<button data-mf="${k}" class="${mFilt===k?'on':''}">${esc(n)}</button>`).join('')}</div>`:''}
-    ${mTab==='coll'?`<p class="mjsub">${esc(tx('Paintings sold to or broken for the game. Buy one, then Break it or take its frame off.','لوحات انباعت للعبة أو انفكّكت. اشترِ وحدة وفكّكها أو شيل بروازها.'))} <button class="help" data-help="collection">?</button></p>`:''}
+    ${mTab==='coll'?`<p class="mjsub">${esc(tx('Paintings sold to the game. Buy one, then Break it or take its frame off.','لوحات انباعت للعبة. اشترِ وحدة وفكّكها أو شيل بروازها.'))} <button class="help" data-help="collection">?</button></p>`:''}
     <div class="grid2" data-mgrid><p class="mjsub">${esc(D.T('connecting')||'…')}</p></div>`;
   const el=page('musePg2','🏛️ '+tx('Museum','المتحف'),h);
   wireHelp(el);
