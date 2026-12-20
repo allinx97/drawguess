@@ -60,7 +60,7 @@ export const ROOM_SETTINGS = [
 //    Each line: English title, Arabic title, English description, Arabic description.
 export const LEVEL_TITLES = [
   ["Scribbler", "رسّام على طاولة مدرسة", "The teacher is still looking for who drew on the desk.", "المدرّس للحين يدوّر مين رسم على الطاولة."], // 1–9
-  ["Doodler", "رسّام على محوّل", "The city wants you, but the neighborhood loves you.", "البلدية تبيك، بس الحارة تحبك."], // 10–19
+  ["Doodler", "رسّام على محوّل", "The city wants you, but the neighborhood loves you.", "البلدية تبيك، بس الفريج يحبك."], // 10–19
   ["Sketcher", "رسّام مشهور", "Your mom hangs your drawings on the fridge.", "أمك تعلّق رسوماتك على الثلاجة."], // 20–29
   ["Artist", "رسّام يسوي دعايات", "Your drawing is on a shawarma shop sign.", "رسمتك على لوحة محل شاورما."], // 30–39
   ["Painter", "رسّام وعنده متحف", "Your museum's only visitor is your grandma.", "متحفك زوّاره بس جدتك."], // 40–49

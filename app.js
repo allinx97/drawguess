@@ -1,8 +1,8 @@
 // Draw & Guess / ارسم وخمّن — Firebase version (part 2: friends, messages, levels, leaderboard, admin)
 // Firebase project settings live in config.js. Word lists live in words.js.
 import config from './config.js?v=11';
-import {GROUPS,CATEGORIES,ROOM_SETTINGS,WORDS as RAW} from './words.js?v=11';
-import * as W from './words.js?v=11';
+import {GROUPS,CATEGORIES,ROOM_SETTINGS,WORDS as RAW} from './words.js?v=21';
+import * as W from './words.js?v=21';
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
 import {getAuth,initializeAuth,indexedDBLocalPersistence,browserLocalPersistence,browserSessionPersistence,inMemoryPersistence,onAuthStateChanged,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
 import {getDatabase,ref,get,set,update,remove,push,onValue,onChildAdded,onChildChanged,onChildRemoved,onDisconnect,serverTimestamp,query,orderByChild,startAt,endAt,equalTo,limitToFirst,limitToLast,runTransaction,increment,orderByValue,goOffline,goOnline} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js';
@@ -126,7 +126,11 @@ document.querySelectorAll('[data-lang]').forEach(b=>b.addEventListener('click',(
 const SCREENS=['home','lobby','game','end','waitScr'];
 function show(id){for(const s of SCREENS)$(s).hidden=s!==id}
 function msg(el,t,bad){el.textContent=t||'';el.classList.toggle('err',!!bad)}
-function toast(t,bad){const el=!code?$('hmsg'):M&&M.phase==='lobby'?$('lmsg'):M&&M.phase==='end'?$('emsg'):null;
+// a short message that floats on top, so it's seen even when a page or pop-up covers the main menu
+function floatToast(t,bad){if(!t)return;let el=$('ftoast');if(!el){el=document.createElement('div');el.id='ftoast';el.setAttribute('role','status');document.body.appendChild(el)}
+  el.textContent=t;el.className=bad?'bad':'';el.hidden=false;void el.offsetWidth;el.classList.add('on');clearTimeout(floatToast.t);floatToast.t=setTimeout(()=>{el.classList.remove('on');setTimeout(()=>{el.hidden=true},250)},3800)}
+function toast(t,bad){let ps=0;try{ps=pageStack.length}catch(e){}if(t&&(document.querySelector('.mjpage:not([hidden]),.mjwrap')||ps)){floatToast(t,bad);return}
+  const el=!code?$('hmsg'):M&&M.phase==='lobby'?$('lmsg'):M&&M.phase==='end'?$('emsg'):null;
   if(el){msg(el,t,bad);clearTimeout(toastT);toastT=setTimeout(()=>{msg(el,'');if(code)render()},4500)}else flash(t)}
 function flash(t){const v=$('votebar');v.textContent=t;v.hidden=false;clearTimeout(flash.t);flash.t=setTimeout(()=>{v.hidden=true},3500)}
 function wErr(e){console.warn(e);toast(connected?T('failed'):T('offline'),true)}
@@ -403,7 +407,7 @@ function joinState(){
 }
 async function writePlayer(){
   if(writingPlayer)return;writingPlayer=true;
-  try{const ex=players[me];await set(r(`${base()}/players/${me}`),{name:myName()||(ex&&ex.name)||'?',joinedAt:(ex&&ex.joinedAt)||now(),left:false,lvl:levelOf(myXp)});if(!ex&&M&&M.hostId!==me)bumpMe('joined');if(reqs[me])remove(r(`${base()}/requests/${me}`)).catch(()=>{})}
+  try{const ex=players[me];await set(r(`${base()}/players/${me}`),{name:myName()||(ex&&ex.name)||'?',joinedAt:(ex&&ex.joinedAt)||now(),left:false,lvl:isAdmin?0:levelOf(myXp)});if(!ex&&M&&M.hostId!==me)bumpMe('joined');if(reqs[me])remove(r(`${base()}/requests/${me}`)).catch(()=>{})}
   catch(e){pFail=true;wErr(e)}finally{writingPlayer=false}
 }
 
@@ -431,7 +435,7 @@ function render(){
 }
 function plistHTML(ids){
   return ids.map(id=>{const on=online.has(id);
-    return `<li class="tap${on?'':' off'}" data-card="${esc(id)}">${avHTML(id)}<span class="nm">${esc(nameOf(id))}</span>${players[id]&&players[id].lvl?tBadge(players[id].lvl):''}${M.hostId===id?`<span class="badge">${CROWN}${esc(T('host'))}</span>`:''}${id===me?`<span class="badge">${esc(T('you'))}</span>`:''}${on?'':`<span class="badge">${esc(T('away'))}</span>`}</li>`}).join('');
+    return `<li class="tap${on?'':' off'}" data-card="${esc(id)}">${avHTML(id)}<span class="nm">${esc(nameOf(id))}</span>${window.DGX&&DGX.adminUidVal===id?'<span class="adminb">ADMIN</span>':players[id]&&players[id].lvl?tBadge(players[id].lvl):''}${M.hostId===id?`<span class="badge">${CROWN}${esc(T('host'))}</span>`:''}${id===me?`<span class="badge">${esc(T('you'))}</span>`:''}${on?'':`<span class="badge">${esc(T('away'))}</span>`}</li>`}).join('');
 }
 const CROWN='<svg class="crown" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M3 7l4.5 4L12 4l4.5 7L21 7l-2 12H5z" fill="currentColor"/></svg>';
 const PEN='<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="M3 21l3.5-1 11-11-2.5-2.5-11 11L3 21zM16 5.5l2.5 2.5 2-2-2.5-2.5z" fill="currentColor"/></svg>';
@@ -977,8 +981,8 @@ function paintBrush(c,s,k){
   else if(s.b==='h'){c.globalAlpha=.38;c.globalCompositeOperation='multiply';c.lineCap='square';c.lineWidth=w*1.4;linePath(c,p,k);c.stroke()}
   c.restore();
 }
-Object.assign(L.en,{pen:'Pen',glow:'Glow',spray:'Spray',crayon:'Crayon',highlighter:'Marker',fill:'Fill',eraser:'Eraser',clearT:'Clear',clearBoardQ:'Clear the whole drawing?'});
-Object.assign(L.ar,{pen:'قلم',glow:'توهّج',spray:'بخّاخ',crayon:'شمع',highlighter:'هايلايتر',fill:'تعبئة',eraser:'ممحاة',clearT:'مسح',clearBoardQ:'تمسح الرسمة كلها؟'});
+Object.assign(L.en,{pen:'Pen',glow:'Glow',spray:'Spray',crayon:'Crayon',highlighter:'Marker',fill:'Fill',eraser:'Eraser',clearT:'Clear',shapesT:'Shapes',clearBoardQ:'Clear the whole drawing?'});
+Object.assign(L.ar,{pen:'قلم',glow:'توهّج',spray:'بخّاخ',crayon:'شمع',highlighter:'هايلايتر',fill:'تعبئة',eraser:'ممحاة',clearT:'مسح',shapesT:'أشكال',clearBoardQ:'تمسح الرسمة كلها؟'});
 const BRUSHES=[['p','pen'],['g','glow'],['s','spray'],['c','crayon'],['h','highlighter']];
 const BR_ICON={p:'<svg viewBox="0 0 24 24"><path d="M4 20l3-1 11-11-2-2L5 17z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M14 6l3 3" stroke="currentColor" stroke-width="2"/></svg>',
   g:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
@@ -1215,6 +1219,9 @@ function renderLevel(){
   $('lvbar').style.width=(l>=MAXLV?100:Math.round((myXp-lvTotal(l))/(lvTotal(l+1)-lvTotal(l))*100))+'%';
   const adm=isAdmin; // the admin has no level or title
   if(adm)$('lvname').textContent=ui==='ar'?'👑 الأدمن · صانع اللعبة':"👑 ADMIN · The game's maker";
+  { // the title's funny line in a little speech bubble under the level
+    let td=$('tdesc');if(!td){td=document.createElement('span');td.id='tdesc';td.className='tdesc';$('lvname').after(td)}
+    const d=adm?'':descOf(levelOf(myXp));td.hidden=!d;td.innerHTML=d?`<i>💬</i><span>${esc(d)}</span>`:'';}
   ['lvbar','lvxp'].forEach(k=>{const e=$(k);if(e&&e.parentElement)(k==='lvbar'?e.parentElement:e).style.display=adm?'none':''});
   const rt=document.querySelector('#lvlcard .roadtag');if(rt)rt.style.display=adm?'none':'';
 }
@@ -1529,6 +1536,7 @@ async function loadLb(){
     if(tab==='w'){const s=await get(query(r('lb/'+weekId()),orderByChild('xp'),limitToLast(50)));s.forEach(c=>{const v=c.val()||{};if(v.xp>0)rows.push({id:c.key,name:v.name,xp:+v.xp||0,lvl:v.lvl|0})})}
     else{const s=await get(query(r('users'),orderByChild('xp'),limitToLast(50)));s.forEach(c=>{const v=c.val()||{};if(v.xp>0)rows.push({id:c.key,name:v.name,xp:+v.xp||0,lvl:levelOf(v.xp)})})}
     if(tab!==lbTab)return;
+    {const au=window.DGX&&DGX.adminUidVal;for(let i=rows.length-1;i>=0;i--){const x=rows[i];if((au&&x.id===au)||String(x.name||'').toLowerCase()==='admin'||(isAdmin&&x.id===me))rows.splice(i,1)}} // the admin is never on the leaderboard
     rows.sort((a,b)=>b.xp-a.xp);
     $('lblist').innerHTML=rows.length?rows.map((x,i)=>{const n=n15(x.name);return `<li class="tap${x.id===me?' meRow':''}" data-card="${esc(x.id)}" data-n="${esc(n)}"><span class="n">${i+1}</span>${avFor(x.id,n)}<span class="nm">${esc(n)} ${tBadge(x.lvl||1)}<small>${esc(T('titleL'))}: ${esc(titleOf(x.lvl||1))}</small></span><b>${x.xp}</b></li>`}).join(''):`<li><span class="nm note">${esc(T('lbEmpty'))}</span></li>`;
   }catch(e){wErr(e)}
@@ -1638,7 +1646,7 @@ $('artrep').addEventListener('click',()=>{const v=artView;if(!v)return;$('artShe
 const artBase=document.createElement('canvas');artBase.width=artBase.height=OFF;const abctx=artBase.getContext('2d',{willReadFrequently:true});
 const acv=$('acv'),actx=acv.getContext('2d');let aS=300,aStrokes=[],aCur=null;
 const artBg=()=>{const b=window.DGX&&DGX.artBg;if(b)abctx.drawImage(b,0,0,OFF,OFF)};
-function artReset(){aStrokes=[];aCur=null;abctx.fillStyle='#fff';abctx.fillRect(0,0,OFF,OFF);artBg();artDraw()}
+function artReset(){if(typeof aZoomReset==='function')try{aZoomReset()}catch(e){}aStrokes=[];aCur=null;abctx.fillStyle='#fff';abctx.fillRect(0,0,OFF,OFF);artBg();artDraw()}
 function artRebuild(){abctx.fillStyle='#fff';abctx.fillRect(0,0,OFF,OFF);artBg();for(const s of aStrokes)paintOp(abctx,s);artDraw()}
 function artLayout(){
   const w=$('abw').clientWidth-8,h=$('abw').clientHeight-8,s=Math.max(120,Math.floor(Math.min(w,h))),d=Math.min(devicePixelRatio||1,2.5);
@@ -1648,14 +1656,38 @@ function artLayout(){
 new ResizeObserver(()=>{if(!$('artPg').hidden)artLayout()}).observe($('abw'));
 function artDraw(){actx.imageSmoothingEnabled=true;actx.drawImage(artBase,0,0,aS,aS);if(aCur)paintStroke(actx,aCur,aS/1000)}
 function apt(e){const b=acv.getBoundingClientRect();return [Math.max(0,Math.min(1000,Math.round((e.clientX-b.left)/b.width*1000))),Math.max(0,Math.min(1000,Math.round((e.clientY-b.top)/b.height*1000)))]}
+/* zoom: pinch with two fingers (or the + / − buttons) to draw small details; one finger draws */
+let aZ=1,aTx=0,aTy=0,aPts=new Map(),aPinch=null;
+function aZoomApply(){if(aZ<=1.001){aZ=1;aTx=0;aTy=0}const s0=aS;aTx=Math.min(0,Math.max(s0*(1-aZ),aTx));aTy=Math.min(0,Math.max(s0*(1-aZ),aTy));
+  acv.style.transformOrigin='0 0';acv.style.transform=aZ===1?'':`translate(${aTx}px,${aTy}px) scale(${aZ})`;
+  const zl=$('azlvl');if(zl)zl.textContent=Math.round(aZ*100)+'%';const fb=$('abw').querySelector('.azfit');if(fb){fb.hidden=aZ===1;const ft=fb.querySelector('.azft');if(ft)ft.textContent=ui==='ar'?'اللوحة كاملة':'Full view'}const pv=$('abw').querySelector('.exprev');if(pv)pv.style.visibility=aZ>1?'hidden':''}
+function aZoomBy(f,cx,cy){const b=acv.getBoundingClientRect(),L=b.left-aTx,T=b.top-aTy;if(cx==null){cx=L+aS/2;cy=T+aS/2}
+  const ux=(cx-L-aTx)/aZ,uy=(cy-T-aTy)/aZ;aZ=Math.max(1,Math.min(3,aZ*f));aTx=cx-L-aZ*ux;aTy=cy-T-aZ*uy;aZoomApply()}
+function aZoomReset(){aZ=1;aTx=0;aTy=0;aZoomApply()}
+{const zb=document.createElement('div');zb.className='azbar';zb.innerHTML='<button type="button" data-az="out" aria-label="Zoom out">−</button><span id="azlvl">100%</span><button type="button" data-az="in" aria-label="Zoom in">+</button><button type="button" class="azfit" data-az="fit" hidden>⤢ <b class="azft">Full view</b></button>';
+  $('abw').appendChild(zb);zb.addEventListener('click',e=>{const b=e.target.closest('[data-az]');if(!b)return;const k=b.dataset.az;if(k==='in')aZoomBy(1.5);else if(k==='out')aZoomBy(1/1.5);else aZoomReset()});}
+acv.addEventListener('pointerdown',e=>{aPts.set(e.pointerId,[e.clientX,e.clientY]);
+  if(aPts.size>=2){ // second finger: stop drawing, start pinch
+    e.preventDefault();aCur=null;artDraw();const [a,b]=[...aPts.values()];const r=acv.getBoundingClientRect();
+    aPinch={d:Math.hypot(a[0]-b[0],a[1]-b[1])||1,z:aZ,L:r.left-aTx,T:r.top-aTy,ux:((a[0]+b[0])/2-r.left)/aZ,uy:((a[1]+b[1])/2-r.top)/aZ};
+    try{acv.setPointerCapture(e.pointerId)}catch(_){}return}
+},true);
+acv.addEventListener('pointermove',e=>{if(!aPts.has(e.pointerId))return;aPts.set(e.pointerId,[e.clientX,e.clientY]);
+  if(aPinch&&aPts.size>=2){e.preventDefault();e.stopImmediatePropagation();const [a,b]=[...aPts.values()];const d=Math.hypot(a[0]-b[0],a[1]-b[1])||1,mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2;
+    aZ=Math.max(1,Math.min(3,aPinch.z*d/aPinch.d));aTx=mx-aPinch.L-aZ*aPinch.ux;aTy=my-aPinch.T-aZ*aPinch.uy;aZoomApply()}
+},true);
+const aUp=e=>{aPts.delete(e.pointerId);if(aPts.size<2&&aPinch){aPinch=null;aCur=null;if(!aPts.size)aWaitAll=false;else aWaitAll=true}if(!aPts.size)aWaitAll=false};
+let aWaitAll=false;
+acv.addEventListener('pointerup',aUp,true);acv.addEventListener('pointercancel',aUp,true);
 acv.addEventListener('pointerdown',e=>{
+  if(aPinch||aWaitAll||aPts.size>=2)return;
   e.preventDefault();const [x,y]=apt(e);$('anote').textContent='';
   if(tool==='bucket'){const s={t:'f',x,y,c:color};aStrokes.push(s);paintOp(abctx,s);artDraw();return}
   try{acv.setPointerCapture(e.pointerId)}catch(_){}
   aCur={t:'s',c:tool==='eraser'?'#ffffff':color,w:curW(),p:[x,y]};if(curB())aCur.b=curB();artDraw();
 });
 acv.addEventListener('pointermove',e=>{
-  if(!aCur)return;e.preventDefault();
+  if(!aCur||aPinch||aWaitAll)return;e.preventDefault();
   for(const ev of (e.getCoalescedEvents?e.getCoalescedEvents():[e])){const [x,y]=apt(ev),p=aCur.p;if(Math.abs(x-p[p.length-2])+Math.abs(y-p[p.length-1])>=3)p.push(x,y)}
   artDraw();
 });
@@ -1673,7 +1705,88 @@ document.querySelectorAll('#artPg [data-at]').forEach(b=>b.addEventListener('cli
   else if(a==='undo'){aStrokes.pop();artRebuild();if(window.DGX&&DGX.expressCost)DGX.expressCost()}
   else if(a==='clear'){if(aStrokes.length)ask(T('clearBoardQ'),T('clearT'),()=>{artReset();if(window.DGX&&DGX.expressCost)DGX.expressCost()})}
 }));
-function openArtStudio(){if(!acct)return;$('card').hidden=true;if(tool==='bucket')tool='brush';artReset();$('anote').textContent='';syncTools();openPage('artPg');setTimeout(artLayout,30)}
+/* =====================================================================
+   SHAPES: pick a shape, Outline or Filled, a size; drag it, pull a corner to resize
+   (a line: pull either end), then ✓ to stick it on the painting. Works on the game
+   board (drawer) and in the drawing studio. Uses the picked colour and brush size.
+   ===================================================================== */
+const SHAPES=['circle','square','rectangle','triangle','star','egg','cone','line'];
+const SH_NAME={en:{circle:'Circle',square:'Square',rectangle:'Rectangle',triangle:'Triangle',star:'Star',egg:'Egg',cone:'Cone',line:'Line'},ar:{circle:'دائرة',square:'مربع',rectangle:'مستطيل',triangle:'مثلث',star:'نجمة',egg:'بيضة',cone:'مخروط',line:'خط'}};
+function shapePts(k,cx,cy,s,ex,ey){ // points in board units (0..1000)
+  const P=[],add=(x,y)=>P.push(Math.round(Math.max(0,Math.min(1000,x))),Math.round(Math.max(0,Math.min(1000,y))));
+  if(k==='line'){add(cx,cy);add(ex,ey);return P}
+  if(k==='circle'){for(let i=0;i<=48;i++){const a=i/48*Math.PI*2;add(cx+s*Math.cos(a),cy+s*Math.sin(a))}}
+  else if(k==='square'){[[-1,-1],[1,-1],[1,1],[-1,1],[-1,-1]].forEach(([a,b])=>add(cx+a*s,cy+b*s))}
+  else if(k==='rectangle'){[[-1,-.6],[1,-.6],[1,.6],[-1,.6],[-1,-.6]].forEach(([a,b])=>add(cx+a*s,cy+b*s))}
+  else if(k==='triangle'){[[0,-1],[1,.8],[-1,.8],[0,-1]].forEach(([a,b])=>add(cx+a*s,cy+b*s))}
+  else if(k==='star'){for(let i=0;i<=10;i++){const r=i%2?s*.45:s,a=-Math.PI/2+i*Math.PI/5;add(cx+r*Math.cos(a),cy+r*Math.sin(a))}}
+  else if(k==='egg'){for(let i=0;i<=48;i++){const t=i/48*Math.PI*2;add(cx+.74*s*Math.sin(t)*(1-.16*Math.cos(t)),cy-s*Math.cos(t))}}
+  else if(k==='cone'){const by=cy+.75*s,rx=.65*s,ry=.2*s;add(cx-rx,by);for(let i=0;i<=40;i++){const a=Math.PI+i/40*Math.PI*2;add(cx+rx*Math.cos(a),by+ry*Math.sin(a))}add(cx,cy-s);add(cx+rx,by)}
+  return P;
+}
+function shapeIcon(k){const P=k==='line'?[6,26,26,6]:shapePts(k,16,16,11);let d='';for(let i=0;i<P.length;i+=2)d+=(i?'L':'M')+P[i]+' '+P[i+1];
+  return `<svg viewBox="0 0 32 32"><path d="${d}" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/></svg>`}
+function rotPts(P,cx,cy,a){if(!a)return P;const c=Math.cos(a),s=Math.sin(a),Q=[];for(let i=0;i<P.length;i+=2){const x=P[i]-cx,y=P[i+1]-cy;Q.push(Math.round(Math.max(0,Math.min(1000,cx+x*c-y*s))),Math.round(Math.max(0,Math.min(1000,cy+x*s+y*c))))}return Q}
+function makeShapeTool(o){ // o: {wrap, canvas, can(), commit(ops), btn}
+  let sh='star',fill=false,size=45,pl=null,pick=null,ov=null;
+  const L=()=>SH_NAME[ui==='ar'?'ar':'en'];
+  const close=()=>{if(pick){pick.remove();pick=null}if(ov){ov.remove();ov=null}pl=null;o.btn&&o.btn.classList.remove('on')};
+  function openPick(){if(!o.can())return;if(pick||ov){close();return}o.btn&&o.btn.classList.add('on');
+    pick=document.createElement('div');pick.className='shpick';
+    pick.innerHTML=`<div class="shtop"><span>⭐ ${esc(T('shapesT'))}</span><button type="button" data-shx>✕</button></div><div class="shrow">${SHAPES.map(k=>`<button type="button" data-sh="${k}" class="${k===sh?'on':''}">${shapeIcon(k)}${esc(L()[k])}</button>`).join('')}</div>
+      <div class="two"><button type="button" data-sf="0" class="${fill?'':'on'}">◯ ${esc(ui==='ar'?'إطار':'Outline')}</button><button type="button" data-sf="1" class="${fill?'on':''}">● ${esc(ui==='ar'?'معبّى':'Filled')}</button></div>
+      <div class="shsz">${esc(ui==='ar'?'الحجم':'Size')}<input type="range" min="10" max="100" value="${size}" data-ss><span>${size}</span></div>`;
+    o.wrap.appendChild(pick);
+    pick.querySelector('[data-shx]').onclick=close;
+    pick.querySelectorAll('[data-sf]').forEach(b=>b.onclick=()=>{fill=b.dataset.sf==='1';pick.querySelectorAll('[data-sf]').forEach(x=>x.classList.toggle('on',x===b))});
+    const ss=pick.querySelector('[data-ss]');ss.oninput=()=>{size=+ss.value;ss.nextElementSibling.textContent=size};
+    pick.querySelectorAll('[data-sh]').forEach(b=>b.onclick=()=>{sh=b.dataset.sh;place()});
+  }
+  function place(){ // start placing the chosen shape in the middle
+    if(pick){pick.remove();pick=null}
+    pl={k:sh,cx:500,cy:500,s:size*4,ex:500+size*4,ey:500,a:0,fill:fill&&sh!=='line'};if(sh==='line'){pl.cx=500-size*3;pl.ex=500+size*3;pl.ey=500}
+    ov=document.createElement('div');ov.className='shov';o.wrap.appendChild(ov);render();
+    let drag=null;
+    ov.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;e.preventDefault();const [x,y]=loc(e),h=e.target.dataset&&e.target.dataset.h;
+      drag={h:h||'move',x,y,cx:pl.cx,cy:pl.cy,ex:pl.ex,ey:pl.ey};try{ov.setPointerCapture(e.pointerId)}catch(_){}});
+    ov.addEventListener('pointermove',e=>{if(!drag)return;e.preventDefault();const [x,y]=loc(e),dx=x-drag.x,dy=y-drag.y;
+      if(drag.h==='move'){pl.cx=drag.cx+dx;pl.cy=drag.cy+dy;pl.ex=drag.ex+dx;pl.ey=drag.ey+dy}
+      else if(drag.h==='a'){pl.cx=x;pl.cy=y}else if(drag.h==='b'){pl.ex=x;pl.ey=y}
+      else if(drag.h==='r'){pl.a=Math.atan2(y-pl.cy,x-pl.cx)+Math.PI/2;const st=Math.PI/12;if(Math.abs(pl.a/st-Math.round(pl.a/st))<.12)pl.a=Math.round(pl.a/st)*st} // snaps near every 15°
+      else{const c=Math.cos(-pl.a),sn=Math.sin(-pl.a),u=(x-pl.cx)*c-(y-pl.cy)*sn,v=(x-pl.cx)*sn+(y-pl.cy)*c;pl.s=Math.max(15,Math.min(480,Math.max(Math.abs(u),Math.abs(v))))}
+      render()});
+    const up=()=>{drag=null};ov.addEventListener('pointerup',up);ov.addEventListener('pointercancel',up);
+  }
+  function loc(e){const b=o.canvas.getBoundingClientRect();return [(e.clientX-b.left)/b.width*1000,(e.clientY-b.top)/b.height*1000]}
+  function render(){if(!ov||!pl)return;const b=o.canvas.getBoundingClientRect(),w=o.wrap.getBoundingClientRect(),k=b.width/1000,X=x=>b.left-w.left+x*k,Y=y=>b.top-w.top+y*k;
+    const P=pl.k==='line'?shapePts(pl.k,pl.cx,pl.cy,pl.s,pl.ex,pl.ey):rotPts(shapePts(pl.k,pl.cx,pl.cy,pl.s),pl.cx,pl.cy,pl.a);let d='';for(let i=0;i<P.length;i+=2)d+=(i?'L':'M')+X(P[i]).toFixed(1)+' '+Y(P[i+1]).toFixed(1);
+    const col=o.color(),sw=Math.max(2,o.width()*k);let hs='',box='',topY,midX;
+    if(pl.k==='line'){hs=[['a',pl.cx,pl.cy],['b',pl.ex,pl.ey]].map(([h,x,y])=>`<circle data-h="${h}" cx="${X(x)}" cy="${Y(y)}" r="13" fill="#fff" stroke="#2f5bff" stroke-width="3"/>`).join('');topY=Y(Math.min(pl.cy,pl.ey))-14;midX=X((pl.cx+pl.ex)/2)}
+    else{const m=pl.s+8/k,c=Math.cos(pl.a),sn=Math.sin(pl.a),R=(u,v)=>[X(pl.cx+u*c-v*sn),Y(pl.cy+u*sn+v*c)];
+      const cs=[R(-m,-m),R(m,-m),R(m,m),R(-m,m)];box=`<polygon points="${cs.map(q=>q.join(',')).join(' ')}" fill="rgba(47,91,255,.05)" stroke="#2f5bff" stroke-width="2" stroke-dasharray="6 5"/>`;
+      const rt=R(0,-m-42/k),tm=R(0,-m);
+      hs=cs.map(([x,y])=>`<circle data-h="c" cx="${x}" cy="${y}" r="12" fill="#fff" stroke="#2f5bff" stroke-width="3"/>`).join('')+`<line x1="${tm[0]}" y1="${tm[1]}" x2="${rt[0]}" y2="${rt[1]}" stroke="#2f5bff" stroke-width="2"/><circle data-h="r" cx="${rt[0]}" cy="${rt[1]}" r="15" fill="#2f5bff"/><text x="${rt[0]}" y="${rt[1]+6}" text-anchor="middle" font-size="17" fill="#fff" style="pointer-events:none">↻</text>`;
+      const ys=cs.map(q=>q[1]).concat(rt[1]);topY=Math.min(...ys)-6;midX=cs.reduce((a,q)=>a+q[0],0)/4}
+    ov.innerHTML=`<svg width="${w.width}" height="${w.height}">${box}<path d="${d}" fill="${pl.fill?col:'none'}" stroke="${col}" stroke-width="${sw}" stroke-linejoin="round" stroke-linecap="round"/>${hs}</svg>
+      <div class="shacts" style="left:${Math.max(4,Math.min(w.width-110,midX-53))}px;top:${Math.max(4,topY-62)}px"><button type="button" class="no" data-shno>✕</button><button type="button" class="ok" data-shok>✓</button></div>
+      <div class="shhint" style="top:6px">${esc(pl.k==='line'?(ui==='ar'?'اسحب الأطراف · حرّك الخط':'Drag the ends · move the line'):(ui==='ar'?'اسحب عشان تحرّك · الزاوية للحجم · ↻ للتدوير':'Drag to move · corner = size · ↻ = rotate'))}</div>`;
+    ov.querySelector('[data-shno]').onclick=close;
+    ov.querySelector('[data-shok]').onclick=()=>{const P=pl.k==='line'?shapePts(pl.k,pl.cx,pl.cy,pl.s,pl.ex,pl.ey):rotPts(shapePts(pl.k,pl.cx,pl.cy,pl.s),pl.cx,pl.cy,pl.a),col=o.color(),ops=[{t:'s',c:col,w:o.width(),p:P}];
+      if(pl.fill){const dy=pl.k==='cone'?.05*pl.s:pl.k==='triangle'?.2*pl.s:0,fx=pl.cx-dy*Math.sin(pl.a),fy=pl.cy+dy*Math.cos(pl.a);ops.push({t:'f',x:Math.round(fx),y:Math.round(fy),c:col})}
+      close();o.commit(ops)};
+  }
+  if(o.wrap&&getComputedStyle(o.wrap).position==='static')o.wrap.style.position='relative';
+  if(o.btn)o.btn.addEventListener('click',openPick);
+  return {close,isOpen:()=>!!(pick||ov)};
+}
+// game board (only the drawer, during the turn)
+const gameShapes=makeShapeTool({wrap:$('bw'),canvas:cv,btn:document.querySelector('#drawDock [data-shape]'),can:()=>canDraw(),color:()=>color,width:()=>curW(),
+  commit:ops=>{if(!canDraw())return;for(const op of ops){const k=push(r(base()+'/board')).key;const v=op.t==='f'?{t:'f',x:op.x,y:op.y,c:op.c,n:M.turn.n}:{t:'s',c:op.c,w:op.w,n:M.turn.n,p:{0:op.p}};set(r(base()+'/board/'+k),v).catch(()=>{});putStroke(k,v)}}});
+setInterval(()=>{if(gameShapes.isOpen()&&!canDraw())gameShapes.close()},1000);
+// drawing studio
+const artShapes=makeShapeTool({wrap:$('abw'),canvas:acv,btn:document.querySelector('#artPg [data-shape]'),can:()=>true,color:()=>color,width:()=>curW(),
+  commit:ops=>{for(const s of ops){aStrokes.push(s);paintOp(abctx,s)}artDraw();if(window.DGX&&DGX.expressCost)DGX.expressCost()}});
+function openArtStudio(){if(!acct)return;setTimeout(()=>{try{if(!ls.get('dg_zoomTip')){ls.set('dg_zoomTip','1');const w=document.createElement('div');w.className='aztip';w.innerHTML=`<b>🔍 ${esc(ui==='ar'?'تقدر تقرّب!':'You can zoom!')}</b><span>${esc(ui==='ar'?'حط إصبعين على المكان اللي تبيه وبعّدهم عن بعض. حرّك بإصبعين. اضغط ⤢ عشان ترجع للوحة كاملة.':'Put two fingers where you want and spread them apart. Slide two fingers to move. Tap ⤢ to see the whole painting again.')}</span><button type="button">${esc(ui==='ar'?'تمام':'Got it')}</button>`;$('abw').appendChild(w);w.querySelector('button').onclick=()=>w.remove();setTimeout(()=>w.remove(),9000)}}catch(e){}},400);$('card').hidden=true;if(tool==='bucket')tool='brush';artReset();$('anote').textContent='';syncTools();openPage('artPg');setTimeout(artLayout,30)}
 $('cart').addEventListener('click',()=>{if(!acct||cardId!==me)return;if(artMode!=='avatar'&&window.DGX&&DGX.openExpress){DGX.openExpress();return}openArtStudio()});
 $('asave').addEventListener('click',async()=>{
   if(artMode==='avatar')return;
@@ -2362,4 +2475,4 @@ else{
   onValue(r('.info/connected'),s=>{connected=!!s.val();if(connected){armPresence();armOnline()}});
 }
 // load the Major update features (kept in their own file)
-import('./major.js?v=18').then(m=>m.start&&m.start()).catch(e=>console.error('major.js',e));
+import('./major.js?v=21').then(m=>m.start&&m.start()).catch(e=>console.error('major.js',e));

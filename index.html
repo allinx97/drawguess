@@ -21,6 +21,9 @@
 :root[data-th=dark]{--bg:#121316;--ink:#f2f3f5;--mute:#9a9ea8;--line:#2a2c32;--panel:#1b1d22;--blue2:#1d2546}
 @supports (color:light-dark(#000,#fff)){:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121316);--ink:light-dark(#16171b,#f2f3f5);--mute:light-dark(#6b6e76,#9a9ea8);--line:light-dark(#e6e7eb,#2a2c32);--panel:light-dark(#f4f5f7,#1b1d22);--blue:#2f5bff;--blue2:light-dark(#e8edff,#1d2546);--yel:#ffcc00;--red:#e5484d;--green:#2fbf71}}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+input,textarea,[contenteditable],.linktxt{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+img,canvas{-webkit-user-drag:none;-webkit-touch-callout:none}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.45 Rubik,system-ui,sans-serif;overscroll-behavior:none}
 body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 button,input,textarea{font:inherit;color:inherit}
@@ -81,6 +84,28 @@ body.in .crrow .joinrow input{flex:1;width:0}
 .wallet,.wallet *,.dailybar,.dailybar span,.dailybar b,.dailybar small,.mjwal,.mjwal *,.artbar,.artbar b,.mt.sug b{color:#1b1d24}
 .artbar small,.mt.sug small{color:#6b5a1e}
 .artbar small{color:#6b6f7b}
+
+#ftoast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translate(-50%,20px);z-index:1000;max-width:min(92vw,520px);background:#16171b;color:#fff;border-radius:14px;padding:11px 16px;font-weight:700;font-size:15px;box-shadow:0 8px 24px #0005;opacity:0;transition:opacity .2s,transform .2s;text-align:center}
+#ftoast.on{opacity:1;transform:translate(-50%,0)}#ftoast.bad{background:#e5484d}
+
+.tdesc{display:inline-flex;align-items:center;gap:6px;margin-top:4px;max-width:100%;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);border-radius:12px 12px 12px 4px;padding:4px 10px;font-size:12.5px;font-style:italic;line-height:1.35;color:#fff}
+[dir=rtl] .tdesc{border-radius:12px 12px 4px 12px;font-style:normal}.tdesc i{font-style:normal}.tdesc[hidden]{display:none}
+
+.shpick{position:absolute;left:8px;right:8px;bottom:8px;z-index:20;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:10px;display:grid;gap:8px;box-shadow:0 6px 20px #0003}
+.shpick .shrow{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.shpick .shrow button{min-height:56px;display:grid;place-items:center;gap:2px;font-size:12px;font-weight:700;padding:4px 2px;border-radius:12px;white-space:nowrap}
+.shpick .shrow button.on{border:2px solid var(--blue);background:var(--blue2)}
+.shpick .shrow svg{width:26px;height:26px}
+.shpick .two{display:flex;gap:6px;justify-content:center}.shpick .two button{min-height:36px;padding:0 14px;border-radius:10px;font-weight:700}.shpick .two .on{background:var(--blue);color:#fff;border-color:var(--blue)}
+.shpick .shsz{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700}.shpick .shsz input{flex:1}
+.shpick .shtop{display:flex;justify-content:space-between;align-items:center;font-weight:800}.shpick .shtop button{min-height:32px;padding:0 10px}
+.shov{position:absolute;inset:0;z-index:15;touch-action:none}
+.shov svg{position:absolute;left:0;top:0;overflow:visible}
+.shacts{position:absolute;display:flex;gap:10px;z-index:16}
+.shacts button{width:48px;height:48px;min-height:0;padding:0;border-radius:50%;font-size:22px;font-weight:900;border:0;box-shadow:0 4px 12px #0003;display:grid;place-items:center}
+.shacts .ok{background:#2fbf71;color:#fff}.shacts .no{background:#fff;color:#e5484d}
+.shhint{position:absolute;left:0;right:0;text-align:center;font-size:12px;font-weight:700;color:#6b6e76;pointer-events:none;z-index:16}
+[data-shape].on{background:var(--blue);color:#fff;border-color:var(--blue)}
 </style>
 <script>try{var t=localStorage.getItem('dg_theme');if(t==='light'||t==='dark'){document.documentElement.style.colorScheme=t;document.documentElement.dataset.th=t}}catch(e){}</script>
 </head>
@@ -333,6 +358,7 @@ input[type=range]{padding:0;border:0;accent-color:var(--blue);height:32px}
       <button id="eraser" aria-label="Eraser"><svg viewBox="0 0 24 24"><path d="M15 4l6 6-9 9H6l-3-3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 10l6 6M12 19h9" stroke="currentColor" stroke-width="2"/></svg><span class="tl" data-t="eraser"></span></button>
       <button id="undo" aria-label="Undo"><svg viewBox="0 0 24 24"><path d="M9 7L4 12l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 12h10a6 6 0 0 1 0 12h-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" transform="translate(0 -4)"/></svg><span class="tl" data-t="undo"></span></button>
       <button id="clear" class="redt" aria-label="Clear"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span class="tl" data-t="clearT"></span></button>
+      <button data-shape aria-label="Shapes"><svg viewBox="0 0 24 24"><path d="M12 2.8l2.6 5.6 6.1.6-4.6 4.1 1.4 6-5.5-3.2-5.5 3.2 1.4-6L3.3 9l6.1-.6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span class="tl" data-t="shapesT">Shapes</span></button>
     </div>
     <div class="bar"><div class="glist" id="glist"></div><button class="mini" id="skip" data-t="skip">Skip</button></div>
   </div>
@@ -602,7 +628,12 @@ textarea{min-height:130px;resize:vertical}
 #artimg{color:#1b1d24;width:min(100%,420px);aspect-ratio:1;border-radius:12px;background:#fff;box-shadow:0 0 0 1px var(--line)}
 .rimg{color:#1b1d24;width:140px;height:140px;border-radius:10px;background:#fff;box-shadow:0 0 0 1px var(--line)}
 .artwrap{height:100%;max-width:640px;margin:0 auto;display:flex;flex-direction:column;padding:10px 12px 12px;gap:8px}
-#abw{flex:1;min-height:0;display:grid;place-items:center}
+#abw{flex:1;min-height:0;display:grid;place-items:center;overflow:hidden;position:relative}
+.azbar{position:absolute;right:8px;bottom:8px;z-index:5;display:flex;align-items:center;gap:4px;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:3px;box-shadow:0 2px 8px #0002}
+.azbar button{min-height:34px;min-width:34px;padding:0 8px;font-size:18px;font-weight:800;border-radius:10px}
+.azbar span{font-size:12px;font-weight:700;min-width:40px;text-align:center}
+.azbar .azfit{background:var(--blue);color:#fff;border-color:var(--blue);font-size:14px;padding:0 12px}.azbar .azfit b{font-weight:800}
+.aztip{position:absolute;left:10px;right:10px;top:10px;z-index:6;background:#16171b;color:#fff;border-radius:14px;padding:10px 12px;display:grid;gap:4px;box-shadow:0 6px 20px #0004;font-size:14px}.aztip button{justify-self:end;min-height:32px;background:#fff;color:#16171b;border:0;font-weight:800}
 #acv{color:#1b1d24;background:#fff;border-radius:16px;box-shadow:0 0 0 1px var(--line);touch-action:none;display:block}
 #artPg .tools button[aria-pressed=true]{background:var(--blue);color:#fff;border-color:var(--blue)}
 </style>
@@ -621,6 +652,7 @@ textarea{min-height:130px;resize:vertical}
       <button data-at="eraser" aria-label="Eraser"><svg viewBox="0 0 24 24"><path d="M15 4l6 6-9 9H6l-3-3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 10l6 6M12 19h9" stroke="currentColor" stroke-width="2"/></svg><span class="tl" data-t="eraser"></span></button>
       <button data-at="undo" aria-label="Undo"><svg viewBox="0 0 24 24"><path d="M9 7L4 12l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 12h10a6 6 0 0 1 0 12h-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" transform="translate(0 -4)"/></svg><span class="tl" data-t="undo"></span></button>
       <button data-at="clear" class="redt" aria-label="Clear"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span class="tl" data-t="clearT"></span></button>
+      <button data-shape aria-label="Shapes"><svg viewBox="0 0 24 24"><path d="M12 2.8l2.6 5.6 6.1.6-4.6 4.1 1.4 6-5.5-3.2-5.5 3.2 1.4-6L3.3 9l6.1-.6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span class="tl" data-t="shapesT">Shapes</span></button>
   </div>
 </div></section>
 
@@ -814,6 +846,6 @@ textarea{min-height:130px;resize:vertical}
 </div></div>
 
 <canvas id="confetti"></canvas>
-<script type="module" src="app.js?v=18"></script>
+<script type="module" src="app.js?v=21"></script>
 </body>
 </html>

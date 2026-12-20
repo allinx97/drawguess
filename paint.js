@@ -53,7 +53,13 @@ async function artistGlow(uid){
 }
 /* credit colour: the owner's chosen colour shows on the "by" name of paintings they bought */
 const CC={};
-async function ownerCc(uid){if(CC[uid]!==undefined)return CC[uid];try{CC[uid]=(await get(r(`users/${uid}/prof/cc`))).val()||null}catch(e){CC[uid]=null}return CC[uid]}
+/* credit colours are watched live: when a player changes theirs, open pages redraw at once */
+const CCW={};let ccT=0;
+function ccRedraw(){clearTimeout(ccT);ccT=setTimeout(()=>{try{const pt=$('ptPg');if(pt&&!pt.hidden&&ppPid)openPainting(ppPid);const mu=$('musePg2');if(mu&&!mu.hidden)openMuseum();const pr=$('prPg2');if(pr&&!pr.hidden&&X.refreshProfile)X.refreshProfile()}catch(e){}},250)}
+function ccWatch(uid){if(CCW[uid]||!D.okId(uid))return;let first=true;
+  try{CCW[uid]=onValue(r(`users/${uid}/prof/cc`),s=>{const v=s.val()||null;const ch=CC[uid]!==undefined&&CC[uid]!==v;CC[uid]=v;if(uid===D.me&&S.prof)S.prof.cc=v;if(!first&&ch)ccRedraw();first=false},()=>{})}catch(e){}}
+X.ccWatch=ccWatch;
+async function ownerCc(uid){ccWatch(uid);if(CC[uid]!==undefined)return CC[uid];try{CC[uid]=(await get(r(`users/${uid}/prof/cc`))).val()||null}catch(e){CC[uid]=null}return CC[uid]}
 async function byHtml(p,big){
   const glow=await artistGlow(p.uid),o=own(p);
   let st='';if(!glow&&o&&o!=='museum'){const cc=o===D.me?(S.prof&&S.prof.cc)||null:await ownerCc(o);if(cc)st=X.ccStyle(cc)}
@@ -95,6 +101,7 @@ const css=document.createElement('style');css.textContent=`
 .cmt b{cursor:pointer}
 .hof .mjsub{color:#7a5b00}.hof{color:#3a2600;background:linear-gradient(90deg,#fff4c2,#ffe27a,#fff4c2);border-radius:16px;padding:8px 10px;display:flex;gap:8px;align-items:center;overflow-x:auto}
 .hof .m{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:72px;font-size:11px;font-weight:800;cursor:pointer}
+.offbox{display:grid;gap:8px;margin-top:8px;padding:10px;border-radius:14px;background:var(--panel);border:1px solid var(--line)}.offrow{display:grid;gap:6px;padding:8px 0;border-top:1px solid var(--line)}.offmsg{font-style:italic;font-size:13px;opacity:.85;margin-top:2px}.offbtns{display:flex;gap:6px;flex-wrap:wrap}.offbtns .mini{min-height:34px;font-size:13px}
 .mjbadge{background:#e03131;color:#fff;border-radius:10px;padding:0 7px;font-size:12px;font-weight:800;margin-inline-start:6px}
 .mbar{display:flex;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:14px;padding:10px 12px;font-weight:800;background:var(--panel);cursor:pointer}
 .filt{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
@@ -232,6 +239,7 @@ X.showroomFull=showroomFull;
    ===================================================================== */
 let ppPid=null;
 async function openPainting(pid){
+  setTimeout(()=>watchPainting(pid),0);
   const p=await loadP(pid,true);
   if(!p||p.st==='x'){D.toast(tx('This painting is gone.','هذي اللوحة مو موجودة.'),true);return}
   p.pid=pid;ppPid=pid;
@@ -254,6 +262,16 @@ async function openPainting(pid){
   wirePainting(el,p);
 }
 X.openPainting=openPainting;
+/* the open painting page follows the painting live: likes, comments, bids, price and owner change on screen for everyone */
+let ptWatch=null,ptWatchPid=null,ptT=0;
+function watchPainting(pid){
+  if(ptWatchPid===pid)return;if(ptWatch){try{ptWatch()}catch(e){}}ptWatch=null;ptWatchPid=pid;let first=true;
+  try{ptWatch=onValue(r('posts/'+pid),sn=>{if(first){first=false;return}const v=sn.val();if(v){PC[pid]=v;D.postCache[pid]=v}
+    clearTimeout(ptT);ptT=setTimeout(()=>{const pg=$('ptPg');if(!pg||pg.hidden||ppPid!==pid){if(ptWatch){try{ptWatch()}catch(e){}}ptWatch=null;ptWatchPid=null;return}
+      if(document.querySelector('.mjwrap'))return; // don't redraw under an open pop-up
+      const inp=pg.querySelector('[data-cinp]'),txt=inp?inp.value:'',foc=document.activeElement===inp;
+      Promise.resolve(openPainting(pid)).then(()=>{const i2=pg.querySelector('[data-cinp]');if(i2&&txt){i2.value=txt;if(foc)i2.focus()}})},300)},()=>{})}catch(e){}
+}
 let ADMIN_UID=null;const adminUid=()=>ADMIN_UID;
 get(r('config/adminUid')).then(s=>{ADMIN_UID=s.val()}).catch(()=>{});
 
@@ -271,6 +289,7 @@ async function priceBox(p,mine,coll,adminP){
       <div class="ltag">${esc(tx('Painting','اللوحة'))} ${fmt(p.price)}${f?` + ${esc(tx('frame','برواز'))} ${fmt(frameVal(f))}`:''}${p.mp?` + 👑 ${fmt(E('mpValue'))}`:''} = 🪙 ${fmt(tot)}</div>${last}`;
     if(mine)h+=`<div class="pacts"><button data-setprice>✏️ ${esc(tx('Change price','غيّر السعر'))}</button><button data-stopsell>${esc(tx('Stop selling','وقّف البيع'))}</button></div>`;
     else if(!D.isAdmin)h+=`<button class="pri" data-buy>${esc(tx('Buy','اشترِ'))} 🪙 ${fmt(tot)}</button>`;
+    h+=await offersHtml(p,mine,tot);
   }else{
     const t=p.top;
     h+=`<div style="display:flex;justify-content:space-between;align-items:center"><b>🔨 ${esc(tx('Top bid','أعلى مزايدة'))} <button class="help" data-help="bid">?</button></b><span class="btag" style="font-size:15px">${t?'🪙 '+fmt(t.a):esc(tx('No bids yet','ما في مزايدات'))}</span></div>
@@ -324,6 +343,10 @@ function wirePainting(el,p){
   on('[data-share]',()=>sharePainting(p));
   on('[data-buy]',()=>buyIt(p));on('[data-collbuy]',()=>buyColl(p));
   on('[data-bid]',()=>bidIt(p));on('[data-unbid]',()=>unbid(p.pid,true));
+  on('[data-offer]',()=>makeOffer(p));on('[data-offwd]',()=>unbid(p.pid,true));on('[data-ctracc]',()=>acceptCounter(p));
+  el.querySelectorAll('[data-offacc]').forEach(b=>b.onclick=()=>acceptOffer(p,b.dataset.offacc));
+  el.querySelectorAll('[data-offctr]').forEach(b=>b.onclick=()=>counterOffer(p,b.dataset.offctr));
+  el.querySelectorAll('[data-offdec]').forEach(b=>b.onclick=()=>declineOffer(p,b.dataset.offdec));
   on('[data-accept]',()=>acceptBid(p));on('[data-setprice]',()=>setPrice(p));on('[data-stopsell]',()=>stopSell(p));on('[data-minbid]',()=>setMinBid(p));
   on('[data-chframe]',()=>changeFrame(p));on('[data-fav]',()=>toggleFav(p));on('[data-tobanner]',()=>useBanner(p));
   on('[data-sellgame]',()=>sellToGame(p));on('[data-break]',()=>breakIt(p));
@@ -405,6 +428,85 @@ async function buyColl(p){
     try{if(await eco(o,{coinsDelta:-cp})){D.toast('🎉 '+tx('It is yours!','صارت لك!'));reopen(p.pid)}}catch(e){D.wErr(e)}
   }},{t:tx('Cancel','إلغاء')}]);
 }
+/* =====================================================================
+   OFFERS on paintings that are for sale: offer less (with a message); the owner
+   can Accept, Decline or Counter; the buyer can accept the counter or withdraw.
+   An offer is a held bid (bids/{pid}/{uid} with o:1), so coins come back the same way.
+   ===================================================================== */
+async function offersHtml(p,mine,tot){
+  let all={};try{all=(await get(r('bids/'+p.pid))).val()||{}}catch(e){}
+  const dec=p.dec||{},ctr=p.ctr||{};
+  const live=Object.entries(all).filter(([u,b])=>b&&b.o&&(b.rd|0)===(p.rd|0)&&!((+dec[u]||0)>(+b.at||0)));
+  let h='';
+  if(mine){
+    h+=`<div class="offbox"><b>🤝 ${esc(tx('Offers','العروض'))} (${live.length})</b>`;
+    if(!live.length)h+=`<div class="mjsub">${esc(tx('No offers yet. Buyers can offer less than your price.','ما في عروض للحين. المشترين يقدرون يعرضون أقل من سعرك.'))}</div>`;
+    for(const [u,b] of live.sort((x,y)=>y[1].a-x[1].a)){const c=ctr[u]&&(+ctr[u].at||0)>(+b.at||0)?ctr[u]:null;
+      h+=`<div class="offrow"><div><b data-prof="${esc(u)}" data-pn="${esc(b.n)}" style="cursor:pointer">${esc(D.n15(b.n))}</b> · 🪙 ${fmt(b.a)}${b.m?`<div class="offmsg">“${esc(D.maskBad(b.m))}”</div>`:''}${c?`<div class="ltag">${esc(tx('You countered','رديت بسعر'))} 🪙 ${fmt(c.a)}</div>`:''}</div>
+        <div class="offbtns"><button class="pri mini" data-offacc="${esc(u)}">✅ ${esc(tx('Accept','اقبل'))}</button><button class="mini" data-offctr="${esc(u)}">↔️ ${esc(tx('Counter','رد بسعر'))}</button><button class="mini" data-offdec="${esc(u)}">✕ ${esc(tx('Decline','ارفض'))}</button></div></div>`}
+    h+='</div>';
+  }else if(!D.isAdmin){
+    const myO=all[D.me]&&all[D.me].o&&(all[D.me].rd|0)===(p.rd|0)?all[D.me]:null;
+    if(myO){const c=ctr[D.me]&&(+ctr[D.me].at||0)>(+myO.at||0)?ctr[D.me]:null;
+      h+=`<div class="offbox"><div class="ltag">🤝 ${esc(tx('Your offer','عرضك'))}: 🪙 ${fmt(myO.a)} · ${esc(tx('waiting for the owner','ينتظر رد المالك'))}</div>`;
+      if(c)h+=`<div class="offrow"><div><b>↔️ ${esc(tx('The owner countered','المالك رد بسعر'))}: 🪙 ${fmt(c.a)}</b>${c.m?`<div class="offmsg">“${esc(D.maskBad(c.m))}”</div>`:''}</div><div class="offbtns"><button class="pri mini" data-ctracc>✅ ${esc(tx('Buy for','اشترِ بـ'))} 🪙 ${fmt(c.a)}</button></div></div>`;
+      h+=`<button class="mini" data-offwd>${esc(tx('Withdraw my offer','اسحب عرضي'))}</button></div>`}
+    else h+=`<button data-offer>🤝 ${esc(tx('Make an offer','قدّم عرض'))}</button>`;
+  }
+  return h;
+}
+function offerSheet(title,sub,min,max,cb){
+  popup(`<h2>${esc(title)}</h2><p class="mjsub">${esc(sub)}</p><input class="mjinput" type="number" inputmode="numeric" data-oa min="${min}" max="${max}" value="${min}"><input class="mjinput" data-om maxlength="100" placeholder="${esc(tx('Add a message (optional)','أضف رسالة (اختياري)'))}"><div class="ltag" style="text-align:center">${esc(tx(`From 🪙 ${fmt(min)} to 🪙 ${fmt(max)}`,`من 🪙 ${fmt(min)} إلى 🪙 ${fmt(max)}`))}</div>`,
+    [{t:tx('Send','أرسل'),pri:1,fn:()=>{}},{t:tx('Cancel','إلغاء')}]);
+  const w=document.querySelector('.mjwrap:last-child');
+  w.querySelector('[data-i="0"]').onclick=e=>{e.stopPropagation();const a=Math.round(+w.querySelector('[data-oa]').value||0),m=w.querySelector('[data-om]').value.trim().replace(/\s+/g,' ').slice(0,100);
+    if(!(a>=min&&a<=max)){D.toast(tx(`Pick a number from ${min} to ${max}.`,`اختر رقم من ${min} إلى ${max}.`),true);return}
+    if(m&&(D.hasBad(m)||/(https?:|www\.)/i.test(m))){D.toast(tx('Please keep the message nice, with no links.','خل الرسالة حلوة وبدون روابط.'),true);return}
+    w.remove();cb(a,m)};
+}
+async function makeOffer(p){
+  if(!needMarket())return;p=await loadP(p.pid,true);if(!p||isMine(p)||!(p.price>0)){reopen(ppPid);return}p.pid=ppPid;
+  const tot=totalOf(p),min=Math.max(E('minPrice'),(p.lastSold|0)+1),max=tot-1;
+  if(min>max){D.toast(tx('This price is already as low as it can go.','هذا السعر أقل شي ممكن.'),true);return}
+  const held=(S.mybids||{})[p.pid]|0;
+  offerSheet(tx('Make an offer','قدّم عرض'),tx('Offer less than the price. Your coins are held until the owner answers or you withdraw.','اعرض أقل من السعر. كوينزك تنحجز لين يرد المالك أو تسحب عرضك.'),min,max,async(a,m)=>{
+    if((D.myCoins|0)+held<a){D.toast(tx('Not enough coins.','ما عندك كوينز كافية.'),true);return}
+    const o={[`bids/${p.pid}/${D.me}`]:{a,n:D.acct.name,at:serverTimestamp(),rd:p.rd|0,o:1,m:m||null},[`users/${D.me}/bids/${p.pid}`]:a};
+    const ow=own(p),k=push(r('notifs/'+ow)).key;o[`notifs/${ow}/${k}`]={type:'offer',from:D.me,fromName:D.acct.name,pid:p.pid,word:p.word||'',a,text:m||null,at:serverTimestamp()};
+    try{if(await eco(o,{coinsDelta:-(a-held)})){S.mybids={...(S.mybids||{}),[p.pid]:a};D.toast('🤝 '+tx('Offer sent!','انرسل عرضك!'));reopen(p.pid)}}catch(e){D.wErr(e)}});
+}
+async function acceptOffer(p,u){
+  p=await loadP(p.pid,true);if(!p||!isMine(p)){reopen(ppPid);return}p.pid=ppPid;
+  const b=(await get(r(`bids/${p.pid}/${u}`))).val();if(!b||!b.o){D.toast(tx('That offer is gone.','هذا العرض راح.'),true);reopen(p.pid);return}
+  const below=p.lastSold&&b.a<=p.lastSold;if(below&&!(hasPerk(50)&&perkLeft('clear')>0)){D.toast(tx(`Too low: it last sold for 🪙 ${p.lastSold}.`,`أقل من اللازم: آخر بيعة بـ 🪙 ${p.lastSold}.`),true);return}
+  popup(`<h2>${esc(tx('Sell to','تبيعها على'))} ${esc(D.n15(b.n))}?</h2><p class="mjbig">🪙 ${fmt(b.a)}</p>${feeLine(b.a)}`,[{t:tx('Accept','اقبل'),pri:1,fn:async()=>{
+    const o=moveTo(p,u,b.n,b.a,{});Object.assign(o,hofRec(p,b.a));o[`hof/${Object.keys(o).find(k=>k.startsWith('hof/')).slice(4)}`].own=u;
+    const nk=push(r('notifs/'+u)).key;o[`notifs/${u}/${nk}`]={type:'won',from:D.me,fromName:D.acct.name,pid:p.pid,word:p.word||'',a:b.a,at:serverTimestamp()};
+    if(below)Object.assign(o,perkUsedUpd('clear'));
+    try{if(await eco(o,{coinsDelta:afterFee(b.a),xp:X.tradeXp('Sold')})){D.toast('💰 '+tx('Sold!','انباعت!'));closeMj('ptPg');X.refreshOpen()}}catch(e){D.wErr(e)}}},{t:tx('Cancel','إلغاء')}]);
+}
+async function declineOffer(p,u){
+  const b=(await get(r(`bids/${p.pid}/${u}`))).val()||{};const k=push(r('notifs/'+u)).key;
+  try{await update(D.ref(D.db),{[`posts/${p.pid}/dec/${u}`]:serverTimestamp(),[`notifs/${u}/${k}`]:{type:'declined',from:D.me,fromName:D.acct.name,pid:p.pid,word:p.word||'',a:b.a||0,at:serverTimestamp()}});D.toast('✓');reopen(p.pid)}catch(e){D.wErr(e)}
+}
+async function counterOffer(p,u){
+  p=await loadP(p.pid,true);if(!p||!isMine(p))return;p.pid=ppPid;const b=(await get(r(`bids/${p.pid}/${u}`))).val();if(!b)return;
+  const tot=totalOf(p),min=Math.max(b.a+1,E('minPrice'),(p.lastSold|0)+1),max=tot;
+  if(min>max){D.toast(tx('Their offer is already close to your price. Just accept it!','عرضه قريب من سعرك. اقبله!'),true);return}
+  offerSheet(tx('Counter offer','رد بسعر'),tx(`${b.n} offered 🪙 ${b.a}. Send them your price.`,`${b.n} عرض 🪙 ${b.a}. أرسل له سعرك.`),min,max,async(a,m)=>{
+    const k=push(r('notifs/'+u)).key;
+    try{await update(D.ref(D.db),{[`posts/${p.pid}/ctr/${u}`]:{a,m:m||null,at:serverTimestamp()},[`notifs/${u}/${k}`]:{type:'counter',from:D.me,fromName:D.acct.name,pid:p.pid,word:p.word||'',a,text:m||null,at:serverTimestamp()}});D.toast('↔️ '+tx('Counter sent!','انرسل ردك!'));reopen(p.pid)}catch(e){D.wErr(e)}});
+}
+async function acceptCounter(p){
+  if(!needMarket())return;p=await loadP(p.pid,true);if(!p||isMine(p)||!(p.price>0)){reopen(ppPid);return}p.pid=ppPid;
+  const c=(p.ctr||{})[D.me];if(!c){reopen(p.pid);return}const a=c.a,held=(S.mybids||{})[p.pid]|0;
+  popup(`<h2>${esc(tx('Buy for','اشترِ بـ'))} 🪙 ${fmt(a)}?</h2>`,[{t:tx('Buy','اشترِ'),pri:1,fn:async()=>{
+    if(!(await roomForOne()))return;if((D.myCoins|0)+held<a){D.toast(tx('Not enough coins.','ما عندك كوينز كافية.'),true);return}
+    const o=moveTo(p,D.me,D.acct.name,a,{});Object.assign(o,hofRec(p,a),payTo(own(p),{kind:'sale',coins:afterFee(a),pname:p.word||'',pid:p.pid}));
+    o[`posts/${p.pid}/ctr`]=null;o[`posts/${p.pid}/dec`]=null;if(held)o[`users/${D.me}/bids/${p.pid}`]=null;
+    const k=push(r('notifs/'+own(p))).key;o[`notifs/${own(p)}/${k}`]={type:'sold',from:D.me,fromName:D.acct.name,pid:p.pid,word:p.word||'',a,at:serverTimestamp()};
+    try{if(await eco(o,{coinsDelta:-a+held,xp:X.tradeXp('Bought')})){D.toast('🎉 '+tx('It is yours!','صارت لك!'));D.confetti&&D.confetti();reopen(p.pid)}}catch(e){D.wErr(e)}}},{t:tx('Cancel','إلغاء')}]);
+}
 async function bidIt(p){
   if(!needMarket())return;p=await loadP(p.pid,true);if(!p||isMine(p)||p.price>0||p.st){reopen(ppPid);return}p.pid=ppPid;
   const mine=(S.mybids||{})[p.pid]|0,top=p.top?p.top.a:0,min=Math.max(top+1,p.minBid|0,(p.lastSold|0)+1,mine+1,E('minPrice'));
@@ -449,7 +551,8 @@ function watchBids(){
     for(const [pid,a] of Object.entries(S.mybids)){
       try{const [p,b]=await Promise.all([loadP(pid,true),get(r(`bids/${pid}/${D.me}`)).then(x=>x.val())]);
         if(p&&own(p)===D.me){await update(r(`users/${D.me}/bids`),{[pid]:null});continue} // I won: coins were paid
-        if(!b||!p||(b.rd|0)!==(p.rd|0)){ // round over or painting gone: refund
+        const declined=b&&p&&b.o&&(+((p.dec||{})[D.me])||0)>(+b.at||0);
+        if(!b||!p||(b.rd|0)!==(p.rd|0)||declined){ // round over, painting gone or offer declined: refund
           await eco({[`users/${D.me}/bids/${pid}`]:null,[`bids/${pid}/${D.me}`]:null,[`users/${D.me}/refundPid`]:pid},{coinsDelta:+a||0,refund:1});
           D.toast('↩️ '+tx(`Your bid on “${p?nameOf(p):'a painting'}” ended. 🪙 ${a} came back.`,`مزايدتك على “${p?nameOf(p):'لوحة'}” خلصت. رجعت لك 🪙 ${a}.`));
         }
@@ -485,9 +588,12 @@ function dayLeft(){const d=D.dayId(),e=S.eco||{};return D.isAdmin?99:Math.max(0,
 function dayUse(){const d=D.dayId(),e=S.eco||{};return {[`users/${D.me}/eco/sbd`]:d,[`users/${D.me}/eco/sbn`]:(e.sbd===d?(e.sbn|0):0)+1}}
 function offMarket(p,o){Object.assign(o,{[`posts/${p.pid}/own`]:'museum',[`posts/${p.pid}/ownName`]:'Museum',[`posts/${p.pid}/rd`]:(p.rd|0)+1,[`posts/${p.pid}/price`]:null,[`posts/${p.pid}/top`]:null,[`posts/${p.pid}/minBid`]:null,
   [`posts/${p.pid}/listedAt`]:null,[`posts/${p.pid}/spot`]:null,[`bids/${p.pid}`]:null,[`drafts/${D.me}/${p.pid}`]:null,[`users/${D.me}/favs/${p.pid}`]:null,[`posts/${p.pid}/prevOwn`]:D.me,[`posts/${p.pid}/prevOwnName`]:D.acct.name});return o}
+// a painting that's for sale has to come off sale first; offer to do it right here
+function forSaleFirst(p,then){popup(`<div class="mjpop-ic">🏷️</div><h2>${esc(tx('This painting is for sale','هذي اللوحة معروضة للبيع'))}</h2><p>${esc(tx('Stop selling it first, then you can continue.','وقّف بيعها أول، بعدين تقدر تكمّل.'))}</p>`,
+  [{t:tx('Stop selling & continue','وقّف البيع وكمّل'),pri:1,fn:async()=>{try{await update(r('posts/'+p.pid),{price:null,listedAt:null});p.price=null;p.listedAt=null;delete PC[p.pid];then()}catch(e){D.wErr(e)}}},{t:tx('Cancel','إلغاء')}])}
 function sellToGame(p){
   if(dayLeft()<1){D.toast(tx(`You can Sell to game or Break ${E('dayLimitSellBreak')} a day. Come back tomorrow!`,`تقدر تبيع للعبة أو تفكّك ${E('dayLimitSellBreak')} باليوم. ارجع باجر!`),true);return}
-  if(p.price>0){D.toast(tx('Stop selling first.','وقّف البيع أول.'),true);return}
+  if(p.price>0){D.toast(tx("You can't sell it to the game while it's listed for sale. Stop selling it first.",'ما تقدر تبيعها للعبة وهي معروضة للبيع. وقّف بيعها أول.'),true);return}
   const g=gamePrice(p);
   popup(`<div class="mjpop-ic">💰</div><h2>${esc(tx('Sell to the game?','تبيعها للعبة؟'))}</h2><p class="mjbig">🪙 ${fmt(g)}</p><p class="mjsub">${esc(tx('It goes to the Museum Collection. Bids on it end and come back to the bidders.','تروح لمقتنيات المتحف. المزايدات عليها تنتهي وترجع لأصحابها.'))} · ${esc(tx('Left today','باقي اليوم'))}: ${dayLeft()}</p>`,[{t:tx('Sell','بيع'),pri:1,fn:async()=>{
     const o=offMarket(p,{});o[`posts/${p.pid}/st`]='c';o[`posts/${p.pid}/cp`]=collPrice(p);Object.assign(o,dayUse());
@@ -495,7 +601,7 @@ function sellToGame(p){
 }
 function breakIt(p){
   if(dayLeft()<1){D.toast(tx(`You can Sell to game or Break ${E('dayLimitSellBreak')} a day. Come back tomorrow!`,`تقدر تبيع للعبة أو تفكّك ${E('dayLimitSellBreak')} باليوم. ارجع باجر!`),true);return}
-  if(p.price>0){D.toast(tx('Stop selling first.','وقّف البيع أول.'),true);return}
+  if(p.price>0){D.toast(tx("You can't break it while it's listed for sale. Stop selling it first.",'ما تقدر تفكّكها وهي معروضة للبيع. وقّف بيعها أول.'),true);return}
   const b=breakGives(p);
   popup(`<div class="mjpop-ic">🔨</div><h2>${esc(tx('Break this painting?','تفكّك هذي اللوحة؟'))}</h2><p class="mjbig">🖼️ ${b.canvas}${b.wood?` · 🪵 ${b.wood}`:''}</p><p class="mjsub">${esc(tx('You get 1 canvas back and half the frame\'s wood. Never paint. The painting disappears for good.','ترجع لك كانفس وحدة ونص خشب البرواز. ما يرجع صبغ. واللوحة تختفي للأبد.'))}</p>`,[{t:tx('Break','فكّك'),danger:1,fn:async()=>{
     const o=offMarket(p,{});
@@ -718,11 +824,12 @@ const NT={like:['liked your drawing','عجبته رسمتك'],comment:['commente
   outbid:['bid higher than you','زايد أعلى منك'],coll:['bought your painting from the Museum Collection (you got a tip)','اشترى لوحتك من مقتنيات المتحف (وصلتك إكرامية)'],
   forged:['forged your painting! Level up to Legend to make your work Unforgeable.','زوّر لوحتك! وصّل لقب أسطورة عشان لوحاتك ما تنزوّر.'],
   follow:['started following you','صار يتابعك'],hang:['👑 admired your painting and hung it on the wall! See it on the admin\'s profile.','👑 عجبته لوحتك وعلّقها على الجدار! شوفها في ملف الأدمن.'],
-  reply:['replied to your suggestion','ردّ على اقتراحك'],ann:['sent an announcement','أرسل إعلان']};
+  reply:['replied to your suggestion','ردّ على اقتراحك'],excl:['🎁 gave you a one of a kind avatar, only for you! Nobody else can ever have it.','🎁 أهداك أفاتار ما له مثيل، بس لك! ما أحد غيرك يقدر ياخذه.'],offer:['🤝 made an offer on your painting','🤝 قدّم عرض على لوحتك'],counter:['↔️ answered your offer with a new price','↔️ رد على عرضك بسعر جديد'],declined:['declined your offer. Your coins came back.','رفض عرضك. رجعت لك الكوينز.'],ann:['sent an announcement','أرسل إعلان']};
 X.notifText=x=>{const t=NT[x&&x.type]||NT.comment;let s=ar()?t[1]:t[0];if(x&&x.type==='hang'&&x.gift)s+=' 🎁 '+tx('Gift','هدية')+': '+x.gift;if(x&&x.a)s+=' · 🪙 '+fmt(x.a);if(x&&x.word&&x.type!=='follow')s+=' · '+x.word;return s};
 X.notifOpen=x=>{
   if(!x)return false;
   if(x.type==='follow'){D.openProfile(x.from,x.fromName);return true}
+  if(x.type==='excl'){X.openEdit&&X.openEdit();return true}
   if(x.type==='hang'){X.openProfile(x.from,'Admin');setTimeout(()=>{const b=document.querySelector('#prPg2 [data-pt="show"]');if(b&&!b.classList.contains('on'))b.click()},700);return true}
   if(['bid','outbid','sold','won'].includes(x.type)){openMyBids(x.type==='bid'?'offers':x.type==='sold'?'hist':'bids');return true}
   if(x.type==='forged'){popup(`<div class="mjpop-ic">🥷</div><h2>${esc(tx('Your painting was forged!','لوحتك انزوّرت!'))}</h2><p>${esc(tx(`${x.fromName} put their name on “${x.word||'Untitled'}”. Reach Legend (level 60) to make your paintings Unforgeable. If this looks like a trick or a bug, report it.`,`${x.fromName} حط اسمه على “${x.word||'بدون اسم'}”. وصّل أسطورة (مستوى ٦٠) عشان لوحاتك ما تنزوّر. إذا تحس إنها خدعة أو مشكلة، بلّغ عنها.`))}</p>`,
@@ -757,11 +864,22 @@ X.followBtns=followBtns;
 function myNews(){const t=+localStorage.getItem('dg_mbseen_'+D.me)||0;return Object.values(NOT).filter(x=>x&&x.at>t&&['bid','outbid','sold','won','coll'].includes(x.type)).length}
 function badge(){
   const b=$('museBtn');if(!b)return;let el=b.querySelector('.mjb');if(!el){el=document.createElement('span');el.className='mjb dotn';el.style.cssText='position:absolute;top:6px;inset-inline-end:8px';b.style.position='relative';b.appendChild(el)}
-  const n=myNews();el.hidden=!n;el.textContent=n>9?'9+':n;
+  const n=myNews()+newInMuseum();el.hidden=!n;el.textContent=n>9?'9+':n;
   X.redBadges&&X.redBadges();
 }
 let notOff=null;
-function watchNot(){if(notOff)notOff();NOT={};if(!D.me)return;notOff=onValue(query(r('notifs/'+D.me),limitToLast(60)),s=>{NOT=s.val()||{};badge()},()=>{})}
+/* new paintings and new listings in the Museum since you last opened it (live) */
+let MNEW={a:{},l:{}},mnOff=[];
+function newInMuseum(){const seen=+localStorage.getItem('dg_mseen_'+D.me)||0,adm=adminUid(),ids=new Set();
+  for(const src of [MNEW.a,MNEW.l])for(const [k,p] of Object.entries(src)){if(!p||!D.okPid(k))continue;const t=Math.max(+p.at||0,+p.listedAt||0);
+    if(t<=seen||p.st==='x'||p.st==='c'||p.uid===D.me||p.own===D.me||(adm&&(p.uid===adm||p.own===adm)))continue;ids.add(k)}
+  return ids.size}
+function watchMuseumNew(){mnOff.forEach(f=>{try{f()}catch(e){}});mnOff=[];MNEW={a:{},l:{}};if(!D.me)return;
+  const since=Math.max(+localStorage.getItem('dg_mseen_'+D.me)||0,D.now()-7*86400000);
+  try{mnOff.push(onValue(query(r('posts'),orderByChild('at'),startAt(since),limitToLast(40)),s=>{MNEW.a=s.val()||{};badge()},()=>{}))}catch(e){}
+  try{mnOff.push(onValue(query(r('posts'),orderByChild('listedAt'),startAt(since),limitToLast(40)),s=>{MNEW.l=s.val()||{};badge()},()=>{}))}catch(e){}
+}
+function watchNot(){if(notOff)notOff();NOT={};if(!D.me)return;notOff=onValue(query(r('notifs/'+D.me),limitToLast(60)),s=>{const had=Object.keys(NOT).length;NOT=s.val()||{};badge();if(had&&Object.values(NOT).some(x=>x&&x.type==='declined'&&(+x.at||0)>D.now()-120000))watchBids()},()=>{})}
 
 /* ---------- start (called from major.js) ---------- */
 let pFor='';
@@ -769,7 +887,7 @@ export function init(){
   setInterval(()=>{
     if(!D.acct){pFor='';return}
     if(pFor===D.me)return;pFor=D.me;
-    watchBids();watchNot();
+    watchBids();watchNot();watchMuseumNew();ccWatch(D.me);
     onValue(r(`users/${D.me}/favs`),s=>{S.favs=s.val()||{}},()=>{});
     if(D.isAdmin&&ADMIN_UID!==D.me)set(r('config/adminUid'),D.me).then(()=>{ADMIN_UID=D.me}).catch(()=>{});
   },800);

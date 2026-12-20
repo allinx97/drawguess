@@ -24,10 +24,13 @@ const css=document.createElement('style');css.textContent=`
 .mjptop .av{width:104px!important;height:104px!important;font-size:46px!important;border:4px solid #fff;box-shadow:0 2px 10px #0003}
 .mjptop .plus{position:absolute;bottom:4px;inset-inline-end:2px;width:30px;height:30px;border-radius:50%;background:#2f5bff;color:#fff;border:3px solid #fff;font-size:18px;font-weight:900;line-height:20px;padding:0}
 .mjpname{font-size:24px;font-weight:900}
+.exclb{display:inline-block;background:linear-gradient(90deg,#ff7eb6,#ffd34d);color:#3a1030;border-radius:10px;padding:2px 10px;font-size:12px;font-weight:900;box-shadow:0 0 10px #ff7eb688}
 .adminb{background:#7c3aed;color:#fff;border-radius:8px;padding:2px 9px;font-size:12px;font-weight:900}
+.mjstats[hidden]{display:none!important}
 .mjstats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center}
 .mjstats div{background:var(--panel);border-radius:12px;padding:8px 2px}.mjstats b{display:block;font-size:18px}.mjstats small{font-size:11px;opacity:.8}
-.prbtns{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}.prbtns button{white-space:nowrap;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 8px}
+.prbtns{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}.prbtns.small button{min-height:40px;font-size:15px}
+.prbtns button{white-space:nowrap;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 8px}
 .prbtns .big{min-height:50px;font-size:17px}
 .wsbar{display:flex;justify-content:space-between;align-items:center;border-radius:14px;padding:12px;background:linear-gradient(90deg,#fff3d6,#ffe2b0);font-weight:800;cursor:pointer;color:#3a2600}
 .prlight{color:#16171b}.prlight .mjtabs button:not(.on){background:#f1f2f5;color:#16171b;border-color:#e3e5ea}.prlight .mjsub{color:#6b6e76}.prlight .mjstats div{background:#f1f2f5;color:#16171b}.prlight .mjstats small{color:#6b6e76}
@@ -61,13 +64,14 @@ async function removeFollower(id){try{await update(D.ref(D.db),{[`followers/${D.
 X.follow=follow;X.unfollow=unfollow;
 
 /* ---------- profile ---------- */
-let prId=null,prName='',prTab='fav',oldPins=[];
+let prId=null,prName='',prTab='show',oldPins=[];
 async function openProfile(id,name){
-  if(!D.okId(id))return;if(prId!==id)prTab='fav';prId=id;prName=name||'';
+  if(!D.okId(id))return;if(prId!==id)prTab='show';prId=id;prName=name||'';
   const me=id===D.me,adm=isAdminId(id)||(me&&D.isAdmin);
   let u={};try{u=(await get(r('users/'+id))).val()||{}}catch(e){}
   name=u.name||name||'?';prName=name;
   const prof=me?{...(u.prof||{}),...S.prof}:(u.prof||{}),st=u.stats||{},lv=D.levelOf(u.xp|0);
+  let exclAv=false;try{const av=(await get(r('avatars/'+id))).val();const aid=av&&typeof av.a==='string'&&av.a.startsWith('d:')?av.a.slice(2):'';exclAv=!!(X.AVATARS2||[]).find(x=>x.id===aid&&x.excl)}catch(e){}
   const [fr,fo]=await Promise.all([get(r('followers/'+id)).then(s=>s.val()||{}).catch(()=>({})),get(r('follows/'+id)).then(s=>s.val()||{}).catch(()=>({}))]);
   const iFollow=!!FOL[id],followsMe=!!fr[D.me]===false&&!!(fo[D.me]);
   const bg=X.BGS.find(b=>b.id===prof.bg)||X.BGS[0],dark=bg.id==='starry'||bg.id==='night';
@@ -75,23 +79,25 @@ async function openProfile(id,name){
   let h=`<div class="prban" data-ban><div class="bntop"><button data-back2>‹ ${esc(tx('Back','رجوع'))}</button>${me?`<button data-edit>✏️ ${esc(tx('Edit profile','تعديل الملف'))}</button>`:adm?'':`<button data-menu>⋯</button>`}</div><span class="bncr" data-bncr hidden></span></div>
    <div class="mjptop"><span class="avwrap">${D.avTag(id,name,'big')}</span>
    <div class="mjpname ${glow?'glowname':''}">${esc(name)}</div>
+   ${exclAv?`<div><span class="exclb">✨ ${esc(tx('One of a kind avatar','أفاتار ما له مثيل'))}</span></div>`:''}
    ${adm?`<div><span class="adminb">ADMIN</span></div><div class="mjsub">${esc(tx("The game's maker 🎨","صانع اللعبة 🎨"))}</div>`:`<div><b>${esc(tx('Level','مستوى'))} ${lv}</b> · ${esc(D.titleOf?D.titleOf(lv):'')}</div>`}
    ${prof.bio?`<div class="mjsub" style="max-width:340px">${esc(D.maskBad(prof.bio))}</div>`:''}</div>
-   <div class="mjstats"><div><b>${fmt(st.games|0)}</b><small>${esc(tx('Games','ألعاب'))}</small></div><div><b>${fmt(st.wins|0)}</b><small>${esc(tx('Wins','فوز'))}</small></div>
+   ${adm&&!me?'<!--no stats on the admin profile-->':''}<div class="mjstats"${adm&&!me?' hidden':''}><div><b>${fmt(st.games|0)}</b><small>${esc(tx('Games','ألعاب'))}</small></div><div><b>${fmt(st.wins|0)}</b><small>${esc(tx('Wins','فوز'))}</small></div>
      <div data-fl="followers" style="cursor:pointer"><b>${fmt(Object.keys(fr).length)}</b><small>${esc(tx('Followers','متابعين'))}</small></div><div data-fl="following" style="cursor:pointer"><b>${fmt(Object.keys(fo).length)}</b><small>${esc(tx('Following','يتابع'))}</small></div></div>`;
   if(me&&!D.isAdmin)h+=X.walletHtml()+`<p class="mjsub" style="text-align:center">🔒 ${esc(tx('Only you can see your coins, supplies and frames','بس إنت تشوف كوينزك وأدواتك وبراويزك'))}</p><div class="wsbar" data-ws><span>🔨 ${esc(tx('Workshop','الورشة'))}</span><span>›</span></div>`;
   else if(me&&D.isAdmin)h+=`<div class="wsbar" data-ws><span>🔨 ${esc(tx('Workshop','الورشة'))} · ∞</span><span>›</span></div>`;
   if(!me){
     const giftOn=lvl()>=20||D.isAdmin;
     const fb=iFollow?`<button class="big" data-unfollow>✓ ${esc(tx('Following','أتابعه'))}</button>`:`<button class="pri big" data-follow>+ ${esc(tx('Follow','تابع'))}</button>`;
-    h+=`<div class="prbtns">${fb}<button class="big" data-msg>💬 ${esc(tx('Message','رسالة'))}</button>${adm?'':`<button class="big" data-gift style="${giftOn?'':'opacity:.55'}">${giftOn?'🎁':'🔒'} ${esc(tx('Gift','هدية'))}</button>`}</div>`;
+    if(adm)h+=`<div class="prbtns small">${fb.replace(/ big"/g,'"').replace('class="big"','class=""')}<button data-msg>💬 ${esc(tx('Message','رسالة'))}</button><button data-rep>🚩 ${esc(tx('Report','بلّغ'))}</button></div>`;
+    else h+=`<div class="prbtns">${fb}<button class="big" data-msg>💬 ${esc(tx('Message','رسالة'))}</button>${adm?'':`<button class="big" data-gift style="${giftOn?'':'opacity:.55'}">${giftOn?'🎁':'🔒'} ${esc(tx('Gift','هدية'))}</button>`}</div>`;
   }
   // tabs: Favorites | Showroom
   const favs=Object.keys(me?S.favs||{}:(u.favs||{})).filter(D.okPid).slice(0,6);
   const show=Object.keys((await get(r('drafts/'+id)).catch(()=>null))?.val()||{}).filter(D.okPid);
   let wall=[];if(adm){try{const w=(await get(r('wall'))).val()||{};wall=Object.entries(w).filter(([k,v])=>v&&!v.arch&&D.okPid(v.pid)).sort((a,b)=>(+b[1].at||0)-(+a[1].at||0))}catch(e){}}
   const max=me?X.showroomMax():null;
-  h+=`<div class="mjtabs" style="justify-content:center"><button data-pt="fav" class="${prTab==='fav'?'on':''}">⭐ ${esc(tx('Favorites','المفضّلة'))} ${favs.length}/6</button><button data-pt="show" class="${prTab==='show'?'on':''}">🖼️ ${esc(tx('Showroom','المعرض'))} ${show.length+wall.length}${max?'/'+max:''}</button></div>
+  h+=`<div class="mjtabs" style="justify-content:center"><button data-pt="show" class="${prTab==='show'?'on':''}">🖼️ ${esc(tx('Showroom','المعرض'))} ${show.length+wall.length}${max?'/'+max:''}</button><button data-pt="fav" class="${prTab==='fav'?'on':''}">⭐ ${esc(tx('Favorites','المفضّلة'))} ${favs.length}/6</button></div>
     ${prTab==='show'?`<p class="mjsub" style="text-align:center">${esc(tx('A public gallery of paintings.','معرض عام للوحات.'))} <button class="help" data-help="showroom">?</button></p>`:''}<div class="mjgrid" data-pgrid>…</div>`;
   const el=page('prPg2',name,h);
   watchProfile(id);
@@ -127,8 +133,9 @@ async function openProfile(id,name){
   on('[data-back2]',()=>closeMj('prPg2'));
   on('[data-edit]',()=>openEdit());
   on('[data-ws]',()=>X.openWorkshop());
-  on('[data-follow]',async()=>{await follow(id,name);openProfile(id,name)});
-  on('[data-unfollow]',()=>popup(`<h2>${esc(tx('Unfollow','إلغاء المتابعة'))} ${esc(D.n15(name))}?</h2>`,[{t:tx('Unfollow','إلغاء المتابعة'),danger:1,fn:async()=>{await unfollow(id);openProfile(id,name)}},{t:tx('Cancel','إلغاء')}]));
+  on('[data-follow]',async b=>{b.disabled=true;b.classList.remove('pri');b.textContent='✓ '+tx('Following','أتابعه');FOL[id]={name};await follow(id,name);openProfile(id,name)});
+  on('[data-unfollow]',()=>popup(`<h2>${esc(tx('Unfollow','إلغاء المتابعة'))} ${esc(D.n15(name))}?</h2>`,[{t:tx('Unfollow','إلغاء المتابعة'),danger:1,fn:async()=>{const b=el.querySelector('[data-unfollow]');if(b){b.disabled=true;b.classList.add('pri');b.textContent='+ '+tx('Follow','تابع')}delete FOL[id];await unfollow(id);openProfile(id,name)}},{t:tx('Cancel','إلغاء')}]));
+  on('[data-rep]',()=>{closeMj('prPg2');D.openReport(id,name)});
   on('[data-msg]',()=>{if(adm)adminMsg();else{closeMj('prPg2');D.openDm(id,name)}});
   on('[data-gift]',()=>{if(lvl()>=20||D.isAdmin)X.openGift(id,name);else popup(`<div class="mjpop-ic">🔒</div><h2>${esc(tx('Gifting unlocks at Sketcher (level 20). Keep playing!','الإهداء ينفتح بلقب رسّام مشهور (مستوى ٢٠). كمّل لعب!'))}</h2>`,[{t:tx('OK','تمام'),pri:1}])});
   on('[data-menu]',()=>profMenu(id,name,iFollow,!!fr&&!!(fo&&fo[D.me])));
@@ -138,6 +145,7 @@ async function openProfile(id,name){
   wireHelp(el);
 }
 // opening a profile from anywhere closes whatever is on top first, so pages never pile up
+X.refreshProfile=()=>{const p=$('prPg2');if(p&&!p.hidden&&prId)openProfile(prId,prName)};
 X.openProfile=(id,name)=>{
   if(!D.okId(id))return;
   document.querySelectorAll('.mjwrap').forEach(w=>w.remove());
@@ -169,7 +177,8 @@ function profMenu(id,name,iFollow){
 }
 function bannerView(bgi,credit){
   if(!bgi||bgi==='none')return;const w=document.createElement('div');w.className='bnview';
-  w.innerHTML=`<div class="img" style="background-image:${bgi}"></div><button class="x">✕</button>${credit?`<div class="cr">${esc(credit)}</div>`:''}`;
+  w.innerHTML=`<div class="img"></div><button class="x">✕</button>${credit?`<div class="cr">${esc(credit)}</div>`:''}`;
+  w.querySelector('.img').style.backgroundImage=bgi; // set directly: the picture link has quotes that broke the old way
   const x=w.querySelector('.x');w.onclick=e=>{if(e.target===x){w.remove();return}x.hidden=!x.hidden};document.body.appendChild(w);
 }
 

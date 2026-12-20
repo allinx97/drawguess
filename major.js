@@ -1,10 +1,10 @@
 // Draw & Guess — Major update features.
 // This file adds everything new from the "Major update" plan on top of app.js.
 // app.js shares its tools through window.DG (see the end of app.js).
-import {AVATARS2,BANNERS2} from './art.js?v=11';
-import {ico} from './icons.js?v=18';
+import {AVATARS2,BANNERS2} from './art.js?v=21';
+import {ico} from './icons.js?v=21';
 const D=window.DG;
-const {$,esc,r,get,set,update,remove,push,onValue,query,limitToLast,orderByChild,runTransaction,serverTimestamp,increment}=D;
+const {$,esc,r,get,set,update,remove,push,onValue,query,limitToLast,orderByChild,runTransaction,serverTimestamp,increment}=D;const equalTo=(...a)=>D.equalTo(...a),limitToFirst=(...a)=>D.limitToFirst(...a);
 const X=window.DGX={};               // hooks that app.js calls back into
 const T=k=>D.T(k),L2=a=>D.L2(a);
 const ar=()=>D.ui==='ar';
@@ -104,6 +104,7 @@ const hasPerk=minLevel=>D.isAdmin||lvl()>=minLevel;
 const isOwned=(kind,id)=>!!(S.owned[kind+'_'+id]||D.myOwned[kind+'_'+id]);
 function unlockState(item,kind){ // 'own' | 'free' | 'buy' | 'lock' | 'event'
   if(D.isAdmin)return 'own';
+  if(item.excl)return (D.acct&&String(D.acct.name||'').toLowerCase()===item.excl)||isOwned(kind,item.id)?'own':'hidden'; // one of a kind
   if(item.event&&!eventOn(item.event))return isOwned(kind,item.id)?'own':'event';
   if(isOwned(kind,item.id))return 'own';
   if(item.lv&&lvl()<item.lv)return 'lock';
@@ -130,7 +131,7 @@ function watchEconomy(){
   unsubs.push(onValue(r(`users/${u}/prof`),s=>{S.prof=s.val()||{};applyMenuLook()},()=>{}));
   unsubs.push(onValue(r(`users/${u}/coins`),()=>{setTimeout(paintWallet,0)},()=>{}));
   unsubs.push(onValue(r(`gifts/${u}`),s=>{claimGifts(s.val()||{})},()=>{}));
-  setTimeout(welcomeGift,1500);
+  setTimeout(welcomeGift,1500);setTimeout(exclusiveGifts,3000);
 }
 const openRefreshers=new Map(); // page id -> redraw function (one per page, so redraws never pile up)
 let refreshing=false;
@@ -168,6 +169,21 @@ async function claimGifts(all){
     }catch(e){console.warn('gift',e);claiming.delete(k)}
   }
 }
+async function exclusiveGifts(){
+  if(!D.me||!D.acct)return;const me=String(D.acct.name||'').toLowerCase();
+  for(const it of AVATARS2.filter(a=>a.excl)){
+    if(it.excl===me&&!isOwned('av2',it.id)){
+      try{await update(r(`users/${D.me}/owned`),{['av2_'+it.id]:true});
+        popup(`<div style="display:flex;justify-content:center"><span style="width:120px;height:120px;border-radius:50%;overflow:hidden;display:block;background:${svgUrl(it.svg)} center/cover;box-shadow:0 0 0 4px #ffd34d,0 0 24px #ffd34d"></span></div><h2>🎁 ${esc(tx('A one of a kind avatar, only for you!','أفاتار ما له مثيل، بس لك!'))}</h2><p class="mjbig">${esc(itemName(it))}</p><p class="mjsub">${esc(tx('Nobody else in the game can ever have it. Find it in Edit profile.','ما أحد غيرك باللعبة يقدر ياخذه. تلقاه في تعديل الملف.'))}</p>`,[{t:tx('Wear it now','لبسه الحين'),pri:1,fn:async()=>{try{await set(r('avatars/'+D.me),{a:'d:'+it.id});D.avRefresh&&D.avRefresh(D.me,true)}catch(e){D.wErr(e)}}},{t:tx('Later','بعدين')}]);
+        D.confetti&&D.confetti()}catch(e){console.warn('excl',e)}}
+    if(D.isAdmin){ // send him a notification once
+      try{const k='excl_'+it.id;if(localStorage.getItem('dg_'+k))continue;
+        const q=(await get(query(r('users'),orderByChild('lower'),equalTo(it.excl),limitToFirst(1)))).val()||{};const uid=Object.keys(q)[0];if(!uid)continue;
+        if((await get(r(`notifs/${uid}/${k}`))).exists()){localStorage.setItem('dg_'+k,'1');continue}
+        await set(r(`notifs/${uid}/${k}`),{type:'excl',from:D.me,fromName:'Admin',at:serverTimestamp(),word:it.en});localStorage.setItem('dg_'+k,'1')}catch(e){console.warn('excl notif',e)}}
+  }
+}
+X.exclusiveGifts=exclusiveGifts;
 function giftPop(g){
   const parts=[];if(g.coins)parts.push('🪙 '+fmt(g.coins));for(const [s,e] of [['paint','🎨'],['canvas','🖼️'],['wood','🪵']])if(g[s])parts.push(e+' '+fmt(g[s]));const fr=g.frame&&FR(g.frame);
   const title=g.kind==='wall'?tx('👑 The admin loved your art, hung it on his Showroom wall, and sent you a gift! 🎁','👑 الأدمن عجبه رسمك، علّقه على جدار معرضه، وأرسل لك هدية! 🎁')
@@ -382,7 +398,7 @@ function openShop(tab){
   }else if(shopTab==='avatars'||shopTab==='banners'){
     const list=shopTab==='avatars'?AVATARS2:BANNERS2,kind=shopTab==='avatars'?'av2':'bn2';
     body+=`<p class="mjsub">${esc(shopTab==='avatars'?tx('Title avatars unlock for free with each title.','أفاتار الألقاب تنفتح مجانًا مع كل لقب.'):tx('Banners are square, like paintings.','البنرات مربعة مثل اللوحات.'))}</p><div class="mjgrid">`;
-    for(const it of list){if(it.event&&!eventOn(it.event)&&!isOwned(kind,it.id)&&!D.isAdmin)continue;const st=unlockState(it,kind);
+    for(const it of list){if(it.excl)continue;if(it.event&&!eventOn(it.event)&&!isOwned(kind,it.id)&&!D.isAdmin)continue;const st=unlockState(it,kind);
       body+=`<button class="mjit ${st==='lock'||st==='event'?'mjlk':''}" data-it="${it.id}" data-kind="${kind}"><span class="pv ${kind==='bn2'?'sq':''}" style="background-image:${svgUrl(it.svg)}"></span><span class="nm">${esc(itemName(it))}</span>${tagFor(st,it)}</button>`}
     body+='</div>';
     if(shopTab==='avatars'){ // rings around your avatar
@@ -814,7 +830,7 @@ function renderAnn(){const b=$('annBar');if(!b)return;const a=ANN;const on=a&&a.
 /* ---------- start ---------- */
 let startedFor='';
 export function start(){
-  for(const f of ['paint','people','admin2','play'])import(`./${f}.js?v=18`).then(m=>m.init&&m.init()).catch(e=>console.warn(f,e));
+  for(const f of ['paint','people','admin2','play'])import(`./${f}.js?v=21`).then(m=>m.init&&m.init()).catch(e=>console.warn(f,e));
   try{D.applyLang()}catch(e){}
   onValue(r('config/eco'),s=>{ECO={...ECO0,...(s.val()||{})};refreshOpen()},()=>{});
   onValue(r('config/events'),s=>{EVENTS=s.val()||{};refreshOpen()},()=>{});
@@ -854,7 +870,7 @@ X.whatsNew=whatsNew;
 
 /* ---------- drawn icons instead of emojis: see icons.js ---------- */
 X.ICO=(k,size)=>ico(k,size);
-X.VERSION='1.8 (Dec 20)';
+X.VERSION='1.11 (Dec 20)';
 
 
 /* ---------- drawn icons on the main menu tiles ---------- */
