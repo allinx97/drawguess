@@ -1,8 +1,8 @@
 // Draw & Guess / ارسم وخمّن — Firebase version (part 2: friends, messages, levels, leaderboard, admin)
 // Firebase project settings live in config.js. Word lists live in words.js.
 import config from './config.js?v=11';
-import {GROUPS,CATEGORIES,ROOM_SETTINGS,WORDS as RAW} from './words.js?v=22';
-import * as W from './words.js?v=22';
+import {GROUPS,CATEGORIES,ROOM_SETTINGS,WORDS as RAW} from './words.js?v=23';
+import * as W from './words.js?v=23';
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
 import {getAuth,initializeAuth,indexedDBLocalPersistence,browserLocalPersistence,browserSessionPersistence,inMemoryPersistence,onAuthStateChanged,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut,deleteUser} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
 import {getDatabase,ref,get,set,update,remove,push,onValue,onChildAdded,onChildChanged,onChildRemoved,onDisconnect,serverTimestamp,query,orderByChild,startAt,endAt,equalTo,limitToFirst,limitToLast,runTransaction,increment,orderByValue,goOffline,goOnline} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js';
@@ -24,11 +24,11 @@ difficulty:'Difficulty',easy:'Easy',medium:'Medium',hard:'Hard',easyDesc:'Simple
 wordLang:'Word language',cats:'Categories',all:'All',selected:'selected',customHint:'When Custom comes up, the drawer types their own word, or changes the category.',timer:'Time per turn',unlimited:'Unlimited',turns:'Turns per player',start:'Start game',
 needTwo:'You need at least 2 players online to start.',needCat:'Pick at least one category.',waitHost:'Waiting for the host to start the game.',hostNow:'You are now the host.',
 yourWord:'Your word',tapWord:'Tap your word to block it',guessPh:'Type your guess',send:'Send',skip:'Skip',isDrawing:'is drawing',letters:'letters',choosing:'is choosing a word',chooseTitle:'Type the word you will draw',chooseHint:'Nothing in mind? Change the category.',useWord:'Draw this',changeCat:'Change category',wordPh:'Your word',
-getReady:'Get ready',next:'Next',draws:'draws',wordWas:'The word was',guessedIt:'guessed it!',nobody:'Nobody guessed it',skipped:'skipped the word',drawerLeft:'The drawer left',blockedWord:'The players blocked this word. It won\'t come up for them again.',newWord:'New word for',
+getReady:'Get ready',next:'Next',draws:'draws',wordWas:'The word was',guessedIt:'guessed it!',nobody:'Nobody guessed it',skipped:'skipped the word',drawerLeft:'The drawer left',blockedWord:'The word was changed. Players who voted block won\'t see it again.',newWord:'New word for',
 confirmQ:'Is this the word?',confirm:'Yes, correct',cancel:'Cancel',willGet:'gets',andYou:'and you get',noGuessYet:'Guesses will show here',
-blockWord:'Block this word',blockNote:'Everyone votes for 10 seconds. If most say block, this word never shows up for these players again, and you get a new word.',blockUsed:'You already used the block vote this turn.',
+blockWord:'Block this word',blockNote:'Everyone votes for 10 seconds. You get a new word either way and keep your points. Players who vote block never see this word again.',blockUsed:'You already used the block vote this turn.',
 skipQ:'Skip this word?',skipNote:'You will lose 20 points, and the next player draws.',skipYes:'Skip (−20)',
-voteQ:'wants to block this word:',voteNote:'Block it and it never shows up for you again. No answer counts as block.',keep:'Keep it',block:'Block it',voting:'Voting',keptWord:'The players kept the word.',
+voteQ:'wants to block this word:',voteNote:'Block it and it never shows up for you again. Keep it and you can still get it later. No answer counts as block.',keep:'Keep it',block:'Block it',voting:'Voting',keptWord:'New word! Everyone kept the old one for later.',
 wantsJoin:'wants to join the game',accept:'Accept',decline:'Decline',askingHost:'Asking the host to let you in…',askNote:'The game already started. You\'ll join as soon as the host accepts.',declined:'The host declined your request.',kicked:'You were removed from the room by the host.',roomFull:'This room is full.',
 soonSocial:'Add friend and messages are coming in the next update.',kick:'Remove from room',close:'Close',points:'points',
 chat:'Chat',chatPh:'Type a message',chatHidden:'Message hidden: it had the answer',noLinks:'Links are not allowed in chat.',drawerMuted:'You can\'t chat while you are drawing.',hasWord:'You can\'t send the answer in chat.',
@@ -44,11 +44,11 @@ difficulty:'الصعوبة',easy:'سهل',medium:'متوسط',hard:'صعب',easy
 wordLang:'لغة الكلمات',cats:'الفئات',all:'الكل',selected:'مختارة',customHint:'عندما تظهر فئة الكلمات الخاصة، يكتب الرسّام كلمته بنفسه أو يغيّر الفئة.',timer:'وقت كل دور',unlimited:'بدون حد',turns:'عدد الأدوار لكل لاعب',start:'ابدأ اللعبة',
 needTwo:'تحتاج لاعبَين متصلَين على الأقل للبدء.',needCat:'اختر فئة واحدة على الأقل.',waitHost:'بانتظار المضيف ليبدأ اللعبة.',hostNow:'أصبحت أنت المضيف.',
 yourWord:'كلمتك',tapWord:'اضغط على كلمتك لحظرها',guessPh:'اكتب تخمينك',send:'إرسال',skip:'تخطي',isDrawing:'يرسم الآن',letters:'حروف',choosing:'يختار كلمة',chooseTitle:'اكتب الكلمة التي سترسمها',chooseHint:'ليس لديك فكرة؟ غيّر الفئة.',useWord:'ارسم هذه',changeCat:'تغيير الفئة',wordPh:'كلمتك',
-getReady:'استعد',next:'التالي',draws:'يرسم',wordWas:'الكلمة كانت',guessedIt:'خمّنها!',nobody:'لم يخمّنها أحد',skipped:'تخطّى الكلمة',drawerLeft:'الرسّام غادر',blockedWord:'اللاعبون حظروا هذه الكلمة. لن تظهر لهم مرة أخرى.',newWord:'كلمة جديدة لـ',
+getReady:'استعد',next:'التالي',draws:'يرسم',wordWas:'الكلمة كانت',guessedIt:'خمّنها!',nobody:'لم يخمّنها أحد',skipped:'تخطّى الكلمة',drawerLeft:'الرسّام غادر',blockedWord:'تغيّرت الكلمة. اللي صوّتوا حظر ما بتطلع لهم مرة ثانية.',newWord:'كلمة جديدة لـ',
 confirmQ:'هل هذه هي الكلمة؟',confirm:'نعم، صحيح',cancel:'إلغاء',willGet:'يحصل على',andYou:'وأنت تحصل على',noGuessYet:'ستظهر التخمينات هنا',
-blockWord:'حظر هذه الكلمة',blockNote:'الجميع يصوّت لمدة 10 ثوانٍ. إذا وافق الأغلبية، لن تظهر هذه الكلمة لهؤلاء اللاعبين مجدداً، وتحصل على كلمة جديدة.',blockUsed:'استخدمت تصويت الحظر في هذا الدور.',
+blockWord:'حظر هذه الكلمة',blockNote:'الكل يصوّت ١٠ ثواني. بتاخذ كلمة جديدة بكل الأحوال وتبقى نقاطك. اللي يصوّت حظر ما تطلع له هالكلمة مرة ثانية.',blockUsed:'استخدمت تصويت الحظر في هذا الدور.',
 skipQ:'تخطي هذه الكلمة؟',skipNote:'ستخسر 20 نقطة، ويرسم اللاعب التالي.',skipYes:'تخطي (−20)',
-voteQ:'يريد حظر هذه الكلمة:',voteNote:'إذا حُظرت فلن تظهر لك مرة أخرى. عدم الرد يُحسب حظراً.',keep:'أبقِها',block:'احظرها',voting:'تصويت',keptWord:'اللاعبون أبقوا الكلمة.',
+voteQ:'يريد حظر هذه الكلمة:',voteNote:'إذا حظرتها ما تطلع لك مرة ثانية. إذا أبقيتها ممكن تطلع لك بعدين. عدم الرد يُحسب حظر.',keep:'أبقِها',block:'احظرها',voting:'تصويت',keptWord:'كلمة جديدة! الكل أبقى الكلمة القديمة لبعدين.',
 wantsJoin:'يريد الانضمام إلى اللعبة',accept:'قبول',decline:'رفض',askingHost:'جارٍ طلب الإذن من المضيف…',askNote:'اللعبة بدأت. ستنضم فور موافقة المضيف.',declined:'المضيف رفض طلبك.',kicked:'قام المضيف بإخراجك من الغرفة.',roomFull:'هذه الغرفة ممتلئة.',
 soonSocial:'إضافة الأصدقاء والرسائل قادمة في التحديث القادم.',kick:'إخراج من الغرفة',close:'إغلاق',points:'نقطة',
 chat:'الدردشة',chatPh:'اكتب رسالة',chatHidden:'رسالة مخفية: كانت تحتوي على الإجابة',noLinks:'الروابط غير مسموحة في الدردشة.',drawerMuted:'لا يمكنك الدردشة أثناء الرسم.',hasWord:'لا يمكنك إرسال الإجابة في الدردشة.',
@@ -364,7 +364,7 @@ async function enter(c){
     M=s.val();M.order=arr(M.order);M.used=arr(M.used);M.scores=M.scores||{};M.draws=M.draws||{};M.settings=M.settings||{};M.settings.cats=arr(M.settings.cats);
     if(M.kicked&&M.kicked[me]){exitRoom(T('kicked'),true);return}
     const n=M.turn?M.turn.n:0;
-    if(n!==curN){captureRecap(curN);if(pendingG){clearTimeout(pendingG.timer);pendingG=null;$('undobar').hidden=true}curN=n;strokes=new Map();baseVer++;myGuesses=[];cur=null;dirty=true;closeSheets();$('chinp').value='';reloadBoard()}
+    if(n!==curN){captureRecap(curN);if(pendingG){clearTimeout(pendingG.timer);pendingG=null;$('undobar').hidden=true}curN=n;strokes=new Map();baseVer++;myGuesses=[];cur=null;dirty=true;closeSheets();$('chinp').value='';$('ginp').value='';try{if(document.activeElement===$('ginp'))$('ginp').blur()}catch(e){}reloadBoard()} // fresh guess box every turn
     if(M.phase!=='play')closeSheets(['choose','wordSheet','skipSheet','voteSheet','sheet']);
     applyVoteResult();
     render();
@@ -666,12 +666,12 @@ $('vblock').addEventListener('click',()=>sendVote('b'));
 function voters(){return activeIds().filter(id=>M.turn&&id!==M.turn.drawer)}
 function resolveVote(){
   const v=M.vote;if(!v||voteBusy)return;voteBusy=true;
-  const vs=voters();let yes=1,no=0;
-  for(const id of vs){const x=votes[id];if(x&&x.id===v.id&&x.v==='k')no++;else yes++}
-  const blocked=yes>no;
+  // the word always changes (drawer keeps points); it is blocked only for the drawer and players who voted block (or didn't answer)
+  const vs=voters(),who=[];for(const id of vs){const x=votes[id];if(!(x&&x.id===v.id&&x.v==='k'))who.push(id)}
+  const blocked=true,anyBlock=true;
   tx(d=>{
     if(!d.vote||d.vote.id!==v.id||!d.turn)return;
-    const res={id:v.id,wk:v.wk,word:v.word,res:blocked?'b':'k',who:vs.concat(d.turn.drawer)};
+    const res={id:v.id,wk:v.wk,word:v.word,res:'b',who:who.concat(d.turn.drawer),keepers:vs.length-who.length};
     if(blocked){
       const start=now()+3000,tm=d.settings.time||0;
       const cats=arr(d.settings.cats).filter(k=>!isCustom(k));
@@ -2527,4 +2527,4 @@ else{
   onValue(r('.info/connected'),s=>{connected=!!s.val();if(connected){armPresence();armOnline()}});
 }
 // load the Major update features (kept in their own file)
-import('./major.js?v=22').then(m=>m.start&&m.start()).catch(e=>console.error('major.js',e));
+import('./major.js?v=23').then(m=>m.start&&m.start()).catch(e=>console.error('major.js',e));

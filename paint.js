@@ -28,7 +28,17 @@ const nameOf=p=>p&&p.word?p.word:tx('Untitled','بدون اسم');
 const marketOn=()=>!D.isAdmin&&lvl()>=E('marketLevel');
 const frameVal=f=>!f?0:f.price?f.price:Math.round((f.wood*E('buyWood')+f.paint*E('buyPaint'))/0.75);
 const supVal=f=>!f?0:f.wood*E('sellWood')+f.paint*E('sellPaint');
-const extraOf=p=>{const f=FR(p.fr);return (f?frameVal(f):0)+(p.mp?E('mpValue'):0)};
+const supUsed=p=>({canvas:p.ex?(+p.cv||1):0,paint:p.ex&&p.cv===undefined?2:(+p.pt||0)}); // older Express paintings didn't save paint: count 2 // supplies that went into the painting
+const supCoins=p=>{const u=supUsed(p);return u.canvas*E('buyCanvas')+u.paint*E('buyPaint')};
+const extraOf=p=>{const f=FR(p.fr);return (f?frameVal(f):0)+supCoins(p)+(p.mp?E('mpValue'):0)};
+const lowestTotal=p=>extraOf(p)+E('minPrice'); // frame + supplies (+ name value) + the smallest painting price
+function costBox(p){const f=FR(p.fr),u=supUsed(p),row=(a,b)=>`<div style="display:flex;justify-content:space-between;gap:10px"><span>${a}</span><b>${b}</b></div>`;
+  let h=`<div class="costbox" style="background:#2f5bff14;border-radius:12px;padding:10px 12px;margin:8px 0;font-size:14px;display:grid;gap:4px">`;
+  h+=row('🖼️ '+esc(tx('Frame','البرواز'))+(f?' · '+esc(X.frameName?X.frameName(f):(f.en||'')):''),f?'🪙 '+fmt(frameVal(f)):esc(tx('None','بدون')));
+  h+=row('🎨 '+esc(tx('Supplies','الأدوات'))+(u.canvas||u.paint?` · ${u.canvas?'canvas '+u.canvas:''}${u.canvas&&u.paint?', ':''}${u.paint?'paint '+u.paint:''}`.replace('canvas',tx('canvas','كانفس')).replace('paint',tx('paint','ألوان')):''),'🪙 '+fmt(supCoins(p)));
+  if(p.mp)h+=row('✨ '+esc(tx('Name value','قيمة الاسم')),'🪙 '+fmt(E('mpValue')));
+  h+=`<div style="border-top:1px dashed #8886;margin-top:2px;padding-top:4px">`+row(esc(tx('Added on top automatically','تنضاف تلقائيًا فوق سعرك')),'🪙 '+fmt(extraOf(p)))+`</div></div>`;
+  return h}
 const totalOf=p=>(p.price|0)+extraOf(p);
 const gamePrice=p=>E('sellBase')+supVal(FR(p.fr))+(p.mp?E('mpValue'):0);
 const breakGives=p=>{const f=FR(p.fr);return {canvas:1,wood:f?Math.floor(f.wood/2):0}};
@@ -220,7 +230,7 @@ async function doExSave(name){
     const sr=(await get(r('drafts/'+D.me))).val()||{};
     if(Object.keys(sr).length>=showroomMax()){showroomFull();return}
     const pid=push(r('posts')).key,o={};
-    o[`posts/${pid}`]={uid:D.me,name:D.acct.name,word:name,img,at:serverTimestamp(),likes:0,own:D.me,ownName:D.acct.name,ex:1,fr:exFrame||null,mp:lvl()>=MPLV&&!D.isAdmin?1:null,rd:1};
+    o[`posts/${pid}`]={uid:D.me,name:D.acct.name,word:name,img,at:serverTimestamp(),likes:0,own:D.me,ownName:D.acct.name,ex:1,cv:c.canvas||1,pt:c.paint||null,fr:exFrame||null,mp:lvl()>=MPLV&&!D.isAdmin?1:null,rd:1};
     o[`drafts/${D.me}/${pid}`]=serverTimestamp();
     if(exFrame&&!D.isAdmin)o[`users/${D.me}/frames/${exFrame}`]=(S.frames[exFrame]|0)-1;
     if(await eco(o,{sup:{canvas:-c.canvas,paint:-c.paint}})){
@@ -384,12 +394,12 @@ function numSheet(title,html,init,min,max,cb,extra){
 function setPrice(p){
   const ex=extraOf(p),clearOk=hasPerk(50)&&perkLeft('clear')>0,minTot=p.lastSold&&!clearOk?p.lastSold+1:0;
   const minP=Math.max(E('minPrice'),minTot-ex);
-  numSheet(tx('Sell for a price','بيع بسعر'),`<p class="mjsub">${esc(tx('Price for the painting. The frame and name value are added on top.','سعر اللوحة. البرواز وقيمة الاسم تنضاف فوقه.'))}${p.lastSold?'<br>'+esc(tx(`Last sold for 🪙 ${p.lastSold}, so the total must be higher.`,`آخر بيعة بـ 🪙 ${p.lastSold}، فلازم المجموع يكون أعلى.`)):''}</p><div class="ltag" style="text-align:center;font-weight:800">${esc(tx(`Lowest price 🪙 ${fmt(minP)} · Highest 🪙 ${fmt(E('maxPrice'))}`,`أقل سعر 🪙 ${fmt(minP)} · أعلى سعر 🪙 ${fmt(E('maxPrice'))}`))}</div>`,
+  numSheet(tx('Sell for a price','بيع بسعر'),`${costBox(p)}<div style="text-align:center;font-size:17px;font-weight:900;margin:10px 0 2px">🎨 ${esc(tx('Place a value for your artwork!','حط قيمة لتحفتك الفنية!'))}</div><p class="mjsub">${esc(tx('Type YOUR value for the art itself. The frame and supplies are always added on top, so nobody gets them for less than they cost.','اكتب قيمتك أنت للرسمة نفسها. البرواز والأدوات دايمًا تنضاف فوقها، عشان محد ياخذهم بأقل من قيمتهم.'))}${p.lastSold?'<br>'+esc(tx(`Last sold for 🪙 ${p.lastSold}, so the total must be higher.`,`آخر بيعة بـ 🪙 ${p.lastSold}، فلازم المجموع يكون أعلى.`)):''}</p><div class="ltag" style="text-align:center;font-weight:800">${esc(tx(`Your value: lowest 🪙 ${fmt(minP)} · highest 🪙 ${fmt(E('maxPrice'))}`,`قيمتك: أقلها 🪙 ${fmt(minP)} · أعلاها 🪙 ${fmt(E('maxPrice'))}`))}</div>`,
     Math.max(p.price||50,minP),minP,E('maxPrice'),async n=>{
       const tot=n+ex,o={[`posts/${p.pid}/price`]:n,[`posts/${p.pid}/listedAt`]:serverTimestamp()};
       if(p.lastSold&&tot<=p.lastSold){if(!clearOk){D.toast(tx('Too low.','أقل من اللازم.'),true);return}Object.assign(o,perkUsedUpd('clear'))}
       try{await update(D.ref(D.db),o);D.toast('✓ '+tx('Listed in the Museum','انعرضت في المتحف'));reopen(p.pid)}catch(e){D.wErr(e)}
-    },n=>{const tot=n+ex;return `${n<minP?`<div class="st-r" style="text-align:center;font-weight:800">${esc(tx(`Too low. The lowest price is 🪙 ${fmt(minP)}.`,`أقل من اللازم. أقل سعر 🪙 ${fmt(minP)}.`))}</div>`:''}<div class="ltag" style="text-align:center">${esc(tx('Buyer pays','المشتري يدفع'))} 🪙 ${fmt(tot)}</div>${feeLine(tot)}${p.lastSold&&tot<=p.lastSold?`<div class="st-r" style="text-align:center">${esc(clearOk?tx('Below last price: uses your Clearance perk','أقل من آخر سعر: بتستخدم ميزة التصفية'):tx('Must be higher than the last price','لازم أعلى من آخر سعر'))}</div>`:''}`});
+    },n=>{const tot=n+ex;return `${n<minP?`<div class="st-r" style="text-align:center;font-weight:800">${esc(tx(`Too low. The lowest price is 🪙 ${fmt(minP)}.`,`أقل من اللازم. أقل سعر 🪙 ${fmt(minP)}.`))}</div>`:''}<div style="margin:8px 0 4px;padding:10px;border-radius:14px;background:#ffd34d;color:#2a2000;text-align:center"><div style="font-size:13px;font-weight:700">${esc(tx(`Your value ${fmt(n)} + frame & supplies ${fmt(ex)}`,`قيمتك ${fmt(n)} + البرواز والأدوات ${fmt(ex)}`))}</div><div style="font-size:24px;font-weight:900;margin-top:2px">${esc(tx('Buyer pays','المشتري يدفع'))} 🪙 ${fmt(tot)}</div><div style="font-size:12px;font-weight:700;opacity:.8">${esc(tx('This is the final price in the Museum','هذا السعر النهائي في المتحف'))}</div></div>${feeLine(tot)}${p.lastSold&&tot<=p.lastSold?`<div class="st-r" style="text-align:center">${esc(clearOk?tx('Below last price: uses your Clearance perk','أقل من آخر سعر: بتستخدم ميزة التصفية'):tx('Must be higher than the last price','لازم أعلى من آخر سعر'))}</div>`:''}`});
 }
 async function stopSell(p){try{await update(r('posts/'+p.pid),{price:null,listedAt:null});reopen(p.pid)}catch(e){D.wErr(e)}}
 function setMinBid(p){numSheet(tx('Lowest bid','أقل مزايدة'),`<p class="mjsub">${esc(tx('Bids must start at this. 0 = any amount.','المزايدات تبدأ من هذا الرقم. ٠ = أي مبلغ.'))}</p>`,p.minBid||0,0,E('maxPrice'),async n=>{try{await update(r('posts/'+p.pid),{minBid:n||null});reopen(p.pid)}catch(e){D.wErr(e)}})}
@@ -405,7 +415,7 @@ function moveTo(p,uid,name,a,o){ // ownership change, shared by buy, accept and 
     [`posts/${p.pid}/minBid`]:null,[`posts/${p.pid}/listedAt`]:null,[`posts/${p.pid}/spot`]:null,[`posts/${p.pid}/st`]:null,[`posts/${p.pid}/cp`]:null,
     [`posts/${p.pid}/prevOwn`]:own(p),[`posts/${p.pid}/prevOwnName`]:ownName(p),[`bids/${p.pid}`]:null,[`drafts/${uid}/${p.pid}`]:serverTimestamp()});
   if(a)o[`posts/${p.pid}/lastSold`]=a;
-  const was=own(p);if(was&&was!=='museum'){o[`drafts/${was}/${p.pid}`]=null;o[`users/${was}/favs/${p.pid}`]=null}
+  const was=own(p);if(was&&was!=='museum'){o[`drafts/${was}/${p.pid}`]=null} // (the seller's Favorites clean themselves on the seller's phone: the buyer may not write there)
   return o;
 }
 async function buyIt(p){
@@ -466,7 +476,7 @@ function offerSheet(title,sub,min,max,cb){
 }
 async function makeOffer(p){
   if(!needMarket())return;p=await loadP(p.pid,true);if(!p||isMine(p)||!(p.price>0)){reopen(ppPid);return}p.pid=ppPid;
-  const tot=totalOf(p),min=Math.max(E('minPrice'),(p.lastSold|0)+1),max=tot-1;
+  const tot=totalOf(p),min=Math.max(lowestTotal(p),(p.lastSold|0)+1),max=tot-1;
   if(min>max){D.toast(tx('This price is already as low as it can go.','هذا السعر أقل شي ممكن.'),true);return}
   const held=(S.mybids||{})[p.pid]|0;
   offerSheet(tx('Make an offer','قدّم عرض'),tx('Offer less than the price. Your coins are held until the owner answers or you withdraw.','اعرض أقل من السعر. كوينزك تنحجز لين يرد المالك أو تسحب عرضك.'),min,max,async(a,m)=>{
@@ -491,7 +501,7 @@ async function declineOffer(p,u){
 }
 async function counterOffer(p,u){
   p=await loadP(p.pid,true);if(!p||!isMine(p))return;p.pid=ppPid;const b=(await get(r(`bids/${p.pid}/${u}`))).val();if(!b)return;
-  const tot=totalOf(p),min=Math.max(b.a+1,E('minPrice'),(p.lastSold|0)+1),max=tot;
+  const tot=totalOf(p),min=Math.max(b.a+1,lowestTotal(p),(p.lastSold|0)+1),max=tot;
   if(min>max){D.toast(tx('Their offer is already close to your price. Just accept it!','عرضه قريب من سعرك. اقبله!'),true);return}
   offerSheet(tx('Counter offer','رد بسعر'),tx(`${b.n} offered 🪙 ${b.a}. Send them your price.`,`${b.n} عرض 🪙 ${b.a}. أرسل له سعرك.`),min,max,async(a,m)=>{
     const k=push(r('notifs/'+u)).key;
@@ -509,7 +519,7 @@ async function acceptCounter(p){
 }
 async function bidIt(p){
   if(!needMarket())return;p=await loadP(p.pid,true);if(!p||isMine(p)||p.price>0||p.st){reopen(ppPid);return}p.pid=ppPid;
-  const mine=(S.mybids||{})[p.pid]|0,top=p.top?p.top.a:0,min=Math.max(top+1,p.minBid|0,(p.lastSold|0)+1,mine+1,E('minPrice'));
+  const mine=(S.mybids||{})[p.pid]|0,top=p.top?p.top.a:0,min=Math.max(top+1,p.minBid|0,(p.lastSold|0)+1,mine+1,lowestTotal(p));
   numSheet(tx('Your bid','مزايدتك'),`<p class="mjsub">${esc(tx('Your coins are held until you are outbid or remove your bid. Then they come back.','كوينزك تنحجز لين أحد يزايد عليك أو تسحب مزايدتك، وبعدها ترجع لك.'))}</p>${mine?`<p class="ltag">${esc(tx('Already held','محجوز'))}: 🪙 ${fmt(mine)}</p>`:''}`,
     min,min,E('maxPrice'),async a=>{
       const fresh=await loadP(p.pid,true);if(!fresh||fresh.top&&fresh.top.a>=a&&fresh.top.u!==D.me){D.toast(tx('Someone bid higher. Try again!','أحد زايد أعلى. جرّب مرة ثانية!'),true);reopen(p.pid);return}
@@ -888,7 +898,9 @@ export function init(){
     if(!D.acct){pFor='';return}
     if(pFor===D.me)return;pFor=D.me;
     watchBids();watchNot();watchMuseumNew();ccWatch(D.me);
-    onValue(r(`users/${D.me}/favs`),s=>{S.favs=s.val()||{}},()=>{});
+    const cleanFavs=()=>{for(const pid of Object.keys(S.favs||{})){if(!D.okPid(pid))continue;get(r(`posts/${pid}/own`)).then(x=>{const o=x.val();if(x.exists()&&o!==D.me)remove(r(`users/${D.me}/favs/${pid}`)).catch(()=>{})}).catch(()=>{})}};
+    onValue(r(`users/${D.me}/favs`),s=>{S.favs=s.val()||{};cleanFavs()},()=>{});
+    onValue(r(`drafts/${D.me}`),()=>cleanFavs(),()=>{}); // a painting sold away -> out of my Favorites at once
     if(D.isAdmin&&ADMIN_UID!==D.me)set(r('config/adminUid'),D.me).then(()=>{ADMIN_UID=D.me}).catch(()=>{});
   },800);
 }

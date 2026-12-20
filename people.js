@@ -118,8 +118,9 @@ async function openProfile(id,name){
   ban.onclick=e=>{if(e.target.closest('button'))return;bannerView(ban.style.backgroundImage,cr&&!cr.hidden?cr.textContent:'')};
   // grid
   const grid=el.querySelector('[data-pgrid]');
-  const ids=prTab==='fav'?favs:show;
-  await Promise.all([...ids,...wall.map(w=>w[1].pid)].map(k=>X.loadP(k)));
+  let ids=prTab==='fav'?favs:show;
+  const _lp=await Promise.all([...ids,...wall.map(w=>w[1].pid)].map(k=>X.loadP(k)));
+  if(prTab==='fav')ids=ids.filter((k,i)=>{const q=_lp[i];return !q||!q.own||q.own===id}); // sold paintings leave Favorites straight away
   let cards=(await Promise.all(ids.map(k=>X.cardHtml(k)))).join('');
   if(prTab==='show'&&wall.length)cards=(await Promise.all(wall.map(async([k,w])=>{const c=await X.cardHtml(w.pid);return c.replace('<div class="pcwrap">',`<div class="pcwrap"><span class="featured">⭐ ${esc(tx('Featured','مميّزة'))}</span>`).replace('data-open=',`data-wk="${esc(k)}" data-open=`)}))).join('')+cards;
   if(prTab==='fav'&&!favs.length){ // older pinned paintings (before the update)
