@@ -1,11 +1,11 @@
 // Draw & Guess / ارسم وخمّن — Firebase version (part 2: friends, messages, levels, leaderboard, admin)
 // Firebase project settings live in config.js. Word lists live in words.js.
-import config from './config.js?v=8';
-import {GROUPS,CATEGORIES,ROOM_SETTINGS,WORDS as RAW} from './words.js?v=8';
-import * as W from './words.js?v=8';
+import config from './config.js?v=9';
+import {GROUPS,CATEGORIES,ROOM_SETTINGS,WORDS as RAW} from './words.js?v=9';
+import * as W from './words.js?v=9';
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
 import {getAuth,onAuthStateChanged,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
-import {getDatabase,ref,get,set,update,remove,push,onValue,onChildAdded,onChildChanged,onChildRemoved,onDisconnect,serverTimestamp,query,orderByChild,startAt,endAt,equalTo,limitToFirst,limitToLast,runTransaction,increment,orderByValue} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js';
+import {getDatabase,ref,get,set,update,remove,push,onValue,onChildAdded,onChildChanged,onChildRemoved,onDisconnect,serverTimestamp,query,orderByChild,startAt,endAt,equalTo,limitToFirst,limitToLast,runTransaction,increment,orderByValue,goOffline,goOnline} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js';
 
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -129,7 +129,7 @@ function avColor(id){
   if(players[id]){const ids=Object.keys(players).sort((x,y)=>(players[x].joinedAt||0)-(players[y].joinedAt||0)||(x<y?-1:1));return AVC[ids.indexOf(id)%AVC.length]}
   let h=0;for(const ch of String(id))h=(h*31+ch.charCodeAt(0))>>>0;return AVC[h%AVC.length]}
 const initial=n=>esc(([...String(n||'?')][0]||'?').toUpperCase());
-const avHTML=id=>`<span class="av" style="background:${avColor(id)}">${initial(nameOf(id))}</span>`;
+const avHTML=id=>`<span class="av" data-avu="${esc(id)}" style="background:${avColor(id)}">${initial(nameOf(id))}</span>`;
 
 /* ---------- home & accounts ---------- */
 let authMode='in',pendingName='';
@@ -227,7 +227,7 @@ async function searchPlayers(){
     if(norm($('psearch').value)!==q)return;
     const list=[];s.forEach(c=>{if(c.key!==me)list.push([c.key,c.val()||{}])});
     $('presults').innerHTML=list.length?list.map(([id,v])=>{const inR=players[id]&&!gone(id),sent=sentInv.has(id),n=String(v.name||'').slice(0,15);
-      return `<li><span class="av" style="background:${avColor(id)}">${initial(n)}</span><span class="nm">${esc(n)}</span>${inR?`<span class="badge">${esc(T('inRoom'))}</span>`:`<button class="${sent?'':'pri'}" data-inv="${esc(id)}" data-n="${esc(n)}"${sent?' disabled':''}>${esc(T(sent?'invited':'invite'))}</button>`}</li>`}).join(''):`<li><span class="nm note">${esc(T('noResults'))}</span></li>`;
+      return `<li><span class="av" data-avu="${esc(id)}" style="background:${avColor(id)}">${initial(n)}</span><span class="nm">${esc(n)}</span>${inR?`<span class="badge">${esc(T('inRoom'))}</span>`:`<button class="${sent?'':'pri'}" data-inv="${esc(id)}" data-n="${esc(n)}"${sent?' disabled':''}>${esc(T(sent?'invited':'invite'))}</button>`}</li>`}).join(''):`<li><span class="nm note">${esc(T('noResults'))}</span></li>`;
   }catch(e){wErr(e)}
 }
 $('presults').addEventListener('click',async e=>{
@@ -319,7 +319,7 @@ function armPresence(){
   onDisconnect(p).remove().then(()=>set(p,true)).catch(()=>{});
 }
 async function enter(c){
-  leaveSubs();code=c;M=null;players={};pFail=false;reqSent=false;presenceReady=false;online=new Set([me]);strokes=new Map();guesses=[];chat=[];votes={};reqs={};curN=0;chatSeen=Date.now();chatSeenKeys=null;
+  leaveSubs();code=c;M=null;players={};pFail=false;reqSent=false;presenceReady=false;online=new Set([me]);strokes=new Map();guesses=[];chat=[];votes={};reqs={};curN=0;chatSeen=Date.now();chatSeenKeys=null;rdone={};emoSeen=new Set();earlyAsked=0;
   sentInv=new Set();$('psearch').value='';$('presults').innerHTML='';$('linktxt').hidden=true;
   ls.set('dg_last',c);try{history.replaceState(null,'','#'+c)}catch(e){location.hash=c}
   show('waitScr');$('wcode').textContent=c;$('wmsg').textContent=T('connecting');$('wnote').textContent='';
@@ -348,6 +348,8 @@ async function enter(c){
   unsubs.push(onValue(r(b+'/guesses'),s=>{if(code!==c)return;const v=s.val()||{};guesses=Object.keys(v).map(k=>({...v[k],key:k}));renderGuesses()},()=>{}));
   unsubs.push(onValue(query(r(b+'/chat'),limitToLast(80)),s=>{if(code!==c)return;const v=s.val()||{};chat=Object.keys(v).sort().map(k=>({...v[k],key:k}));notePosts();renderChat()},()=>{}));
   unsubs.push(onValue(r(b+'/votes'),s=>{if(code!==c)return;votes=s.val()||{}},()=>{}));
+  unsubs.push(onValue(r(b+'/rdone'),s=>{if(code!==c)return;rdone=s.val()||{};const md={};for(const n of Object.keys(rdone))if((rdone[n]||{})[me])md[n]=1;renderTimer()},()=>{}));
+  unsubs.push(onValue(r(b+'/emo'),s=>{if(code!==c)return;const v=s.val()||{},first=!emoSeen.size&&!emoSeen.init;emoSeen.init=1;for(const n of Object.keys(v))for(const k of Object.keys(v[n]||{})){const id=n+'/'+k;if(!emoSeen.has(id)){emoSeen.add(id);if(!first&&M&&M.turn&&String(M.turn.n-1)===n&&typeof v[n][k].e==='string'&&RC_EMO.includes(v[n][k].e))flyEmo(v[n][k].e)}}},()=>{}));
   unsubs.push(onValue(r(b+'/likes'),s=>{if(code!==c)return;likes=s.val()||{};renderLikes();if(M&&M.phase==='end')renderEndExtras()},()=>{}));
   unsubs.push(onValue(r(b+'/requests'),s=>{if(code!==c)return;reqs=s.val()||{};render()},()=>{}));
 }
@@ -409,7 +411,7 @@ function render(){
 }
 function plistHTML(ids){
   return ids.map(id=>{const on=online.has(id);
-    return `<li class="tap${on?'':' off'}" data-card="${esc(id)}">${avHTML(id)}<span class="nm">${esc(nameOf(id))}</span>${players[id]&&players[id].lvl?`<span class="lv">${esc(T('lv'))} ${players[id].lvl|0}</span>`:''}${M.hostId===id?`<span class="badge">${CROWN}${esc(T('host'))}</span>`:''}${id===me?`<span class="badge">${esc(T('you'))}</span>`:''}${on?'':`<span class="badge">${esc(T('away'))}</span>`}</li>`}).join('');
+    return `<li class="tap${on?'':' off'}" data-card="${esc(id)}">${avHTML(id)}<span class="nm">${esc(nameOf(id))}</span>${players[id]&&players[id].lvl?tBadge(players[id].lvl):''}${M.hostId===id?`<span class="badge">${CROWN}${esc(T('host'))}</span>`:''}${id===me?`<span class="badge">${esc(T('you'))}</span>`:''}${on?'':`<span class="badge">${esc(T('away'))}</span>`}</li>`}).join('');
 }
 const CROWN='<svg class="crown" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M3 7l4.5 4L12 4l4.5 7L21 7l-2 12H5z" fill="currentColor"/></svg>';
 const PEN='<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="M3 21l3.5-1 11-11-2.5-2.5-11 11L3 21zM16 5.5l2.5 2.5 2-2-2.5-2.5z" fill="currentColor"/></svg>';
@@ -551,7 +553,7 @@ function nextTurn(d,n,afterDrawer){
   if(!pick)return null;
   draws[pick]=(draws[pick]||0)+1;
   const cats=arr(d.settings.cats);const cat=cats[Math.random()*cats.length|0];
-  const start=now()+(n===1?2500:5000),tm=d.settings.time||0;
+  const start=now()+(n===1?2500:10000),tm=d.settings.time||0;
   if(isCustom(cat))return {turn:{n,drawer:pick,word:'',wk:'',cat,choosing:true,start,end:0},draws,used:arr(d.used)};
   const x=pickWord(d.settings,arr(d.used),[cat]);
   return {turn:{n,drawer:pick,word:x.text,wk:x.k,cat:x.cat,choosing:false,start,end:tm?start+tm*1000:0},draws,used:x.used};
@@ -564,7 +566,7 @@ function startGame(){
     const g={...d,order,draws:{},scores:{},last:null,vote:null,lastVote:null,phase:'play',turn:null,allow:null,gid:Math.random().toString(36).slice(2,12)};
     const nx=nextTurn(g,1,null);if(!nx)return;
     return {...g,turn:nx.turn,draws:nx.draws,used:nx.used,aliveAt:now()};
-  }).then(res=>{remove(r(base()+'/board')).catch(()=>{});remove(r(base()+'/guesses')).catch(()=>{});if(res&&res.committed){bump('games');remove(r(base()+'/likes')).catch(()=>{})}}).catch(wErr).finally(()=>{$('rematch').disabled=false});
+  }).then(res=>{remove(r(base()+'/board')).catch(()=>{});remove(r(base()+'/guesses')).catch(()=>{});if(res&&res.committed){bump('games');remove(r(base()+'/likes')).catch(()=>{});remove(r(base()+'/rdone')).catch(()=>{});remove(r(base()+'/emo')).catch(()=>{})}}).catch(wErr).finally(()=>{$('rematch').disabled=false});
 }
 $('startBtn').addEventListener('click',startGame);
 $('rematch').addEventListener('click',startGame);
@@ -738,7 +740,8 @@ function renderTimer(){
       if(l.kind==='block')h+=`<span>${esc(T('blockedWord'))}</span><span class="w">${esc(l.word)}</span><span style="opacity:.75;margin-top:6px">${esc(T('newWord')+' '+nameOf(t.drawer))}</span>`;
       else{
         h+=`<span>${esc(T('wordWas'))}</span><span class="w">${esc(l.word)}</span>`;
-        if(recap&&recap.n===t.n-1&&recap.img)h+=`<img class="recap" alt="" src="${recap.img}">`+(l.drawer!==me&&players[me]?`<div class="likes"><button type="button" data-like="1" aria-label="like"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M7 11v9H4v-9zM7 11l4-8c1.7 0 2.6 1.2 2.2 2.9L12.6 9H19a2 2 0 0 1 2 2.3l-1.2 7A2 2 0 0 1 17.8 20H7" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg> <b data-lc="1">0</b></button><button type="button" data-like="-1" aria-label="dislike"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" style="transform:scaleY(-1)"><path d="M7 11v9H4v-9zM7 11l4-8c1.7 0 2.6 1.2 2.2 2.9L12.6 9H19a2 2 0 0 1 2 2.3l-1.2 7A2 2 0 0 1 17.8 20H7" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg> <b data-lc="-1">0</b></button></div>`:`<div class="likes ro"><span><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M7 11v9H4v-9zM7 11l4-8c1.7 0 2.6 1.2 2.2 2.9L12.6 9H19a2 2 0 0 1 2 2.3l-1.2 7A2 2 0 0 1 17.8 20H7" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg> <b data-lc="1">0</b></span><span><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" style="transform:scaleY(-1)"><path d="M7 11v9H4v-9zM7 11l4-8c1.7 0 2.6 1.2 2.2 2.9L12.6 9H19a2 2 0 0 1 2 2.3l-1.2 7A2 2 0 0 1 17.8 20H7" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg> <b data-lc="-1">0</b></span></div>`);
+        if(!recapOpenFor(t.n-1)){h=`<span class="w" style="font-size:20px">${esc(T('waitOthers'))}</span>`}
+        else if(recap&&recap.n===t.n-1&&recap.img)h+=`<img class="recap" alt="" src="${recap.img}">`+(l.drawer!==me&&players[me]?`<div class="likes"><button type="button" data-like="1" aria-label="like"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M7 11v9H4v-9zM7 11l4-8c1.7 0 2.6 1.2 2.2 2.9L12.6 9H19a2 2 0 0 1 2 2.3l-1.2 7A2 2 0 0 1 17.8 20H7" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg> <b data-lc="1">0</b></button><button type="button" data-like="-1" aria-label="dislike"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" style="transform:scaleY(-1)"><path d="M7 11v9H4v-9zM7 11l4-8c1.7 0 2.6 1.2 2.2 2.9L12.6 9H19a2 2 0 0 1 2 2.3l-1.2 7A2 2 0 0 1 17.8 20H7" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg> <b data-lc="-1">0</b></button></div>`:`<div class="likes ro"><span><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M7 11v9H4v-9zM7 11l4-8c1.7 0 2.6 1.2 2.2 2.9L12.6 9H19a2 2 0 0 1 2 2.3l-1.2 7A2 2 0 0 1 17.8 20H7" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg> <b data-lc="1">0</b></span><span><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" style="transform:scaleY(-1)"><path d="M7 11v9H4v-9zM7 11l4-8c1.7 0 2.6 1.2 2.2 2.9L12.6 9H19a2 2 0 0 1 2 2.3l-1.2 7A2 2 0 0 1 17.8 20H7" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg> <b data-lc="-1">0</b></span></div>`);
         if(l.kind==='guess')h+=`<span>${esc(nameOf(l.winner)+' '+T('guessedIt'))} <span class="pt">+${l.pts|0}</span></span><span>${esc(nameOf(l.drawer))} <span class="pt">+${l.dpts|0}</span></span>`;
         else if(l.kind==='skip')h+=`<span>${esc(nameOf(l.drawer)+' '+T('skipped'))}${l.dpts?` <span class="ng">${l.dpts}</span>`:''}</span>`;
         else if(l.kind==='left')h+=`<span>${esc(T('drawerLeft'))}</span>`;
@@ -746,8 +749,11 @@ function renderTimer(){
       }
     }else h+=`<span class="w">${esc(T('getReady'))}</span>`;
     if(!(l&&l.kind==='block'&&t.n>1))h+=`<span style="opacity:.75;margin-top:6px">${esc(T('next'))}: ${esc(nameOf(t.drawer)+' '+T('draws'))}</span>`;
-    if(ov.hidden||ov.dataset.n!=String(t.n)){$('overin').innerHTML=h;if(ov.dataset.n!=String(t.n)&&l&&l.kind==='guess'&&t.n>1&&!amDrawerOf(l))confetti();ov.dataset.n=t.n;renderLikes()}
-    ov.hidden=false;
+    const isRc=!!(l&&t.n>1&&l.kind!=='block'),open=isRc&&recapOpenFor(t.n-1);
+    if(open&&!h.includes('class="w" style="font-size:20px"'))h+=recapExtras(t,l);
+    const key=t.n+':'+(open?'o':'c')+':'+JSON.stringify(likes[t.n-1]||{});
+    if(ov.hidden||ov.dataset.k!==key){const first=ov.dataset.n!=String(t.n);$('overin').innerHTML=h;if(first&&l&&t.n>1&&l.kind!=='block'){if(l.kind==='guess'&&!amDrawerOf(l))confetti();if(l.kind==='guess'||l.kind==='time'||l.kind==='skip')reactPop(l.kind==='guess')}ov.dataset.n=t.n;ov.dataset.k=key;renderLikes()}
+    ov.classList.toggle('act',open);ov.hidden=false;maybeStartEarly();
   }else ov.hidden=true;
   $('ginp').disabled=pre||!!t.choosing;
   const cd=Math.max(0,2000-(Date.now()-lastGuess));$('cool').style.width=(cd/2000*100)+'%';
@@ -1051,7 +1057,7 @@ syncTools();
    ===================================================================== */
 Object.assign(L.en,{
 friends:'Friends',messages:'Messages',leaderboard:'Leaderboard',suggest:'Suggestions',admin:'Admin',back:'Back',
-sugHint:'Suggest a category, report a bug, help us improve!',level:'Level',titleL:'Title',draftMax:'You can keep up to 20 drafts. Delete one to save a new one.',blockHint:'Word impossible to draw? Tap it to vote it out.',expressArt:'Express your art',paintings:'Paintings',artSave:'Save',artMax:'You can keep up to 5 paintings. Delete one to make room.',artDelQ:'Delete this painting?',artSaved:'Saved to your profile!',artBy:'Painted by',artEmpty:'Draw something first.',artTooBig:'This painting is too detailed to save. Try clearing some.',delPainting:'Delete painting',myProfile:'Tap your name to see your profile',lvUpT:'Level up!',newTitle:'New title!',nowTitle:'Your title right now',nextTitle:'Next title at level {n}:',topTitle:'You reached the top title!',okNice:'Nice!',lv:'Lv',
+sugHint:'Suggest a category, report a bug, help us improve!',level:'Level',titleL:'Title',nSale:'bought your drawing as a banner',draftMax:'You can keep up to 20 drafts. Delete one to save a new one.',blockHint:'Word impossible to draw? Tap it to vote it out.',expressArt:'Express your art',paintings:'Paintings',artSave:'Save',artMax:'You can keep up to 5 paintings. Delete one to make room.',artDelQ:'Delete this painting?',artSaved:'Saved to your profile!',artBy:'Painted by',artEmpty:'Draw something first.',artTooBig:'This painting is too detailed to save. Try clearing some.',delPainting:'Delete painting',myProfile:'Tap your name to see your profile',lvUpT:'Level up!',newTitle:'New title!',nowTitle:'Your title right now',nextTitle:'Next title at level {n}:',topTitle:'You reached the top title!',okNice:'Nice!',lv:'Lv',
 friendReqs:'Friend requests',addFriend:'Add friend',yourFriends:'Your friends',noFriends:'No friends yet. Search for a username above, or tap a player during a game.',
 reqSent:'Request sent',friendsYes:'Friends ✓',acceptReq:'Accept request',removeFriend:'Remove friend',removeFriendQ:'Remove {n} from your friends?',remove:'Remove',
 friendAdded:'You are now friends with',reqSentTo:'Friend request sent to',message:'Message',blockUser:'Block',unblock:'Unblock',blockedList:'Blocked players',blockedTag:'Blocked',
@@ -1070,7 +1076,7 @@ aViewChats:'View chats',aSince:'Joined',aWins:'Wins',aJoinedR:'Rooms joined',aPo
 );
 Object.assign(L.ar,{
 friends:'الأصدقاء',messages:'الرسائل',leaderboard:'المتصدرون',suggest:'اقتراحات',admin:'الإدارة',back:'رجوع',
-sugHint:'اقترح فئة، بلّغ عن مشكلة، وساعدنا نطوّر اللعبة!',level:'المستوى',titleL:'اللقب',draftMax:'تقدر تحتفظ بـ 20 مسوّدة بس. احذف وحدة عشان تحفظ جديدة.',blockHint:'الكلمة مستحيلة ترسمها؟ اضغط عليها وصوّتوا تحذفونها.',expressArt:'عبّر عن فنّك',paintings:'اللوحات',artSave:'حفظ',artMax:'تقدر تحتفظ بـ 5 لوحات بس. احذف وحدة عشان تضيف جديدة.',artDelQ:'حذف هذه اللوحة؟',artSaved:'انحفظت في ملفك!',artBy:'رسم',artEmpty:'ارسم شي أول.',artTooBig:'اللوحة فيها تفاصيل وايد. جرّب تمسح شوي.',delPainting:'حذف اللوحة',myProfile:'اضغط على اسمك عشان تشوف ملفك',lvUpT:'مستوى جديد!',newTitle:'لقب جديد!',nowTitle:'لقبك الحالي',nextTitle:'اللقب الجاي عند المستوى {n}:',topTitle:'وصلت لأعلى لقب!',okNice:'حلو!',lv:'مستوى',
+sugHint:'اقترح فئة، بلّغ عن مشكلة، وساعدنا نطوّر اللعبة!',level:'المستوى',titleL:'اللقب',nSale:'اشترى رسمتك كغلاف',draftMax:'تقدر تحتفظ بـ 20 مسوّدة بس. احذف وحدة عشان تحفظ جديدة.',blockHint:'الكلمة مستحيلة ترسمها؟ اضغط عليها وصوّتوا تحذفونها.',expressArt:'عبّر عن فنّك',paintings:'اللوحات',artSave:'حفظ',artMax:'تقدر تحتفظ بـ 5 لوحات بس. احذف وحدة عشان تضيف جديدة.',artDelQ:'حذف هذه اللوحة؟',artSaved:'انحفظت في ملفك!',artBy:'رسم',artEmpty:'ارسم شي أول.',artTooBig:'اللوحة فيها تفاصيل وايد. جرّب تمسح شوي.',delPainting:'حذف اللوحة',myProfile:'اضغط على اسمك عشان تشوف ملفك',lvUpT:'مستوى جديد!',newTitle:'لقب جديد!',nowTitle:'لقبك الحالي',nextTitle:'اللقب الجاي عند المستوى {n}:',topTitle:'وصلت لأعلى لقب!',okNice:'حلو!',lv:'مستوى',
 friendReqs:'طلبات الصداقة',addFriend:'إضافة صديق',yourFriends:'أصدقاؤك',noFriends:'لا يوجد أصدقاء بعد. ابحث باسم المستخدم في الأعلى، أو اضغط على لاعب أثناء اللعب.',
 reqSent:'تم إرسال الطلب',friendsYes:'أصدقاء ✓',acceptReq:'قبول الطلب',removeFriend:'إزالة الصديق',removeFriendQ:'إزالة {n} من أصدقائك؟',remove:'إزالة',
 friendAdded:'أصبحتما صديقين:',reqSentTo:'تم إرسال طلب صداقة إلى',message:'مراسلة',blockUser:'حظر',unblock:'إلغاء الحظر',blockedList:'اللاعبون المحظورون',blockedTag:'محظور',
@@ -1092,7 +1098,7 @@ let isAdmin=false;
 const Tn=(k,n)=>T(k).replace('{n}',n);
 const n15=v=>String(v??'?').slice(0,15);
 const okId=id=>/^[A-Za-z0-9]{10,40}$/.test(id||'');
-const avFor=(id,n)=>`<span class="av" style="background:${avColor(id)}">${initial(n)}</span>`;
+const avFor=(id,n)=>`<span class="av" data-avu="${esc(id)}" style="background:${avColor(id)}">${initial(n)}</span>`;
 function nameFromEmail(e){const m=/^u([0-9a-f]+)@drawguess\.app$/.exec(e||'');if(!m)return '';try{return new TextDecoder().decode(new Uint8Array(m[1].match(/../g).map(h=>parseInt(h,16))))}catch(x){return ''}}
 const bump=k=>{if(db&&acct)set(r('stats/'+k),increment(1)).catch(()=>{})};
 const bumpMe=k=>{if(db&&acct)set(r(`users/${me}/stats/${k}`),increment(1)).catch(()=>{})};
@@ -1156,9 +1162,10 @@ async function awardXP(){
     const u={[`users/${me}/xp`]:newXp,[`users/${me}/xpAt`]:serverTimestamp(),[`users/${me}/stats/games`]:increment(1),[`users/${me}/stats/points`]:increment(my),
       [`lb/${wk}/${me}`]:{name:acct.name,xp:(+ws.val()||0)+gain,lvl:levelOf(newXp)}};
     if(win)u[`users/${me}/stats/wins`]=increment(1);
+    const cg=20+(win?30:0);u[`users/${me}/coins`]=myCoins+cg;u[`users/${me}/coinsAt`]=serverTimestamp();
     await update(ref(db),u);
     const up=levelOf(newXp)>levelOf(oldXp);
-    xpMsg[gid]=T('xpEarned')+' +'+gain+' XP'+(up?' · '+T('levelUp')+' '+lvLabel(newXp):'');
+    xpMsg[gid]=T('xpEarned')+' +'+gain+' XP · '+Tn('coinsEarned',20+(win?30:0))+(up?' · '+T('levelUp')+' '+lvLabel(newXp):'');
     if(M&&M.gid===gid&&M.phase==='end'){$('exp').textContent=xpMsg[gid];if(up)confetti()}
     if(up)showLevelPop('up',newXp,oldXp);
   }catch(e){console.warn('xp',e)}
@@ -1207,8 +1214,8 @@ function startSocial(){
   socUnsubs.push(onValue(r('friends/'+u),s=>{friends=s.val()||{};syncFriendOnline();renderFriends();renderCardBtns()},()=>{}));
   socUnsubs.push(onValue(r('friendReq/'+u),s=>{freqs=s.val()||{};renderFriends();renderCardBtns()},()=>{}));
   socUnsubs.push(onValue(r('blocks/'+u),s=>{myBlocks=s.val()||{};renderFriends();renderChat();renderInbox();if(dmCid)renderDm();renderCardBtns()},()=>{}));
-  socUnsubs.push(onValue(r('userChats/'+u),s=>{const v=s.val()||{};notifyNew(v);chats=v;chatsReady=true;renderBadges();renderInbox();if(dmCid)renderDm()},()=>{}));
-  armOnline();watchNotifs();setTimeout(claimLikeXp,4000);
+  socUnsubs.push(onValue(r('userChats/'+u),s=>{const v=s.val()||{};notifyNew(v);chats=v;chatsReady=true;if(dmCid&&!document.hidden&&!$('dmPg').hidden)markRead();renderBadges();renderInbox();if(dmCid)renderDm()},()=>{}));
+  armOnline();watchNotifs();watchMine();
 }
 function stopListeners(){if(notifUnsub){notifUnsub();notifUnsub=null}for(const f of socUnsubs){try{f()}catch(e){}}socUnsubs=[];for(const k of Object.keys(fOnUnsub)){fOnUnsub[k]();delete fOnUnsub[k]}fOn={};chatsReady=false}
 async function stopSocial(){
@@ -1250,7 +1257,7 @@ function renderFriends(){
   $('freqList').innerHTML=reqIds.map(id=>{const n=n15(freqs[id].name);return `<li><span class="tap row1" data-card="${esc(id)}" data-n="${esc(n)}">${avFor(id,n)}<span class="nm">${esc(n)}</span></span><button class="pri" data-facc="${esc(id)}">${esc(T('accept'))}</button><button data-fdec="${esc(id)}" aria-label="${esc(T('decline'))}">✕</button></li>`}).join('');
   const ids=Object.keys(friends).filter(okId).sort((a,b)=>(stRank(b)-stRank(a))||n15(friends[a].name).localeCompare(n15(friends[b].name)));
   $('fcount').textContent=ids.length||'';
-  $('flist').innerHTML=ids.map(id=>{const n=n15(friends[id].name);return `<li><span class="tap row1" data-card="${esc(id)}" data-n="${esc(n)}">${avFor(id,n)}<span class="nm">${esc(n)}${stHTML(id)}</span></span><button data-dm="${esc(id)}" data-n="${esc(n)}">${esc(T('message'))}</button></li>`}).join('');
+  $('flist').innerHTML=ids.map(id=>{const n=n15(friends[id].name);return `<li><span class="tap row1" data-card="${esc(id)}" data-n="${esc(n)}">${avFor(id,n)}<span class="nm">${esc(n)} ${fOn[id]&&fOn[id].lvl?tBadge(fOn[id].lvl):''}${stHTML(id)}</span></span><button data-dm="${esc(id)}" data-n="${esc(n)}">${esc(T('message'))}</button></li>`}).join('');
   $('fempty').textContent=ids.length?'':T('noFriends');
   const bl=Object.keys(myBlocks).filter(okId);
   $('fblockBox').hidden=!bl.length;
@@ -1291,7 +1298,7 @@ async function renderFriendSearch(){
     const s=await get(query(r('users'),orderByChild('lower'),startAt(q),endAt(q+'\uf8ff'),limitToFirst(8)));
     if(norm($('fsearch').value)!==q)return;
     fsLast=[];s.forEach(c=>{if(c.key!==me)fsLast.push([c.key,c.val()||{}])});
-    $('fresults').innerHTML=fsLast.length?fsLast.map(([id,v])=>{const n=n15(v.name);return `<li><span class="tap row1" data-card="${esc(id)}" data-n="${esc(n)}">${avFor(id,n)}<span class="nm">${esc(n)}<small>${esc(T('lv'))} ${levelOf(v.xp)}</small></span></span>${friendBtn(id,n)}</li>`}).join(''):`<li><span class="nm note">${esc(T('noResults'))}</span></li>`;
+    $('fresults').innerHTML=fsLast.length?fsLast.map(([id,v])=>{const n=n15(v.name);return `<li><span class="tap row1" data-card="${esc(id)}" data-n="${esc(n)}">${avFor(id,n)}<span class="nm">${esc(n)} ${tBadge(levelOf(v.xp))}</span></span>${friendBtn(id,n)}</li>`}).join(''):`<li><span class="nm note">${esc(T('noResults'))}</span></li>`;
   }catch(e){wErr(e)}
 }
 // one click handler for all friend buttons on every page
@@ -1446,7 +1453,7 @@ async function loadLb(){
     else{const s=await get(query(r('users'),orderByChild('xp'),limitToLast(50)));s.forEach(c=>{const v=c.val()||{};if(v.xp>0)rows.push({id:c.key,name:v.name,xp:+v.xp||0,lvl:levelOf(v.xp)})})}
     if(tab!==lbTab)return;
     rows.sort((a,b)=>b.xp-a.xp);
-    $('lblist').innerHTML=rows.length?rows.map((x,i)=>{const n=n15(x.name);return `<li class="tap${x.id===me?' meRow':''}" data-card="${esc(x.id)}" data-n="${esc(n)}"><span class="n">${i+1}</span>${avFor(x.id,n)}<span class="nm">${esc(n)}<small>${esc(T('lv'))} ${x.lvl||1} · ${esc(T('titleL'))}: ${esc(titleOf(x.lvl||1))}</small></span><b>${x.xp}</b></li>`}).join(''):`<li><span class="nm note">${esc(T('lbEmpty'))}</span></li>`;
+    $('lblist').innerHTML=rows.length?rows.map((x,i)=>{const n=n15(x.name);return `<li class="tap${x.id===me?' meRow':''}" data-card="${esc(x.id)}" data-n="${esc(n)}"><span class="n">${i+1}</span>${avFor(x.id,n)}<span class="nm">${esc(n)} ${tBadge(x.lvl||1)}<small>${esc(T('titleL'))}: ${esc(titleOf(x.lvl||1))}</small></span><b>${x.xp}</b></li>`}).join(''):`<li><span class="nm note">${esc(T('lbEmpty'))}</span></li>`;
   }catch(e){wErr(e)}
 }
 
@@ -1864,7 +1871,7 @@ $('prpapers').addEventListener('click',e=>{const b=e.target.closest('[data-art]'
 $('prart').addEventListener('click',()=>{cardId=me;$('cart').click()});
 $('meAv').addEventListener('click',()=>{if(ready())openProfile(me,acct.name)});
 $('cprof').addEventListener('click',()=>openProfile(cardId,cardName));
-const tileHTML=pid=>{const p=postCache[pid];if(!p)return '';return `<button class="tile2" data-pv="${esc(pid)}"><img alt="" src="${IMG_RE.test(p.img||'')?p.img:''}"><span class="tw">${esc(p.word)}</span><span class="tb"><b>${esc(n15(p.name))}</b><span class="lk">${HEART} <span data-lkc="${esc(pid)}">${p.likes|0}</span></span></span></button>`};
+let tileHTML=pid=>{const p=postCache[pid];if(!p)return '';return `<button class="tile2" data-pv="${esc(pid)}"><img alt="" src="${IMG_RE.test(p.img||'')?p.img:''}"><span class="tw">${esc(p.word)}</span><span class="tb"><b>${esc(n15(p.name))}</b><span class="lk">${HEART} <span data-lkc="${esc(pid)}">${p.likes|0}</span></span></span></button>`};
 document.addEventListener('click',e=>{const b=e.target.closest('.tile2[data-pv]');if(b)openPost(b.dataset.pv)});
 
 /* ---------- museum ---------- */
@@ -1894,7 +1901,7 @@ function watchNotifs(){
   if(notifUnsub){notifUnsub();notifUnsub=null}notifs={};
   if(!db||!acct)return;const u=acct.uid;
   notifUnsub=onValue(query(r('notifs/'+u),limitToLast(60)),s=>{const v=s.val()||{},old=notifs;notifs=v;
-    if(Object.keys(old).length||notifs._loaded)for(const k of Object.keys(v))if(!old[k]&&v[k]&&v[k].type)toast(n15(v[k].fromName)+' '+T(v[k].type==='like'?'nLike':'nComment'));
+    if(Object.keys(old).length||notifs._loaded)for(const k of Object.keys(v))if(!old[k]&&v[k]&&v[k].type)toast(n15(v[k].fromName)+' '+T(v[k].type==='like'?'nLike':v[k].type==='sale'?'nSale':'nComment'));
     notifs._loaded=1;renderBell();if(!$('notifPg').hidden)renderNotifs()},()=>{});
 }
 const seenAt=()=>+ls.get('dg_nseen_'+(acct&&acct.uid))||0;
@@ -1907,7 +1914,7 @@ function renderBell(){
 }
 function renderNotifs(){
   const t=seenAt(),items=[];
-  for(const [k,x] of Object.entries(notifs))if(k!=='_loaded'&&x&&x.type&&!myBlocks[x.from])items.push({at:x.at||0,html:`<li class="tap${x.at>t?' new':''}" data-npost="${esc(x.pid)}">${avFor(x.from,x.fromName)}<span class="nm"><b>${esc(n15(x.fromName))}</b> ${esc(T(x.type==='like'?'nLike':'nComment'))}<small>${esc(x.word||'')}${x.text?' · '+esc(x.text):''}</small></span><span class="tm">${esc(fmtTime(x.at))}</span></li>`});
+  for(const [k,x] of Object.entries(notifs))if(k!=='_loaded'&&x&&x.type&&!myBlocks[x.from])items.push({at:x.at||0,html:`<li class="tap${x.at>t?' new':''}" data-npost="${esc(x.pid)}">${avFor(x.from,x.fromName)}<span class="nm"><b>${esc(n15(x.fromName))}</b> ${esc(T(x.type==='like'?'nLike':x.type==='sale'?'nSale':'nComment'))}<small>${esc(x.word||'')}${x.text?' · '+esc(x.text):''}</small></span><span class="tm">${esc(fmtTime(x.at))}</span></li>`});
   for(const [c,x] of Object.entries(chats))if(x&&okId(x.with)&&x.unread&&!myBlocks[x.with])items.push({at:x.at||0,html:`<li class="tap new" data-dm="${esc(x.with)}" data-n="${esc(n15(x.name))}">${avFor(x.with,x.name)}<span class="nm"><b>${esc(n15(x.name))}</b> ${esc(T('nMsg'))}<small>${esc(maskBad(x.last||''))}</small></span><span class="cnt">${x.unread>9?'9+':x.unread}</span></li>`});
   for(const id of Object.keys(freqs))if(okId(id)&&!myBlocks[id]&&!friends[id])items.push({at:freqs[id].at||0,html:`<li class="tap new" data-nreq="1">${avFor(id,freqs[id].name)}<span class="nm"><b>${esc(n15(freqs[id].name))}</b> ${esc(T('nReq'))}</span><span class="tm">${esc(fmtTime(freqs[id].at))}</span></li>`});
   items.sort((a,b)=>b.at-a.at);
@@ -1941,8 +1948,302 @@ function blockHint(){
   setTimeout(()=>{h.hidden=true},3200);
 }
 
+
+/* =====================================================================
+   UPDATE 10: avatars, frames, banners, bio, coins, shop, banner market,
+   full profile page, recap 2.0, turn reactions, language picker, Safari fix
+   ===================================================================== */
+Object.assign(L.en,{editProfile:'Edit profile',avatar:'Avatar',drawAvatar:'Draw my avatar',frame:'Frame',banner:'Banner',bio:'Bio',bioPh:'A short line about you (80 letters)',save:'Save',saved:'Saved ✓',
+  gamesS:'Games',winsS:'Wins',likesS:'Likes',coins:'Coins',unlockAt:'Level {n}',buyFor:'Buy for {n} coins',notEnough:'Not enough coins.',bought:'Bought ✓',
+  useBanner:'Use as banner',myPaintings:'My paintings',myBanners:'Bought banners',bannerBy:'by {n}',sellBanner:'Sell as banner',stopSelling:'Stop selling',priceQ:'Price in coins (10–500)',
+  forSale:'For sale',buyBanner:'Buy banner for {n} coins',buyQ:'Buy this drawing as your banner for {n} coins?',ownBanner:'You own this ✓',youSold:'Your drawing sold! +{n} coins',
+  dailyBonus:'Daily bonus! +{n} coins',coinsEarned:'+{n} coins',skip:'Skip',waitOthers:'Waiting for others…',likedBy:'Liked by',dislikedBy:'Disliked by',pickLang:'Choose your language',
+  aboutAvatar:'Draw your own, or pick one.',shopNote:'Locked items open at a level, or buy them with coins.',kick:'Remove from room',bioBad:'Please remove the bad words.'});
+Object.assign(L.ar,{editProfile:'تعديل الملف',avatar:'الصورة',drawAvatar:'ارسم صورتك',frame:'الإطار',banner:'الغلاف',bio:'نبذة',bioPh:'سطر قصير عنك (80 حرف)',save:'حفظ',saved:'انحفظ ✓',
+  gamesS:'ألعاب',winsS:'فوز',likesS:'إعجابات',coins:'عملات',unlockAt:'مستوى {n}',buyFor:'اشتري بـ {n} عملة',notEnough:'عملاتك ما تكفي.',bought:'اشتريته ✓',
+  useBanner:'استخدمه غلاف',myPaintings:'لوحاتي',myBanners:'أغلفة اشتريتها',bannerBy:'رسم {n}',sellBanner:'بيعها كغلاف',stopSelling:'وقّف البيع',priceQ:'السعر بالعملات (10–500)',
+  forSale:'للبيع',buyBanner:'اشتري الغلاف بـ {n} عملة',buyQ:'تشتري هذي الرسمة كغلاف لك بـ {n} عملة؟',ownBanner:'عندك هذا ✓',youSold:'انباعت رسمتك! +{n} عملة',
+  dailyBonus:'هدية اليوم! +{n} عملة',coinsEarned:'+{n} عملة',skip:'تخطي',waitOthers:'ننتظر الباقين…',likedBy:'عجبت',dislikedBy:'ما عجبت',pickLang:'اختار لغتك',
+  aboutAvatar:'ارسم صورتك، أو اختار وحدة.',shopNote:'الأشياء المقفلة تنفتح عند مستوى، أو اشتريها بالعملات.',kick:'إخراج من الغرفة',bioBad:'احذف الكلمات غير اللائقة.'});
+PAGES.push('editPg');
+
+/* ---------- catalog: avatars, frames, banners ---------- */
+const AVATARS=[['fox','🦊','#ff8b1f'],['frog','🐸','#2fbf71'],['panda','🐼','#5c6170'],['monkey','🐵','#9a6b3f'],['lion','🦁','#ffb300'],['octo','🐙','#e8457a'],['penguin','🐧','#2f5bff'],['unicorn','🦄','#a35ce0'],
+  ['cat','🐱','#ff7a59'],['dog','🐶','#c08a5b'],['tiger','🐯','#ff9a1f'],['koala','🐨','#7d8597'],['alien','👽','#20b2aa'],['robot','🤖','#4a6cf7'],['ghost','👻','#8e9aaf'],['camel','🐪','#c9a227']];
+const FRAMES=[{id:'none'},{id:'bronze',lv:10},{id:'silver',lv:30},{id:'gold',lv:60},{id:'rainbow',lv:100},{id:'neon',price:150},{id:'fire',price:250},{id:'stars',price:400},{id:'ice',price:300}];
+const BANNERS=[{id:'sky',css:'linear-gradient(160deg,#5b8cff,#2f5bff)'},{id:'sunset',css:'linear-gradient(160deg,#ffb347,#ff5e62)'},{id:'mint',css:'linear-gradient(160deg,#8ef0c1,#1fbf8f)'},
+  {id:'night',css:'radial-gradient(circle at 70% 25%,#ffe680 0 6%,transparent 7%),linear-gradient(180deg,#141b3d,#3a2a6e)',lv:10},
+  {id:'desert',css:'radial-gradient(circle at 25% 30%,#fff3b0 0 10%,transparent 11%),linear-gradient(180deg,#ffd59a 0 60%,#e0a458 60%)',lv:20},
+  {id:'sea',css:'repeating-linear-gradient(170deg,#3fa7ff 0 18px,#2e8fe6 18px 36px)',lv:40},
+  {id:'dots',css:'radial-gradient(#ffffff55 2px,transparent 2.5px) 0 0/18px 18px,linear-gradient(160deg,#ff6fb5,#a35ce0)',price:120},
+  {id:'stripes',css:'repeating-linear-gradient(45deg,#16171b 0 14px,#ffcc00 14px 28px)',price:180},
+  {id:'galaxy',css:'radial-gradient(circle at 20% 30%,#fff 0 1px,transparent 2px),radial-gradient(circle at 75% 60%,#fff 0 1px,transparent 2px),radial-gradient(circle at 50% 15%,#fff 0 1.5px,transparent 2.5px),linear-gradient(160deg,#0b0f2e,#5a189a,#ff006e)',price:350},
+  {id:'gold',css:'linear-gradient(135deg,#bf953f,#fcf6ba,#b38728,#fbf5b7,#aa771c)',lv:100}];
+const COIN='<span class="coin" aria-hidden="true"></span>';
+let myCoins=0,myOwned={},myProf={},myStats={};
+const ownedItem=(kind,it)=>!it.lv&&!it.price||(it.lv&&levelOf(myXp)>=it.lv)||!!myOwned[kind+'_'+it.id];
+
+/* ---------- avatars everywhere: avatars/{uid} = {a:'p:fox' or a picture, f:'gold'} ---------- */
+const avCache={},avWait={};
+function avLoad(id){
+  if(id in avCache)return Promise.resolve(avCache[id]);
+  if(avWait[id])return avWait[id];
+  return avWait[id]=get(r('avatars/'+id)).then(s=>{avCache[id]=s.val()||null;delete avWait[id];return avCache[id]}).catch(()=>{avCache[id]=null;delete avWait[id];return null});
+}
+function avPaint(el,v){
+  el.dataset.avd='1';el.style.backgroundImage='';
+  [...el.classList].filter(c=>c.startsWith('fr-')).forEach(c=>el.classList.remove(c));
+  if(!v)return;
+  if(typeof v.a==='string'&&v.a.startsWith('p:')){const p=AVATARS.find(x=>x[0]===v.a.slice(2));if(p){el.textContent=p[1];el.style.background=p[2];el.classList.add('emo')}}
+  else if(typeof v.a==='string'&&IMG_RE.test(v.a)){el.textContent='';el.style.background='#fff';el.style.backgroundImage=`url(${v.a})`;el.style.backgroundSize='cover'}
+  if(v.f&&FRAMES.some(f=>f.id===v.f&&f.id!=='none'))el.classList.add('fr-'+v.f);
+}
+let hyT=0;
+function hydrate(){clearTimeout(hyT);hyT=setTimeout(()=>{document.querySelectorAll('.av[data-avu]:not([data-avd])').forEach(el=>{const id=el.dataset.avu;if(!okId(id))return;el.dataset.avd='0';avLoad(id).then(v=>avPaint(el,v))})},30)}
+new MutationObserver(hydrate).observe(document.body,{childList:true,subtree:true});
+const avTag=(id,n,cls)=>`<span class="av${cls?' '+cls:''}" data-avu="${esc(id)}" style="background:${avColor(id)}">${initial(n)}</span>`;
+function avRefresh(id){delete avCache[id];document.querySelectorAll(`.av[data-avu="${CSS.escape(id)}"]`).forEach(el=>{el.removeAttribute('data-avd')});hydrate()}
+
+/* title badge: a little chip with the level, coloured by title tier */
+const tierOf=l=>Math.min(10,Math.floor((l||1)/10));
+const tBadge=l=>{l=Math.max(1,l|0);return `<span class="tbadge t${tierOf(l)}" title="${esc(titleOf(l))}">${l}</span>`};
+
+/* ---------- full profile page (replaces the small card everywhere) ---------- */
+let prRoomActs=false;
+openCard=function(id,n){if(!id)return;openProfile(id,n)};
+const _openProfile=openProfile;
+openProfile=function(id,n){
+  if(!acct||!okId(id))return;
+  cardId=id;cardName=n15((players[id]&&players[id].name)||n||(friends[id]&&friends[id].name)||'?');
+  profId=id;$('prname').textContent=cardName;$('prav').setAttribute('data-avu',id);$('prav').removeAttribute('data-avd');$('prav').textContent=initial(cardName);$('prav').style.background=avColor(id);
+  $('prbanner').style.background='var(--panel)';$('prbanner').style.backgroundImage='';$('prcredit').hidden=true;$('prbio').textContent='';$('prstats').innerHTML='';
+  if(id!==me&&!friends[id]&&!freqs[id])get(r(`friendReq/${id}/${me}`)).then(s=>{if(s.exists())sentReq.add(id);renderPrActs()}).catch(()=>{});
+  renderPrActs();openPage('profPg');loadProfile(id);hydrate();
+};
+function renderPrActs(){
+  const id=profId;if(!id)return;const mine=id===me,bl=!!myBlocks[id];
+  $('practs').hidden=mine;$('prown').hidden=!mine;
+  const fb=$('pfriend');fb.textContent=T(friends[id]?'removeFriend':freqs[id]?'acceptReq':sentReq.has(id)?'reqSent':'addFriend');
+  fb.className=friends[id]?'':'pri';fb.disabled=bl||(!friends[id]&&!freqs[id]&&sentReq.has(id));
+  $('pmsg').disabled=bl;$('pblock').textContent=T(bl?'unblock':'blockUser');
+  $('pkick').hidden=!(code&&isHost()&&id!==me&&players[id]);
+}
+const _renderCardBtns=renderCardBtns;renderCardBtns=function(){_renderCardBtns();if(!$('profPg').hidden)renderPrActs()};
+$('pfriend').addEventListener('click',()=>{cardId=profId;$('cfriend').click()});
+$('pmsg').addEventListener('click',()=>{const id=profId,n=cardName;openDm(id,n)});
+$('pblock').addEventListener('click',()=>{cardId=profId;$('cblock').click()});
+$('preport').addEventListener('click',()=>{openReport(profId,cardName,null)});
+$('pkick').addEventListener('click',()=>{cardId=profId;backPage();$('kickBtn').click()});
+const _loadProfile=loadProfile;
+loadProfile=async function(id){
+  await _loadProfile(id);if(profId!==id)return;
+  try{
+    const [us,av]=await Promise.all([get(r('users/'+id)),avLoad(id)]);if(profId!==id)return;
+    const v=us.val()||{},pf=v.prof||{},st=v.stats||{},l=levelOf(v.xp);
+    $('prbadge').innerHTML=tBadge(l);$('prbio').textContent=pf.bio?maskBad(pf.bio):'';
+    $('prstats').innerHTML=`<div><b>${st.games|0}</b><span>${esc(T('gamesS'))}</span></div><div><b>${st.wins|0}</b><span>${esc(T('winsS'))}</span></div><div><b id="prlk">–</b><span>${esc(T('likesS'))}</span></div>`;
+    const lk=$('prlikes').textContent.match(/\d+/);$('prlk').textContent=lk?lk[0]:'0';
+    await paintBanner($('prbanner'),$('prcredit'),pf.bn);
+    avPaint($('prav'),av);
+  }catch(e){console.warn(e)}
+};
+async function paintBanner(el,cr,bn){
+  el.style.backgroundImage='';el.style.background='var(--blue2)';cr.hidden=true;
+  if(!bn)return;
+  if(bn.t==='c'){const b=BANNERS.find(x=>x.id===bn.id);if(b)el.style.background=b.css;return}
+  let img='';
+  try{if(bn.t==='p'||bn.t==='b')img=(await get(r(`posts/${bn.pid}/img`))).val();else if(bn.t==='a')img=(await get(r(`art/${bn.uid}/${bn.k}/img`))).val()}catch(e){}
+  if(IMG_RE.test(img||'')){el.style.background='#fff';el.style.backgroundImage=`url(${img})`;el.style.backgroundSize='cover';el.style.backgroundPosition='center'}
+  if(bn.t==='b'&&bn.byName){cr.hidden=false;cr.textContent=Tn('bannerBy',n15(bn.byName));cr.dataset.card=bn.by||'';cr.dataset.n=n15(bn.byName)}
+}
+
+/* ---------- my profile data: coins, owned items, profile, daily bonus, sales ---------- */
+function watchMine(){
+  const u=acct.uid;
+  socUnsubs.push(onValue(r(`users/${u}/coins`),s=>{myCoins=+s.val()||0;document.querySelectorAll('[data-coins]').forEach(e=>e.textContent=myCoins);if(!$('editPg').hidden)renderEdit()},()=>{}));
+  socUnsubs.push(onValue(r(`users/${u}/owned`),s=>{myOwned=s.val()||{};if(!$('editPg').hidden)renderEdit()},()=>{}));
+  socUnsubs.push(onValue(r(`users/${u}/prof`),s=>{myProf=s.val()||{}},()=>{}));
+  avLoad(u).then(v=>{avPaint($('meAvIn'),v)});
+  setTimeout(claimRewards,2500);
+}
+const dayId=()=>Math.floor((now()+3*3600000)/86400000);
+// one update for: likes XP + likes coins + daily bonus (rules allow one coin/XP reward update every 20 s)
+async function claimRewards(){
+  if(!db||!acct)return;
+  try{
+    const [us]=await Promise.all([get(r('users/'+me))]);const v=us.val()||{},st=v.stats||{};
+    const have=+st.likes||0,done=+v.likesClaimed||0,d=Math.max(0,Math.min(have-done,200));
+    const daily=(v.daily|0)!==dayId();
+    const u={},msgs=[];let coinsGain=0;
+    if(d>0){const oldXp=+v.xp||0,newXp=oldXp+Math.min(1000,d*5);u[`users/${me}/xp`]=newXp;u[`users/${me}/xpAt`]=serverTimestamp();u[`users/${me}/likesClaimed`]=done+d;
+      coinsGain+=Math.min(60,d*2);msgs.push(Tn('likesXp',d)+' +'+Math.min(1000,d*5)+' XP');if(levelOf(newXp)>levelOf(oldXp))setTimeout(()=>showLevelPop('up',newXp,oldXp),1800)}
+    if(daily){coinsGain+=25;u[`users/${me}/daily`]=dayId();msgs.push(Tn('dailyBonus',25))}
+    if(coinsGain){u[`users/${me}/coins`]=(+v.coins||0)+Math.min(100,coinsGain);u[`users/${me}/coinsAt`]=serverTimestamp()}
+    if(Object.keys(u).length){await update(ref(db),u);msgs.forEach((m,i)=>setTimeout(()=>toast(m),i*2200))}
+  }catch(e){console.warn('rewards',e)}
+  claimSales();
+}
+claimLikeXp=claimRewards;
+async function claimSales(){
+  try{
+    const s=await get(r('sales/'+me));const v=s.val()||{};
+    for(const k of Object.keys(v)){const x=v[k];if(!x||x.claimed||!(x.price>0))continue;
+      const cur=(await get(r(`users/${me}/coins`))).val()||0;
+      await update(ref(db),{[`users/${me}/coins`]:cur+x.price,[`users/${me}/claimKey`]:k,[`sales/${me}/${k}/claimed`]:true});
+      toast(Tn('youSold',x.price));}
+  }catch(e){console.warn('sales',e)}
+}
+/* ---------- edit profile + shop ---------- */
+let edTab='av';
+$('predit').addEventListener('click',()=>{openPage('editPg');$('edbio').value=myProf.bio||'';$('ednote').textContent='';renderEdit()});
+$('edtabs').addEventListener('click',e=>{const b=e.target.closest('[data-e]');if(!b)return;edTab=b.dataset.e;renderEdit()});
+async function renderEdit(){
+  $('edtabs').querySelectorAll('[data-e]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.e===edTab));
+  document.querySelectorAll('[data-coins]').forEach(e=>e.textContent=myCoins);
+  const box=$('edbox'),av=avCache[me]||{},lv=levelOf(myXp);
+  const lockTag=(kind,it)=>ownedItem(kind,it)?'':it.lv?`<i class="lock">${esc(Tn('unlockAt',it.lv))}</i>`:`<i class="lock">${COIN}${it.price}</i>`;
+  if(edTab==='av'){
+    box.innerHTML=`<p class="note">${esc(T('aboutAvatar'))}</p><button class="pri" id="eddraw">${esc(T('drawAvatar'))}</button>
+      <div class="avgrid">${AVATARS.map(a=>`<button data-pav="${a[0]}" style="background:${a[2]}" aria-pressed="${av.a==='p:'+a[0]}">${a[1]}</button>`).join('')}</div>`;
+  }else if(edTab==='fr'){
+    box.innerHTML=`<p class="note">${esc(T('shopNote'))}</p><div class="frgrid">${FRAMES.map(f=>`<button data-fr="${f.id}" aria-pressed="${(av.f||'none')===f.id}"><span class="av frprev" data-frp="${f.id}"></span>${lockTag('fr',f)}</button>`).join('')}</div>`;
+    box.querySelectorAll('[data-frp]').forEach(el=>{el.textContent=initial(acct.name);el.style.background=avColor(me);avPaint(el,{a:av.a,f:el.dataset.frp})});
+  }else if(edTab==='bn'){
+    let mine='';
+    try{const [ps,as]=await Promise.all([get(query(r('posts'),orderByChild('uid'),equalTo(me))),get(r('art/'+me))]);
+      const P=ps.val()||{},A=as.val()||{};
+      mine=Object.keys(A).filter(k=>IMG_RE.test(A[k].img||'')).map(k=>`<button class="bnimg" data-bna="${esc(k)}" style="background-image:url(${A[k].img})"></button>`).join('')
+        +Object.keys(P).filter(k=>IMG_RE.test(P[k].img||'')).map(k=>`<button class="bnimg" data-bnp="${esc(k)}" style="background-image:url(${P[k].img})"></button>`).join('');
+    }catch(e){}
+    const boughtIds=Object.keys(myOwned).filter(k=>k.startsWith('b_')).map(k=>k.slice(2)).filter(okPid);
+    const bought=(await Promise.all(boughtIds.map(async pid=>{try{const p=postCache[pid]||(await get(r('posts/'+pid))).val();if(p)postCache[pid]=p;return p?`<button class="bnimg" data-bnb="${esc(pid)}" style="background-image:url(${p.img})"><i class="by">${esc(Tn('bannerBy',n15(p.name)))}</i></button>`:''}catch(e){return ''}}))).join('');
+    if(edTab!=='bn')return;
+    box.innerHTML=`<p class="note">${esc(T('shopNote'))}</p><div class="bngrid">${BANNERS.map(b=>`<button data-bnc="${b.id}" style="background:${b.css}">${lockTag('bn',b)}</button>`).join('')}</div>
+      ${mine?`<h2>${esc(T('myPaintings'))}</h2><div class="bngrid">${mine}</div>`:''}
+      ${bought?`<h2>${esc(T('myBanners'))}</h2><div class="bngrid">${bought}</div>`:''}
+      <button id="edmarket">${esc(T('forSale'))} →</button>`;
+  }
+  hydrate();
+}
+async function setAvatar(patch){
+  const cur=avCache[me]||{},nv={...cur,...patch};
+  try{await set(r('avatars/'+me),clean(nv));avCache[me]=nv;avRefresh(me);avPaint($('meAvIn'),nv);renderEdit();if(profId===me)loadProfile(me)}catch(e){wErr(e)}
+}
+async function buyItem(kind,it){
+  if(myCoins<it.price){toast(T('notEnough'),true);return}
+  ask(Tn('buyFor',it.price)+'?',T('ok')||'OK',async()=>{try{await update(ref(db),{[`users/${me}/coins`]:myCoins-it.price,[`users/${me}/owned/${kind}_${it.id}`]:true});toast(T('bought'))}catch(e){wErr(e)}});
+}
+$('edbox').addEventListener('click',async e=>{
+  const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(b.id==='eddraw'){artMode='avatar';cardId=me;$('cart').click();return}
+  if(b.id==='edmarket'){museTab='sale';openPage('musePg');loadMuseum();return}
+  if(d.pav)setAvatar({a:'p:'+d.pav});
+  else if(d.fr){const f=FRAMES.find(x=>x.id===d.fr);if(!f)return;if(!ownedItem('fr',f)){if(f.price)buyItem('fr',f);else toast(Tn('unlockAt',f.lv),true);return}setAvatar({f:f.id==='none'?null:f.id})}
+  else if(d.bnc){const bn=BANNERS.find(x=>x.id===d.bnc);if(!bn)return;if(!ownedItem('bn',bn)){if(bn.price)buyItem('bn',bn);else toast(Tn('unlockAt',bn.lv),true);return}saveProf({bn:{t:'c',id:bn.id}})}
+  else if(d.bna)saveProf({bn:{t:'a',uid:me,k:d.bna}});
+  else if(d.bnp)saveProf({bn:{t:'p',pid:d.bnp}});
+  else if(d.bnb){const p=postCache[d.bnb];saveProf({bn:{t:'b',pid:d.bnb,by:p&&p.uid||'',byName:p&&p.name||''}})}
+});
+async function saveProf(patch){try{await update(r(`users/${me}/prof`),patch);myProf={...myProf,...patch};toast(T('saved'));if(profId===me)loadProfile(me)}catch(e){wErr(e)}}
+$('edbiosave').addEventListener('click',()=>{const v=$('edbio').value.trim().replace(/\s+/g,' ').slice(0,80);
+  if(LINK_RE.test(v)){$('ednote').textContent=T('noLinks');return}if(hasBad(v)){$('ednote').textContent=T('bioBad');return}
+  $('ednote').textContent='';saveProf({bio:v||null})});
+
+// the studio also draws avatars
+let artMode='paint';
+const _asave=$('asave');
+_asave.addEventListener('click',async e=>{
+  if(artMode!=='avatar')return;e.stopImmediatePropagation();
+  if(!aStrokes.length){$('anote').textContent=T('artEmpty');return}
+  const img=smallImg(artBase,160,0.8);artMode='paint';backPage();await setAvatar({a:img});
+},true);
+$('artPg').querySelector('[data-back]').addEventListener('click',()=>{artMode='paint'});
+
+/* ---------- banner market: sell drafts, buy with coins (artist gets 100%) ---------- */
+let priceFor=null;
+$('pvsell').addEventListener('click',()=>{const p=postCache[pvPid];if(!p||p.uid!==me)return;
+  if(p.price>0){update(r(`posts/${pvPid}`),{price:null}).catch(wErr);return}
+  priceFor=pvPid;$('prcinp').value='50';$('prcnote').textContent='';$('priceSheet').hidden=false});
+$('prcno').addEventListener('click',()=>{$('priceSheet').hidden=true});
+$('prcyes').addEventListener('click',async()=>{const n=Math.round(+$('prcinp').value);if(!(n>=10&&n<=500)){$('prcnote').textContent=T('priceQ');return}
+  try{await update(r(`posts/${priceFor}`),{price:n});$('priceSheet').hidden=true}catch(e){wErr(e)}});
+$('pvbuy').addEventListener('click',()=>{
+  const pid=pvPid,p=postCache[pid];if(!p||!(p.price>0)||p.uid===me||myOwned['b_'+pid])return;
+  if(myCoins<p.price){toast(T('notEnough'),true);return}
+  ask(Tn('buyQ',p.price),T('buyBanner').replace('{n}',p.price),async()=>{
+    try{const sid=push(r('sales/'+p.uid)).key,nk=push(r('notifs/'+p.uid)).key;
+      await update(ref(db),{[`users/${me}/coins`]:myCoins-p.price,[`buys/${pid}/${me}`]:p.price,[`users/${me}/owned/b_${pid}`]:true,
+        [`sales/${p.uid}/${sid}`]:{pid,buyer:me,buyerName:acct.name,price:p.price,at:serverTimestamp()},
+        [`notifs/${p.uid}/${nk}`]:{type:'sale',from:me,fromName:acct.name,pid,word:p.word,at:serverTimestamp()}});
+      toast(T('bought'));renderPv()}catch(e){wErr(e)}});
+});
+const _renderPv=renderPv;
+renderPv=function(){
+  _renderPv();const p=postCache[pvPid];if(!p)return;const mine=p.uid===me,own=!!myOwned['b_'+pvPid];
+  $('pvsell').hidden=!mine;$('pvsell').textContent=T(p.price>0?'stopSelling':'sellBanner')+(p.price>0?` (${p.price})`:'');
+  $('pvbuy').hidden=mine||!(p.price>0);$('pvbuy').disabled=own;$('pvbuy').innerHTML=own?esc(T('ownBanner')):COIN+' '+esc(Tn('buyBanner',p.price));
+};
+const _tileHTML=tileHTML;
+tileHTML=pid=>{const p=postCache[pid];let h=_tileHTML(pid);if(p&&p.price>0)h=h.replace('<span class="tw">',`<span class="price">${COIN}${p.price}</span><span class="tw">`);return h};
+const _loadMuseum=loadMuseum;
+loadMuseum=async function(){
+  if(museTab!=='sale')return _loadMuseum();
+  $('museTabs').querySelectorAll('[data-m]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m==='sale'));$('musenote').textContent='';
+  $('musegrid').innerHTML=`<p class="note">${esc(T('connecting'))}</p>`;
+  try{const s=await get(query(r('posts'),orderByChild('price'),startAt(1),limitToLast(40)));const ids=[];s.forEach(c=>{postCache[c.key]=c.val();ids.push(c.key)});
+    if(museTab!=='sale')return;ids.reverse();$('musegrid').innerHTML=ids.map(tileHTML).join('')||`<p class="note">${esc(T('mEmpty'))}</p>`}catch(e){wErr(e)}
+};
+
+/* ---------- recap 2.0: up to 10 s, closes on Like / Dislike / Skip / tap outside,
+   next turn starts once everyone closed it. Emojis fly for everyone. ---------- */
+const RC_EMO=['👍','👏','🔥','😂'];
+let rdone={},emoSeen=new Set(),earlyAsked=0;
+function recapOpenFor(n){return !(rdone[n]||{})[me]}
+function closeRecap(){if(!M||!M.turn||!code)return;const n=M.turn.n-1;if(n<1)return;(rdone[n]=rdone[n]||{})[me]=true;
+  set(r(`${base()}/rdone/${n}/${me}`),true).catch(()=>{});renderTimer()}
+$('over').addEventListener('click',e=>{if(!$('over').classList.contains('act'))return;if(e.target.closest('#overin'))return;closeRecap()});
+$('overin').addEventListener('click',e=>{
+  const b=e.target.closest('[data-skip],[data-emo]');if(!b)return;
+  if(b.dataset.skip!=null){closeRecap();return}
+  const n=M&&M.turn?M.turn.n-1:0;if(n>0)push(r(`${base()}/emo/${n}`),{u:me,e:b.dataset.emo}).catch(()=>{});
+},true);
+// a like or dislike also closes it
+$('overin').addEventListener('click',e=>{if(e.target.closest('[data-like]'))setTimeout(closeRecap,250)});
+function flyEmo(e){const el=document.createElement('span');el.className='flyemo';el.textContent=e;el.style.left=(15+Math.random()*70)+'%';$('over').appendChild(el);setTimeout(()=>el.remove(),1800)}
+function recapExtras(t,l){
+  // extra rows added under the recap picture
+  const L0=likes[t.n-1]||{},up=[],dn=[];for(const k of Object.keys(L0)){if(L0[k]===1)up.push(nameOf(k));else if(L0[k]===-1)dn.push(nameOf(k))}
+  let h='';
+  if(l.drawer===me)h+=`<div class="whol">${up.length?`<span>👍 ${esc(T('likedBy'))}: ${esc(up.join(', '))}</span>`:''}${dn.length?`<span>👎 ${esc(T('dislikedBy'))}: ${esc(dn.join(', '))}</span>`:''}</div>`;
+  h+=`<div class="emorow">${l.drawer!==me?RC_EMO.map(x=>`<button type="button" data-emo="${x}">${x}</button>`).join(''):''}<button type="button" class="skipb" data-skip>${esc(T('skip'))}</button></div>`;
+  return h;
+}
+function maybeStartEarly(){
+  if(!M||!M.turn||!code)return;const t=M.turn;if(t.n<2||now()>=t.start-600||!amDrawer()||earlyAsked===t.n)return;
+  const active=arr(M.order).filter(id=>players[id]&&!gone(id));const d=rdone[t.n-1]||{};
+  if(!active.length||!active.every(id=>d[id]))return;
+  earlyAsked=t.n;const n=t.n;
+  tx(x=>{if(!x.turn||x.turn.n!==n||now()>=x.turn.start-600)return;const ns=now()+700,dur=x.turn.end?x.turn.end-x.turn.start:0;return {...x,turn:{...x.turn,start:ns,end:dur?ns+dur:0}}}).catch(()=>{});
+}
+
+/* end-of-turn reaction word */
+const REACT=W.REACTIONS||{good:[['Great job!','كفو!']],bad:[['Hard luck!','هاردلك!']]};
+function reactPop(good){const list=good?REACT.good:REACT.bad;const x=list[Math.random()*list.length|0];const p=$('reactPop');p.textContent=L2(x);p.className='reactpop '+(good?'good':'bad');p.hidden=false;void p.offsetWidth;p.classList.add('go');clearTimeout(reactPop.t);reactPop.t=setTimeout(()=>{p.hidden=true},1900)}
+
+/* ---------- language picker before logging in ---------- */
+function langPick(){if(ls.get('dg_ui'))return;$('langPick').hidden=false}
+$('langPick').addEventListener('click',e=>{const b=e.target.closest('[data-pl]');if(!b)return;ui=b.dataset.pl;ls.set('dg_ui',ui);$('langPick').hidden=true;applyLang()});
+
+/* ---------- Safari: reconnect when coming back, and count messages as read while the chat is open ---------- */
+let hiddenAt=0;
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){hiddenAt=Date.now();return}
+  if(db&&hiddenAt&&Date.now()-hiddenAt>15000){try{goOffline(db);setTimeout(()=>{goOnline(db)},300)}catch(e){}}
+  hiddenAt=0;setTimeout(()=>{renderBadges();if(dmCid)markRead()},1200);
+});
+
 /* ---------- start ---------- */
-applyLang();
+applyLang();langPick();
 const h0=(location.hash||'').slice(1).toUpperCase();if(/^[A-Z]{4}$/.test(h0))$('jcode').value=h0;
 if(!configured){msg($('hmsg'),T('setup'),true)}
 else{

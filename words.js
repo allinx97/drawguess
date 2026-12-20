@@ -99,6 +99,12 @@ export const BAD_WORDS = [
 export const RESERVED_NAMES = ['admin','administrator','moderator','mod','support','staff','drawguess',
   'ادمن','الادمن','أدمن','مشرف','المشرف','الادارة','الإدارة','ادارة','إدارة','الدعم','دعم'];
 
+// 8) REACTIONS: the big word that pops up when a drawing turn ends. [English, Arabic]. One is picked at random.
+export const REACTIONS = {
+  good: [['Great job!','كفو!'],['Nice one!','عاش!'],['Nailed it!','وحش!'],['Bravo!','يا سلام!'],['Awesome!','فنان!'],['What a guess!','تخمين أسطوري!']],
+  bad:  [['Hard luck!','هاردلك!'],['So close!','قريب!'],['Next time!','المرة الجاية!'],['Oh no!','أفا!'],['Never mind!','ولا يهمك!'],['Bad luck!','حظ أوفر!']]
+};
+
 export const WORDS = {
 animals: [`
 Cat|قطة

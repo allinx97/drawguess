@@ -73,12 +73,16 @@ h1{font-size:44px;line-height:1.05;margin:0;font-weight:700;letter-spacing:-.02e
   <div class="hero">
     <div class="art" aria-hidden="true">
       <svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice">
-        <rect x="58" y="26" width="204" height="148" rx="14" fill="#fff"/>
-        <path d="M96 128c14-46 40-70 58-52s-6 54 18 52 30-46 54-40" fill="none" stroke="#16171b" stroke-width="6" stroke-linecap="round"/>
-        <circle cx="214" cy="70" r="16" fill="none" stroke="#ffcc00" stroke-width="6"/>
-        <path d="M238 150l34-34 10 10-34 34-14 4z" fill="#ffcc00"/><path d="M272 116l6-6 10 10-6 6z" fill="#16171b"/>
-        <rect x="16" y="132" width="78" height="30" rx="15" fill="#16171b"/><text x="55" y="152" text-anchor="middle" font-family="Rubik,sans-serif" font-size="14" fill="#fff">snake?</text>
-        <rect x="232" y="20" width="76" height="30" rx="15" fill="#ffcc00"/><text x="270" y="40" text-anchor="middle" font-family="Rubik,sans-serif" font-size="14" fill="#16171b">river!</text>
+        <defs><linearGradient id="lg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3d6bff"/><stop offset="1" stop-color="#2140c9"/></linearGradient></defs>
+        <rect width="320" height="200" fill="url(#lg1)"/>
+        <circle cx="30" cy="30" r="5" fill="#ffffff44"/><circle cx="292" cy="172" r="7" fill="#ffffff33"/><circle cx="300" cy="28" r="3" fill="#ffffff55"/><circle cx="22" cy="168" r="4" fill="#ffffff44"/>
+        <g transform="rotate(-4 160 100)"><rect x="70" y="30" width="180" height="136" rx="16" fill="#fff"/>
+          <circle cx="128" cy="86" r="22" fill="#ffcc00"/><path d="M128 54v-8M128 126v-8M96 86h-8M168 86h-8M106 64l-6-6M150 108l6 6M106 108l-6 6M150 64l6-6" stroke="#ffcc00" stroke-width="5" stroke-linecap="round"/>
+          <path d="M86 150c18-26 34-30 50-14s34 12 52-10 30-10 44 6" fill="none" stroke="#2fbf71" stroke-width="7" stroke-linecap="round"/>
+          <path d="M178 76c10-16 30-16 36 0s-10 22-18 22" fill="none" stroke="#16171b" stroke-width="6" stroke-linecap="round"/><circle cx="196" cy="112" r="4.5" fill="#16171b"/></g>
+        <g transform="translate(236 118) rotate(40)"><rect x="-9" y="-46" width="18" height="70" rx="4" fill="#ff8b1f"/><rect x="-9" y="-46" width="18" height="12" rx="4" fill="#e8457a"/><path d="M-9 24h18l-9 18z" fill="#ffd9a8"/><path d="M-3.5 35h7l-3.5 7z" fill="#16171b"/></g>
+        <rect x="14" y="18" width="70" height="30" rx="15" fill="#16171b"/><text x="49" y="38" text-anchor="middle" font-family="Rubik,sans-serif" font-size="14" font-weight="700" fill="#fff">sun?</text>
+        <rect x="236" y="12" width="74" height="30" rx="15" fill="#ffcc00"/><text x="273" y="32" text-anchor="middle" font-family="Rubik,sans-serif" font-size="14" font-weight="700" fill="#16171b">شمس!</text>
       </svg>
     </div>
     <h1 data-t="title">Draw & Guess</h1>
@@ -91,7 +95,7 @@ h1{font-size:44px;line-height:1.05;margin:0;font-weight:700;letter-spacing:-.02e
       <button id="asub" class="pri" type="submit">Log in</button>
     </form>
     <div class="stack" id="menu" hidden>
-      <div class="hello"><span class="hrow"><button class="meav" id="meAv" aria-label="Profile"><span class="av" id="meAvIn"></span></button><span><span data-t="hello">Hi</span> <b id="uname" class="tap uname"></b></span></span><span class="hrow"><button class="icon" data-bell aria-label="Notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span class="dotn" hidden></span></button><button class="mini" id="logout" data-t="logout">Log out</button></span></div>
+      <div class="hello"><span class="hrow"><button class="meav" id="meAv" aria-label="Profile"><span class="av" id="meAvIn"></span></button><span><span data-t="hello">Hi</span> <b id="uname" class="tap uname"></b></span></span><span class="hrow"><span class="coinchip"><span class="coin"></span><b data-coins>0</b></span><button class="icon" data-bell aria-label="Notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span class="dotn" hidden></span></button><button class="mini" id="logout" data-t="logout">Log out</button></span></div>
       <button class="lvlcard" id="lvlcard"><span class="row"><b id="lvname"></b><span id="lvxp" dir="ltr"></span></span><span class="xpbar"><i id="lvbar"></i></span></button>
       <div id="invbox" hidden><h2 data-t="invites">Invites</h2><ul class="plist" id="invlist"></ul></div>
       <button id="rejoin" class="pri" hidden></button>
@@ -598,15 +602,21 @@ textarea{min-height:130px;resize:vertical}
 
 <section id="profPg" class="page" hidden><div class="scr">
   <div class="bar"><button class="mini" data-back data-t="back">Back</button><b class="ptitle" data-t="myProfileT">Profile</b><button class="lang" data-lang>العربية</button></div>
-  <div class="prhead"><span class="av" id="prav"></span><div><b id="prname"></b><div class="q" id="prlvl"></div><div class="lk" id="prlikes"></div></div></div>
+  <div class="prtop"><div class="prbanner" id="prbanner"><span class="prcredit tap" id="prcredit" hidden></span></div><span class="av prav" id="prav"></span></div>
+  <div class="prname"><b id="prname"></b> <span id="prbadge"></span></div>
+  <div class="q" id="prlvl"></div><p class="prbio" id="prbio"></p>
+  <div class="prstats" id="prstats"></div><div class="lk" id="prlikes" hidden></div>
   <p class="note" id="prdesc"></p>
+  <div class="stack" id="practs" hidden><div class="two"><button id="pfriend" class="pri" data-t="addFriend">Add friend</button><button id="pmsg" data-t="message">Message</button></div>
+    <div class="two"><button id="pblock" data-t="blockUser">Block</button><button id="preport" data-t="report">Report</button></div><button id="pkick" class="danger" data-t="kick" hidden>Remove from room</button></div>
+  <div class="stack" id="prown" hidden><button id="predit" class="pri" data-t="editProfile">Edit profile</button></div>
   <div id="prpapersBox" class="cpapers"><h2 data-t="paintings">Paintings</h2><div class="papers" id="prpapers"></div><button id="prart" class="pri" data-t="expressArt" hidden>Express your art</button></div>
   <div><h2 data-t="drafts">Drafts</h2><div class="grid2" id="prdrafts"></div><p class="note" id="prdempty"></p></div>
 </div></section>
 
 <section id="musePg" class="page" hidden><div class="scr">
   <div class="bar"><button class="mini" data-back data-t="back">Back</button><b class="ptitle" data-t="museum">Museum</b><button class="lang" data-lang>العربية</button></div>
-  <div class="seg" id="museTabs"><button data-m="fr" data-t="mFriends">Friends</button><button data-m="wk" data-t="mWeek">This week</button><button data-m="all" data-t="mAll">All time</button></div>
+  <div class="seg" id="museTabs"><button data-m="fr" data-t="mFriends">Friends</button><button data-m="wk" data-t="mWeek">This week</button><button data-m="all" data-t="mAll">All time</button><button data-m="sale" data-t="forSale">For sale</button></div>
   <p class="note" id="musenote"></p>
   <div class="grid2" id="musegrid"></div>
 </div></section>
@@ -622,6 +632,7 @@ textarea{min-height:130px;resize:vertical}
   <div><b id="pvby" class="tap"></b> · <span class="lk" id="pvlikes"></span></div>
   <div class="two"><button id="pvlike" class="pri" data-t="like">Like</button><button id="pvreplay" data-t="replay">Replay</button></div>
   <div class="two" id="pvown"><button id="pvdraft" data-t="saveDraft">Save to drafts</button><button id="pvpin" data-t="pinProfile">Pin to profile</button></div>
+  <button id="pvsell" hidden>Sell as banner</button><button id="pvbuy" class="pri" hidden>Buy</button>
   <div class="reacts" id="pvreacts"></div>
   <div class="comments" id="pvcomments"></div>
   <div class="two"><button id="pvrep" data-t="report">Report</button><button id="pvdel" class="danger" data-t="del">Delete</button></div>
@@ -635,6 +646,75 @@ textarea{min-height:130px;resize:vertical}
   <div class="two"><button type="button" id="cmno" data-t="cancel">Cancel</button><button class="pri" data-t="send">Send</button></div>
 </form></div>
 
+<style>
+/* update 10 */
+#confirmSheet,#priceSheet,#reportSheet,#cmSheet{z-index:8}
+.paper{width:96px;height:110px;border-radius:4px;background:#fffdf5;box-shadow:0 4px 12px rgba(0,0,0,.25),0 0 0 1px rgba(0,0,0,.08);clip-path:polygon(0 0,calc(100% - 22px) 0,100% 22px,100% 100%,0 100%)}
+.paper i{inset:7px}.paper::after{width:22px;height:22px}
+.papers{gap:16px;padding:8px 4px}
+.coin{display:inline-block;width:16px;height:16px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff3a8,#ffcc00 45%,#d49b00);box-shadow:inset 0 0 0 1.5px #b07f00;vertical-align:-3px;margin-inline-end:4px}
+.coinchip{display:inline-flex;align-items:center;background:var(--panel);border-radius:999px;padding:4px 10px;font-size:15px}
+.meav{position:relative}.meav .av{width:46px;height:46px;font-size:20px}
+.av.emo{font-size:1.25em}
+.av.fr-bronze{box-shadow:0 0 0 3px #cd7f32}.av.fr-silver{box-shadow:0 0 0 3px #c0c0c0,0 0 0 5px #8a8a8a}.av.fr-gold{box-shadow:0 0 0 3px #ffd700,0 0 10px 2px #ffcc0099}
+.av.fr-rainbow{box-shadow:0 0 0 3px #ff4d4d,0 0 0 6px #ffcc00,0 0 0 9px #2fbf71}.av.fr-neon{box-shadow:0 0 0 3px #39ff14,0 0 12px 3px #39ff14aa}
+.av.fr-fire{box-shadow:0 0 0 3px #ff5e00,0 0 14px 4px #ff3d00aa}.av.fr-stars{box-shadow:0 0 0 3px #a35ce0,0 0 0 6px #ffe680}.av.fr-ice{box-shadow:0 0 0 3px #9be7ff,0 0 12px 3px #6fd3ffaa}
+.tbadge{display:inline-grid;place-items:center;min-width:24px;height:20px;padding:0 6px;border-radius:7px;font-size:11px;font-weight:700;color:#fff;background:#8a8f9c;vertical-align:1px}
+.tbadge.t1{background:#2fbf71}.tbadge.t2{background:#20b2aa}.tbadge.t3{background:#2f5bff}.tbadge.t4{background:#7b5cff}.tbadge.t5{background:#e8457a}.tbadge.t6{background:#ff8b1f}.tbadge.t7{background:#16171b}.tbadge.t8{background:linear-gradient(135deg,#bf953f,#fcf6ba,#aa771c);color:#16171b}.tbadge.t9{background:linear-gradient(135deg,#ff4d4d,#ffcc00,#2fbf71,#2f5bff)}.tbadge.t10{background:linear-gradient(135deg,#0b0f2e,#ff006e);box-shadow:0 0 6px #ff006e}
+.prtop{position:relative;padding-bottom:42px}
+.prbanner{width:100%;max-width:440px;margin:0 auto;aspect-ratio:1;border-radius:20px;background:var(--blue2) center/cover no-repeat;position:relative}
+.prcredit{position:absolute;bottom:10px;inset-inline-end:10px;background:#0009;color:#fff;font-size:12px;padding:3px 10px;border-radius:999px}
+.prav{position:absolute;bottom:0;left:50%;transform:translateX(-50%);width:88px;height:88px;font-size:38px;border:4px solid var(--bg)}
+.prname{text-align:center;font-size:24px}.prname b{font-weight:700}
+#profPg .q,#prdesc{text-align:center}
+.prbio{text-align:center;margin:0;font-size:16px}.prbio:empty{display:none}
+.prstats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.prstats div{background:var(--panel);border-radius:14px;padding:10px;text-align:center;display:grid}.prstats b{font-size:22px}.prstats span{font-size:13px;color:var(--mute)}
+.avgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:10px}.avgrid button{aspect-ratio:1;min-height:0;border-radius:50%;font-size:30px;padding:0;border:0}
+.avgrid button[aria-pressed=true],.frgrid button[aria-pressed=true]{outline:3px solid var(--blue);outline-offset:3px}
+.frgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:12px}.frgrid button{min-height:110px;display:grid;place-items:center;gap:4px;position:relative}.frgrid .av{width:54px;height:54px}
+.bngrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px}.bngrid button{aspect-ratio:1;min-height:0;border-radius:14px;position:relative;border:0;background-size:cover!important;background-position:center!important}
+.bnimg{background:#fff center/cover no-repeat}
+.lock{position:absolute;bottom:6px;left:6px;right:6px;background:#000a;color:#fff;font-style:normal;font-size:12px;border-radius:8px;padding:2px 4px;text-align:center}
+.by{position:absolute;bottom:6px;left:6px;right:6px;background:#0009;color:#fff;font-style:normal;font-size:11px;border-radius:8px;padding:2px 4px}
+.price{display:inline-flex;align-items:center;background:var(--yel);color:#16171b;font-size:12px;font-weight:700;border-radius:8px;padding:1px 6px;width:max-content}
+#museTabs{grid-template-columns:repeat(4,1fr)}#museTabs button{font-size:14px;padding:0 4px}
+.over.act{pointer-events:auto;cursor:pointer}.over.act #overin{cursor:default}
+.over .emorow{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;background:none!important;padding:0!important;max-width:none!important;margin-top:4px}
+.over .emorow button{min-height:40px;border-radius:999px;border:0;background:rgba(255,255,255,.14);color:#fff;font-size:20px;padding:0 12px}
+.over .emorow .skipb{font-size:15px;font-weight:700;background:#fff;color:#16171b;padding:0 18px}
+.over .whol{display:grid;gap:2px;font-size:14px;background:none!important;padding:0!important}
+.flyemo{position:absolute;bottom:18%;font-size:34px;pointer-events:none;animation:fly 1.8s ease-out forwards;z-index:3}
+@keyframes fly{0%{transform:translateY(0) scale(.6);opacity:0}15%{opacity:1;transform:translateY(-20px) scale(1.15)}100%{transform:translateY(-220px) scale(1);opacity:0}}
+.reactpop{position:fixed;top:30%;left:50%;transform:translate(-50%,-50%);z-index:9;font-size:46px;font-weight:700;pointer-events:none;text-shadow:0 4px 0 #0003;white-space:nowrap}
+.reactpop.good{color:#ffcc00;-webkit-text-stroke:2px #16171b}.reactpop.bad{color:#fff;-webkit-text-stroke:2px #2f5bff}
+.reactpop.go{animation:rp 1.9s ease forwards}
+@keyframes rp{0%{opacity:0;transform:translate(-50%,-50%) scale(.3) rotate(-8deg)}18%{opacity:1;transform:translate(-50%,-50%) scale(1.15) rotate(3deg)}30%{transform:translate(-50%,-50%) scale(1) rotate(0)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-70%) scale(1)}}
+.langpick{position:fixed;inset:0;z-index:12;background:var(--blue);display:grid;place-items:center;padding:24px}
+.langpick .box{display:grid;gap:14px;width:min(100%,360px);text-align:center;color:#fff}
+.langpick h2{color:#fff;font-size:24px;margin:0 0 6px}
+.langpick button{min-height:64px;font-size:22px;font-weight:700;border-radius:18px;border:0;background:#fff;color:#16171b}
+#editPg textarea,#editPg input{width:100%}
+</style>
+<div id="langPick" class="langpick" hidden><div class="box"><h2>اختار لغتك · Choose your language</h2><button data-pl="ar">العربية</button><button data-pl="en">English</button></div></div>
+<div id="reactPop" class="reactpop" hidden></div>
+
+<section id="editPg" class="page" hidden><div class="scr">
+  <div class="bar"><button class="mini" data-back data-t="back">Back</button><b class="ptitle" data-t="editProfile">Edit profile</b><span class="coinchip"><span class="coin"></span><b data-coins>0</b></span></div>
+  <div class="seg" id="edtabs"><button data-e="av" data-t="avatar">Avatar</button><button data-e="fr" data-t="frame">Frame</button><button data-e="bn" data-t="banner">Banner</button></div>
+  <div class="stack" id="edbox"></div>
+  <h2 data-t="bio">Bio</h2>
+  <textarea id="edbio" maxlength="80" data-ph="bioPh" style="min-height:70px"></textarea>
+  <p class="note err" id="ednote"></p>
+  <button id="edbiosave" class="pri" data-t="save">Save</button>
+</div></section>
+
+<div id="priceSheet" class="sheetwrap" hidden><div class="panel">
+  <h2 data-t="priceQ">Price in coins (10–500)</h2>
+  <input id="prcinp" type="number" min="10" max="500" step="10" inputmode="numeric">
+  <p class="note err" id="prcnote"></p>
+  <div class="two"><button id="prcno" data-t="cancel">Cancel</button><button id="prcyes" class="pri" data-t="sellBanner">Sell as banner</button></div>
+</div></div>
+
 <div id="lvSheet" class="sheetwrap" hidden><div class="panel">
   <div class="q" id="lpkind"></div>
   <div class="lpbadge" id="lpnum"></div>
@@ -647,6 +727,6 @@ textarea{min-height:130px;resize:vertical}
 </div></div>
 
 <canvas id="confetti"></canvas>
-<script type="module" src="app.js?v=8"></script>
+<script type="module" src="app.js?v=9"></script>
 </body>
 </html>
