@@ -1212,6 +1212,10 @@ function renderLevel(){
   $('lvname').textContent=lvLabel(myXp);
   $('lvxp').textContent=l>=MAXLV?myXp+' XP':(myXp-lvTotal(l))+' / '+(lvTotal(l+1)-lvTotal(l))+' XP';
   $('lvbar').style.width=(l>=MAXLV?100:Math.round((myXp-lvTotal(l))/(lvTotal(l+1)-lvTotal(l))*100))+'%';
+  const adm=isAdmin; // the admin has no level or title
+  if(adm)$('lvname').textContent=ui==='ar'?'👑 الأدمن · صانع اللعبة':"👑 ADMIN · The game's maker";
+  ['lvbar','lvxp'].forEach(k=>{const e=$(k);if(e&&e.parentElement)(k==='lvbar'?e.parentElement:e).style.display=adm?'none':''});
+  const rt=document.querySelector('#lvlcard .roadtag');if(rt)rt.style.display=adm?'none':'';
 }
 async function awardXP(){
   if(!db||!acct||!M||M.phase!=='end'||!M.gid||awarded.has(M.gid)||!M.order.includes(me))return;
@@ -1239,6 +1243,7 @@ async function awardXP(){
 
 // popup: 'up' after levelling up, 'hello' once per visit after logging in
 function showLevelPop(kind,xp,oldXp){
+  if(isAdmin)return; // no level pop-ups for the admin
   const l=levelOf(xp),changed=kind==='up'&&titleOf(l)!==titleOf(levelOf(oldXp));
   $('lpkind').textContent=kind==='up'?T('lvUpT'):T('nowTitle');
   $('lpnum').textContent=l;$('lplv').textContent=T('level')+' '+l;
@@ -2347,4 +2352,4 @@ else{
   onValue(r('.info/connected'),s=>{connected=!!s.val();if(connected){armPresence();armOnline()}});
 }
 // load the Major update features (kept in their own file)
-import('./major.js?v=11').then(m=>m.start&&m.start()).catch(e=>console.error('major.js',e));
+import('./major.js?v=12').then(m=>m.start&&m.start()).catch(e=>console.error('major.js',e));

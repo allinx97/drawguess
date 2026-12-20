@@ -294,7 +294,7 @@ function wireMenu(){
 }
 function applyMenuLook(){
   if(!D.acct)return;
-  const l=lvl();$('mTitleN').textContent=D.titleOf(l);
+  const l=lvl();$('mTitleN').textContent=D.isAdmin?'Admin':D.titleOf(l);
   const bg=BGS.find(b=>b.id===S.prof.bg)||BGS[0];
   const home=$('home');home.style.background=bg.id==='white'?'':bg.css;home.classList.toggle('darkbg',DARK_BG.has(bg.id));
   D.paintBanner&&D.paintBanner($('pcBan'),document.createElement('span'),S.prof.bn).catch(()=>{});
@@ -751,7 +751,7 @@ function renderAnn(){const b=$('annBar');if(!b)return;const a=ANN;const on=a&&a.
 /* ---------- start ---------- */
 let startedFor='';
 export function start(){
-  for(const f of ['paint','people','admin2','play'])import(`./${f}.js?v=11`).then(m=>m.init&&m.init()).catch(e=>console.warn(f,e));
+  for(const f of ['paint','people','admin2','play'])import(`./${f}.js?v=12`).then(m=>m.init&&m.init()).catch(e=>console.warn(f,e));
   try{D.applyLang()}catch(e){}
   onValue(r('config/eco'),s=>{ECO={...ECO0,...(s.val()||{})};refreshOpen()},()=>{});
   onValue(r('config/events'),s=>{EVENTS=s.val()||{};refreshOpen()},()=>{});
