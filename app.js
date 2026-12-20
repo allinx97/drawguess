@@ -1,10 +1,10 @@
 // Draw & Guess / ارسم وخمّن — Firebase version (part 2: friends, messages, levels, leaderboard, admin)
 // Firebase project settings live in config.js. Word lists live in words.js.
-import config from './config.js?v=9';
-import {GROUPS,CATEGORIES,ROOM_SETTINGS,WORDS as RAW} from './words.js?v=9';
-import * as W from './words.js?v=9';
+import config from './config.js?v=11';
+import {GROUPS,CATEGORIES,ROOM_SETTINGS,WORDS as RAW} from './words.js?v=11';
+import * as W from './words.js?v=11';
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
-import {getAuth,onAuthStateChanged,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
+import {getAuth,initializeAuth,indexedDBLocalPersistence,browserLocalPersistence,browserSessionPersistence,inMemoryPersistence,onAuthStateChanged,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
 import {getDatabase,ref,get,set,update,remove,push,onValue,onChildAdded,onChildChanged,onChildRemoved,onDisconnect,serverTimestamp,query,orderByChild,startAt,endAt,equalTo,limitToFirst,limitToLast,runTransaction,increment,orderByValue,goOffline,goOnline} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js';
 
 const $=id=>document.getElementById(id);
@@ -67,7 +67,18 @@ const WORDS={};
 for(const c of Object.keys(RAW))WORDS[c]=RAW[c].map(txt=>txt.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const [en,ar]=l.split('|');return {en:en.trim(),ar:(ar||en).trim(),k:c+'_'+slug(en)}}));
 const grp=k=>(CATEGORIES[k]&&CATEGORIES[k].group)||'other';
 const isCustom=k=>!!(CATEGORIES[k]&&CATEGORIES[k].custom);
-const CATS=[...Object.keys(CATEGORIES).filter(k=>isCustom(k)||WORDS[k]),...Object.keys(WORDS).filter(k=>!CATEGORIES[k])];
+/* live word lists: the admin can add or remove words and categories (config/words) with no update needed */
+const BASE_WORDS={};for(const c of Object.keys(WORDS))BASE_WORDS[c]=WORDS[c].map(l=>l.slice());
+function applyLiveWords(v){
+  for(const [c,x] of Object.entries(v||{})){
+    if(!x||!/^[a-z0-9_]{2,30}$/.test(c))continue;
+    if(x.name&&!CATEGORIES[c]){CATEGORIES[c]={name:x.name,group:x.group||'everyday'};if(!CATS.includes(c))CATS.push(c)}
+    if(x.off){if(CATEGORIES[c])CATEGORIES[c].hidden=true}
+    const base=BASE_WORDS[c]||[[],[],[]],del=x.del||{};
+    WORDS[c]=[0,1,2].map(i=>base[i].filter(w=>!del[w.k]).concat(String((x.add||{})[i]||'').split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const [en,ar]=l.split('|');return {en:en.trim(),ar:(ar||en).trim(),k:c+'_'+slug(en)}})));
+  }
+}
+const CATS=[...Object.keys(CATEGORIES).filter(k=>isCustom(k)||(CATEGORIES[k]&&CATEGORIES[k].mix)||WORDS[k]),...Object.keys(WORDS).filter(k=>!CATEGORIES[k])];
 /* room settings come from ROOM_SETTINGS in words.js */
 const setDef=st=>st.default==='app'?ui:Array.isArray(st.default)?st.default.slice():st.default;
 const settingDefaults=()=>Object.fromEntries(ROOM_SETTINGS.map(st=>[st.key,setDef(st)]));
@@ -79,7 +90,12 @@ const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random(
 /* ---------- Firebase ---------- */
 const configured=config&&config.apiKey&&!String(config.apiKey).startsWith('PASTE')&&config.databaseURL;
 let fb=null,auth=null,db=null;
-if(configured){fb=initializeApp(config);auth=getAuth(fb);db=getDatabase(fb)}
+// Major update: keep players logged in after a refresh. Try the best storage first, then fall back
+// (Safari private tabs and some home-screen apps block indexedDB).
+if(configured){fb=initializeApp(config);
+  try{auth=initializeAuth(fb,{persistence:[indexedDBLocalPersistence,browserLocalPersistence,browserSessionPersistence,inMemoryPersistence]})}catch(e){auth=getAuth(fb)}
+  db=getDatabase(fb)}
+let authKnown=!configured; // until Firebase tells us who is logged in, show "loading" instead of the login form
 const r=p=>ref(db,p);
 let off=0;const now=()=>Date.now()+off;
 let connected=false;
@@ -134,12 +150,13 @@ const avHTML=id=>`<span class="av" data-avu="${esc(id)}" style="background:${avC
 /* ---------- home & accounts ---------- */
 let authMode='in',pendingName='';
 function renderHome(){
-  $('auth').hidden=!!acct;$('menu').hidden=!acct;
+  document.body.classList.toggle('in',!!acct);if(window.DGX&&DGX.onHome)DGX.onHome();
+  $('auth').hidden=!!acct||!authKnown;$('menu').hidden=!acct;if($('authWait'))$('authWait').hidden=authKnown;
   document.querySelectorAll('#authTabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===authMode));
   $('asub').textContent=T(authMode==='in'?'login':'signup');
   $('apass').autocomplete=authMode==='in'?'current-password':'new-password';
   $('arule').textContent=authMode==='up'?T('userRule'):'';
-  if(acct){$('uname').textContent=acct.name;$('uname').dataset.card=acct.uid;$('uname').dataset.n=acct.name;$('meAvIn').style.background=avColor(acct.uid);$('meAvIn').textContent=([...acct.name][0]||'?').toUpperCase()}
+  if(acct){$('uname').textContent=acct.name;$('uname').dataset.card=acct.uid;$('uname').dataset.n=acct.name;$('meAvIn').style.background=avColor(acct.uid);$('meAvIn').textContent=([...acct.name][0]||'?').toUpperCase();if(avCache[acct.uid])avPaint($('meAvIn'),avCache[acct.uid])}
   const last=ls.get('dg_last');
   $('rejoin').hidden=!last||!!code;
   if(last)$('rejoin').textContent=T('rejoin')+' '+last;
@@ -186,6 +203,7 @@ $('auth').addEventListener('submit',async e=>{
 });
 $('logout').addEventListener('click',async()=>{ls.set('dg_last',null);await stopSocial();if(auth)signOut(auth)});
 if(auth)onAuthStateChanged(auth,async u=>{
+  authKnown=true;
   if(!u){acct=null;me=null;isAdmin=false;stopSocial();watchInvites();renderHome();return}
   me=u.uid;isAdmin=u.email===ADMIN_EMAIL;
   let name=pendingName||(acct&&acct.uid===u.uid?acct.name:'');pendingName='';
@@ -248,8 +266,9 @@ function syncBlockedWatchers(){
   for(const id of Object.keys(blUnsub))if(!want.has(id)){blUnsub[id]();delete blUnsub[id];delete blockedBy[id]}
 }
 function roomBlocked(){const s=new Set();for(const id of Object.keys(players))if(!gone(id)&&blockedBy[id])for(const k of blockedBy[id])s.add(k);if(blockedBy[me])for(const k of blockedBy[me])s.add(k);return s}
+const isMix=k=>!!(CATEGORIES[k]&&CATEGORIES[k].mix);
 function pickWord(st,used,cats,extraBan){
-  cats=(cats||[]).filter(k=>WORDS[k]);if(!cats.length)cats=Object.keys(WORDS);
+  cats=[...new Set((cats||[]).flatMap(k=>isMix(k)?Object.keys(WORDS):[k]))].filter(k=>WORDS[k]);if(!cats.length)cats=Object.keys(WORDS);
   const ban=roomBlocked();for(const k of extraBan||[])ban.add(k);
   const u=new Set(used);
   for(const c of shuffle(cats)){
@@ -377,7 +396,7 @@ async function leaveRoom(){
 function joinState(){
   if(kickedSet()[me])return 'kicked';
   if((players[me]&&!players[me].left)||M.order.includes(me))return 'ok';
-  if(activeIds().filter(id=>id!==me).length>=MAX_PLAYERS)return 'full';
+  if(activeIds().filter(id=>id!==me).length>=Math.min(MAX_PLAYERS,+((M.settings||{}).maxp)||MAX_PLAYERS))return 'full';
   if(M.phase!=='play'||!M.settings.pub||(M.allow&&M.allow[me]))return 'ok';
   return 'ask';
 }
@@ -420,13 +439,14 @@ function renderLobby(){
   $('lcode').textContent=code;
   const ids=Object.keys(players).filter(id=>!gone(id)).sort((a,b)=>(players[a].joinedAt||0)-(players[b].joinedAt||0));
   $('plist').innerHTML=plistHTML(ids);
-  $('pcount').textContent=ids.filter(id=>online.has(id)).length+' / '+MAX_PLAYERS;
+  $('pcount').textContent=ids.filter(id=>online.has(id)).length+' / '+Math.min(MAX_PLAYERS,+((M.settings||{}).maxp)||MAX_PLAYERS);
   const s=M.settings,h=isHost();
   $('setwrap').classList.toggle('locked',!h);
   patchSettings(s,h);
   $('startBtn').hidden=!h;
   if(h){const n=activeIds().length;$('startBtn').disabled=n<2||!s.cats.length;if(!$('lmsg').classList.contains('err'))msg($('lmsg'),n<2?T('needTwo'):!s.cats.length?T('needCat'):'')}
   else msg($('lmsg'),T('waitHost'));
+  if(window.DGX&&DGX.onLobby)try{DGX.onLobby(ids)}catch(e){console.warn(e)}
 }
 let setT=0,pend={};
 function saveSet(p,wait){
@@ -552,7 +572,8 @@ function nextTurn(d,n,afterDrawer){
   for(let i=0;i<order.length;i++){const id=order[(i0+i)%order.length];const p=players[id];if((draws[id]||0)<T2&&p&&!p.left&&!kk[id]&&online.has(id)){pick=id;break}}
   if(!pick)return null;
   draws[pick]=(draws[pick]||0)+1;
-  const cats=arr(d.settings.cats);const cat=cats[Math.random()*cats.length|0];
+  let cats=arr(d.settings.cats);if(d.settings.pub)cats=cats.filter(k=>!isCustom(k)); // party mode (Custom) only in private rooms
+  if(!cats.length)cats=['animals'];const cat=cats[Math.random()*cats.length|0];
   const start=now()+(n===1?2500:10000),tm=d.settings.time||0;
   if(isCustom(cat))return {turn:{n,drawer:pick,word:'',wk:'',cat,choosing:true,start,end:0},draws,used:arr(d.used)};
   const x=pickWord(d.settings,arr(d.used),[cat]);
@@ -724,6 +745,7 @@ function renderGame(){
   $('strip').innerHTML=ids.map(id=>`<button class="pchip${id===t.drawer?' dr':''}${online.has(id)&&!gone(id)?'':' off'}" data-card="${esc(id)}">${avHTML(id)}<span class="ps">${M.scores[id]||0}</span>${id===t.drawer?`<span class="pen">${PEN}</span>`:''}<span class="pn">${M.hostId===id?CROWN:''}${esc(nameOf(id))}</span></button>`).join('');
   $('mine').innerHTML=myGuesses.map(g=>`<span style="background:${avColor(me)};color:#fff">${esc(g)}</span>`).join('');
   renderTimer();renderVote();renderGuesses();layout();blockHint();
+  if(window.DGX&&DGX.onGame)try{DGX.onGame()}catch(e){console.warn(e)}
 }
 function renderTimer(){
   if(!M||!M.turn)return;const t=M.turn,t0=now();
@@ -732,6 +754,7 @@ function renderTimer(){
   if(M.vote&&t.end)left=Math.max(0,Math.ceil((t.end-(M.vote.at||t0))/1000));
   $('timer').textContent=pre?'–':t.choosing?'…':left==null?'∞':left;
   $('timer').classList.toggle('low',!pre&&left!=null&&left<=10);
+  if(window.DGX&&DGX.onTimer)try{DGX.onTimer(pre,left)}catch(e){}
   const ch=!pre&&!!t.choosing&&amDrawer();if($('choose').hidden===ch){$('choose').hidden=!ch;if(ch)setTimeout(()=>$('chinp').focus(),50)}
   const ov=$('over');
   if(pre){
@@ -898,6 +921,7 @@ function renderEnd(){
   const h=isHost();$('rematch').hidden=!h;$('toLobby').hidden=!h;
   if(!$('emsg').classList.contains('err'))msg($('emsg'),h?'':T('waitNext'));
   $('exp').textContent=xpMsg[M.gid]||'';awardXP();renderEndExtras();
+  if(window.DGX&&DGX.onEnd)try{DGX.onEnd()}catch(e){console.warn(e)}
 }
 
 /* ---------- drawing board ----------
@@ -931,10 +955,47 @@ async function reloadBoard(){
   try{const s=await get(r(base()+'/board'));s.forEach(c=>{putStroke(c.key,c.val())})}catch(e){}
 }
 function paintStroke(c,s,k){
-  const p=s.p;if(p.length<2)return;c.strokeStyle=s.c;c.fillStyle=s.c;c.lineWidth=s.w*k;c.lineCap='round';c.lineJoin='round';
+  const p=s.p;if(p.length<2)return;
+  if(s.b){paintBrush(c,s,k);return}
+  c.strokeStyle=s.c;c.fillStyle=s.c;c.lineWidth=s.w*k;c.lineCap='round';c.lineJoin='round';
   if(p.length===2){c.beginPath();c.arc(p[0]*k,p[1]*k,s.w*k/2,0,6.2832);c.fill();return}
   c.beginPath();c.moveTo(p[0]*k,p[1]*k);for(let i=2;i<p.length;i+=2)c.lineTo(p[i]*k,p[i+1]*k);c.stroke();
 }
+/* fancy brushes: g glow, s spray can, c crayon, h highlighter. Random looking dots use a fixed seed, so every player sees the same picture. */
+function rnd(seed){let x=seed|0||1;return()=>{x^=x<<13;x^=x>>>17;x^=x<<5;return ((x>>>0)%10000)/10000}}
+function linePath(c,p,k,dx=0,dy=0){c.beginPath();c.moveTo(p[0]*k+dx,p[1]*k+dy);if(p.length===2)c.lineTo(p[0]*k+dx+.01,p[1]*k+dy);for(let i=2;i<p.length;i+=2)c.lineTo(p[i]*k+dx,p[i+1]*k+dy)}
+function paintBrush(c,s,k){
+  const p=s.p,w=s.w*k;c.save();c.lineCap='round';c.lineJoin='round';c.strokeStyle=s.c;c.fillStyle=s.c;
+  if(s.b==='g'){c.shadowColor=s.c;c.shadowBlur=w*1.6;c.lineWidth=w;linePath(c,p,k);c.stroke();c.shadowBlur=w*.6;c.globalAlpha=.9;c.strokeStyle='#fff';c.lineWidth=w*.35;linePath(c,p,k);c.stroke()}
+  else if(s.b==='s'){const R=rnd(p[0]*7919+p[1]*31+p.length),rad=w*1.3,n=Math.max(6,Math.round(s.w*1.2));
+    const dot=(x,y)=>{for(let j=0;j<n;j++){const a=R()*6.2832,d=Math.sqrt(R())*rad;c.fillRect(x*k+Math.cos(a)*d,y*k+Math.sin(a)*d,Math.max(1,k*1.6),Math.max(1,k*1.6))}};
+    dot(p[0],p[1]);for(let i=2;i<p.length;i+=2){const x0=p[i-2],y0=p[i-1],x1=p[i],y1=p[i+1],L=Math.hypot(x1-x0,y1-y0),st=Math.max(1,Math.round(L/(s.w*.5)));for(let t=1;t<=st;t++)dot(x0+(x1-x0)*t/st,y0+(y1-y0)*t/st)}}
+  else if(s.b==='c'){const R=rnd(p[0]*131+p[1]*7+p.length);c.globalAlpha=.55;c.lineWidth=w*.8;linePath(c,p,k);c.stroke();
+    c.globalAlpha=.35;c.lineWidth=Math.max(1,w*.25);for(let j=0;j<4;j++){const dx=(R()-.5)*w*.7,dy=(R()-.5)*w*.7;linePath(c,p,k,dx,dy);c.stroke()}
+    c.globalAlpha=.5;const n=Math.round(p.length/2*Math.max(2,s.w/3));for(let j=0;j<n;j++){const i=(R()*(p.length/2)|0)*2;c.fillRect(p[i]*k+(R()-.5)*w,p[i+1]*k+(R()-.5)*w,k*1.5,k*1.5)}}
+  else if(s.b==='h'){c.globalAlpha=.38;c.globalCompositeOperation='multiply';c.lineCap='square';c.lineWidth=w*1.4;linePath(c,p,k);c.stroke()}
+  c.restore();
+}
+Object.assign(L.en,{pen:'Pen',glow:'Glow',spray:'Spray',crayon:'Crayon',highlighter:'Marker',fill:'Fill',eraser:'Eraser',clearT:'Clear',clearBoardQ:'Clear the whole drawing?'});
+Object.assign(L.ar,{pen:'قلم',glow:'توهّج',spray:'بخّاخ',crayon:'شمع',highlighter:'هايلايتر',fill:'تعبئة',eraser:'ممحاة',clearT:'مسح',clearBoardQ:'تمسح الرسمة كلها؟'});
+const BRUSHES=[['p','pen'],['g','glow'],['s','spray'],['c','crayon'],['h','highlighter']];
+const BR_ICON={p:'<svg viewBox="0 0 24 24"><path d="M4 20l3-1 11-11-2-2L5 17z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M14 6l3 3" stroke="currentColor" stroke-width="2"/></svg>',
+  g:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+  s:'<svg viewBox="0 0 24 24"><rect x="7" y="9" width="9" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="9" y="5" width="5" height="4" fill="currentColor"/><path d="M14 6h2" stroke="currentColor" stroke-width="2"/><circle cx="19" cy="4" r="1" fill="currentColor"/><circle cx="21" cy="7" r="1" fill="currentColor"/><circle cx="19" cy="9" r="1" fill="currentColor"/></svg>',
+  c:'<svg viewBox="0 0 24 24"><path d="M5 19l4 0 10-10-4-4L5 15z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M13 7l4 4M5 15l4 4" stroke="currentColor" stroke-width="2"/></svg>',
+  h:'<svg viewBox="0 0 24 24"><path d="M6 14l7-7 4 4-7 7H6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M4 21h10" stroke="currentColor" stroke-width="4" stroke-linecap="round" opacity=".45"/></svg>'};
+let brush='p';const bSize={p:12,g:14,s:24,c:14,h:26,e:28};try{Object.assign(bSize,JSON.parse(ls.get('dg_bsize')||'{}'))}catch(e){}
+const curW=()=>Math.max(2,Math.min(48,tool==='eraser'?bSize.e:bSize[brush]||12));
+const curB=()=>tool==='brush'&&brush!=='p'?brush:null;
+const FANCY_COST={g:1,s:1,c:1,h:1};
+function renderBrushes(){
+  const art=!$('artPg').hidden&&window.DGX&&DGX.expressOn&&DGX.expressOn();
+  document.querySelectorAll('[data-brushes]').forEach(box=>{box.innerHTML=BRUSHES.map(([b,n])=>`<button type="button" data-br="${b}" aria-pressed="${tool==='brush'&&brush===b}">${BR_ICON[b]}<span>${esc(T(n))}</span>${art&&FANCY_COST[b]?'<span class="ct">🎨1</span>':''}</button>`).join('')});
+  const v=curW();document.querySelectorAll('[data-bsize]').forEach(i=>i.value=v);document.querySelectorAll('[data-szval]').forEach(b=>b.textContent=v);
+  document.querySelectorAll('[data-szdot]').forEach(d=>{const z=Math.max(4,Math.min(26,v*.6));d.innerHTML=`<i style="width:${z}px;height:${z}px;color:${tool==='eraser'?'#bbb':color}"></i>`});
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-br]');if(!b)return;brush=b.dataset.br;tool='brush';syncTools()});
+document.addEventListener('input',e=>{const i=e.target.closest('[data-bsize]');if(!i)return;const v=+i.value;if(tool==='eraser')bSize.e=v;else bSize[brush]=v;ls.set('dg_bsize',JSON.stringify(bSize));renderBrushes()});
 function floodFill(c,x,y,hexc){
   x=Math.min(OFF-1,Math.max(0,x|0));y=Math.min(OFF-1,Math.max(0,y|0));
   const img=c.getImageData(0,0,OFF,OFF),d=img.data;
@@ -984,7 +1045,7 @@ cv.addEventListener('pointerdown',e=>{
   const [x,y]=pt(e);
   if(tool==='bucket'){const k=push(r(base()+'/board')).key;set(r(base()+'/board/'+k),{t:'f',x,y,c:color,n:M.turn.n}).catch(()=>{});return}
   try{cv.setPointerCapture(e.pointerId)}catch(_){}
-  cur={id:push(r(base()+'/board')).key,t:'s',c:tool==='eraser'?'#ffffff':color,w:tool==='eraser'?SIZES[sizeI]*2.2:SIZES[sizeI],p:[x,y],sent:0,k:0,started:false};dirty=true;
+  cur={id:push(r(base()+'/board')).key,t:'s',c:tool==='eraser'?'#ffffff':color,w:curW(),p:[x,y],sent:0,k:0,started:false};if(curB())cur.b=curB();dirty=true;
 });
 cv.addEventListener('pointermove',e=>{
   if(!cur)return;e.preventDefault();
@@ -997,7 +1058,7 @@ cv.addEventListener('pointerup',endStroke);cv.addEventListener('pointercancel',e
 function flush(){
   if(!cur||!M||!M.turn)return;
   const pts=cur.p.slice(cur.sent);if(cur.started&&!pts.length)return;
-  const u={};if(!cur.started){u.t='s';u.c=cur.c;u.w=cur.w;u.n=M.turn.n;cur.started=true}
+  const u={};if(!cur.started){u.t='s';u.c=cur.c;u.w=cur.w;u.n=M.turn.n;if(cur.b)u.b=cur.b;cur.started=true}
   if(pts.length){u['p/'+(cur.k++)]=pts;cur.sent=cur.p.length}
   update(r(base()+'/board/'+cur.id),u).catch(()=>{});
 }
@@ -1016,13 +1077,14 @@ function syncTools(){
   document.querySelectorAll('.sz').forEach(b=>b.setAttribute('aria-pressed',tool==='brush'&&+b.dataset.s===sizeI));
   $('bucket').setAttribute('aria-pressed',tool==='bucket');$('eraser').setAttribute('aria-pressed',tool==='eraser');
   if(typeof renderArtTools==='function'&&$('acolors'))renderArtTools();
+  renderBrushes();if(window.DGX&&DGX.expressCost)DGX.expressCost();
 }
 $('colors').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='openWheel'){openWheel();return}color=b.dataset.c;if(tool==='eraser')tool='brush';syncTools()});
 document.querySelectorAll('.sz').forEach(b=>b.addEventListener('click',()=>{sizeI=+b.dataset.s;tool='brush';syncTools()}));
 $('bucket').addEventListener('click',()=>{tool=tool==='bucket'?'brush':'bucket';syncTools()});
 $('eraser').addEventListener('click',()=>{tool=tool==='eraser'?'brush':'eraser';syncTools()});
 $('undo').addEventListener('click',()=>{if(!amDrawer()||!strokes.size)return;const k=[...strokes.keys()].sort().pop();strokes.delete(k);baseVer++;dirty=true;remove(r(base()+'/board/'+k)).catch(()=>{})});
-$('clear').addEventListener('click',()=>{if(!amDrawer())return;strokes=new Map();baseVer++;dirty=true;remove(r(base()+'/board')).catch(()=>{})});
+$('clear').addEventListener('click',()=>{if(!amDrawer())return;ask(T('clearBoardQ'),T('clearT'),()=>{if(!amDrawer())return;strokes=new Map();baseVer++;dirty=true;remove(r(base()+'/board')).catch(()=>{})})});
 
 const wc=$('wheel'),wctx=wc.getContext('2d');let wh=0,wsat=0,wv=1,wDrag=false;
 function hsv2rgb(h,s,v){const f=n=>{const k=(n+h/60)%6;return v-v*s*Math.max(0,Math.min(k,4-k,1))};return [f(5),f(3),f(1)].map(x=>Math.round(x*255))}
@@ -1135,8 +1197,9 @@ function badName(n){
    Reaching level L needs 25 × (L−1)² XP in total, so every level needs a bit more than the one before.
    A game gives your room points (max 1000) + 20 for finishing. Level 100 ≈ 800 games. */
 const MAXLV=100;
-const lvTotal=l=>25*(l-1)*(l-1);
-const levelOf=xp=>Math.min(MAXLV,Math.floor(Math.sqrt(Math.max(0,+xp||0)/25))+1);
+const LV_K=35; // level curve: reaching level L needs 35 x (L-1)^2 XP
+const lvTotal=l=>LV_K*(l-1)*(l-1);
+const levelOf=xp=>Math.min(MAXLV,Math.floor(Math.sqrt(Math.max(0,+xp||0)/LV_K))+1);
 const TITLES=Array.isArray(W.LEVEL_TITLES)&&W.LEVEL_TITLES.length?W.LEVEL_TITLES:[['Scribbler','مُخربِش']];
 const titleOf=l=>L2(TITLES[Math.min(TITLES.length-1,Math.floor(l/10))]);
 const descOf=l=>{const t=TITLES[Math.min(TITLES.length-1,Math.floor(l/10))]||[];return (ui==='ar'?t[3]:t[2])||t[2]||''};
@@ -1153,19 +1216,22 @@ function renderLevel(){
 async function awardXP(){
   if(!db||!acct||!M||M.phase!=='end'||!M.gid||awarded.has(M.gid)||!M.order.includes(me))return;
   awarded.add(M.gid);if(ls.get('dg_xpg')===M.gid)return;ls.set('dg_xpg',M.gid);
+  if(isAdmin){xpMsg[M.gid]='👑 '+(ui==='ar'?'الأدمن ما ياخذ جوائز من اللعب.':'The admin earns no rewards from games.');return}
   const gid=M.gid,sc=M.scores||{},my=Math.max(0,sc[me]||0);
-  const gain=Math.min(1000,my)+20,top=Math.max(0,...M.order.map(id=>sc[id]||0)),win=my>0&&my===top;
+  let gain=Math.min(1000,my)+20,top=Math.max(0,...M.order.map(id=>sc[id]||0)),win=my>0&&my===top;
   try{
     const wk=weekId();
     const [xs,ws]=await Promise.all([get(r(`users/${me}/xp`)),get(r(`lb/${wk}/${me}/xp`))]);
-    const oldXp=+xs.val()||0,newXp=oldXp+gain;
+    let ex=null;try{ex=window.DGX&&DGX.gameRewards?await DGX.gameRewards({gid,my,win,oldXp:+xs.val()||0}):null}catch(e){console.warn(e)}
+    if(ex&&ex.minusXp)gain=Math.max(20,gain-ex.minusXp);
+    const oldXp=+xs.val()||0,newXp=oldXp+gain+(ex&&ex.plusXp||0);
     const u={[`users/${me}/xp`]:newXp,[`users/${me}/xpAt`]:serverTimestamp(),[`users/${me}/stats/games`]:increment(1),[`users/${me}/stats/points`]:increment(my),
       [`lb/${wk}/${me}`]:{name:acct.name,xp:(+ws.val()||0)+gain,lvl:levelOf(newXp)}};
     if(win)u[`users/${me}/stats/wins`]=increment(1);
-    const cg=20+(win?30:0);u[`users/${me}/coins`]=myCoins+cg;u[`users/${me}/coinsAt`]=serverTimestamp();
-    await update(ref(db),u);
+    let cg=20+(win?30:0);if(ex){cg+=ex.plusCoins||0;Object.assign(u,ex.upd||{})}u[`users/${me}/coins`]=myCoins+cg;u[`users/${me}/coinsAt`]=serverTimestamp();
+    await update(ref(db),u);if(ex&&ex.after)ex.after();
     const up=levelOf(newXp)>levelOf(oldXp);
-    xpMsg[gid]=T('xpEarned')+' +'+gain+' XP · '+Tn('coinsEarned',20+(win?30:0))+(up?' · '+T('levelUp')+' '+lvLabel(newXp):'');
+    xpMsg[gid]=T('xpEarned')+' +'+(newXp-oldXp)+' XP · '+Tn('coinsEarned',cg)+(ex&&ex.msg?' · '+ex.msg:'')+(up?' · '+T('levelUp')+' '+lvLabel(newXp):'');
     if(M&&M.gid===gid&&M.phase==='end'){$('exp').textContent=xpMsg[gid];if(up)confetti()}
     if(up)showLevelPop('up',newXp,oldXp);
   }catch(e){console.warn('xp',e)}
@@ -1212,9 +1278,11 @@ function startSocial(){
   if(!db||!acct)return;stopListeners();const u=acct.uid;
   socUnsubs.push(onValue(r(`users/${u}/xp`),s=>{const old=myXp;myXp=+s.val()||0;renderLevel();helloPop(u);if(levelOf(old)!==levelOf(myXp)&&connected)update(r('online/'+u),{lvl:levelOf(myXp)}).catch(()=>{})},()=>{}));
   socUnsubs.push(onValue(r('friends/'+u),s=>{friends=s.val()||{};syncFriendOnline();renderFriends();renderCardBtns()},()=>{}));
-  socUnsubs.push(onValue(r('friendReq/'+u),s=>{freqs=s.val()||{};renderFriends();renderCardBtns()},()=>{}));
+  socUnsubs.push(onValue(r('friendReq/'+u),s=>{freqs=s.val()||{};renderFriends();renderCardBtns();renderBadges();if(!$('notifPg').hidden)renderNotifs()},()=>{}));
   socUnsubs.push(onValue(r('blocks/'+u),s=>{myBlocks=s.val()||{};renderFriends();renderChat();renderInbox();if(dmCid)renderDm();renderCardBtns()},()=>{}));
-  socUnsubs.push(onValue(r('userChats/'+u),s=>{const v=s.val()||{};notifyNew(v);chats=v;chatsReady=true;if(dmCid&&!document.hidden&&!$('dmPg').hidden)markRead();renderBadges();renderInbox();if(dmCid)renderDm()},()=>{}));
+  socUnsubs.push(onValue(r('userChats/'+u),s=>{const v=s.val()||{};notifyNew(v);chats=v;chatsReady=true;if(dmCid&&!document.hidden&&!$('dmPg').hidden)markRead();renderBadges();renderInbox();if(dmCid)renderDm();if(!$('notifPg').hidden)renderNotifs()},()=>{}));
+  // Major update fix: my own avatar updates everywhere right away (no refresh needed)
+  socUnsubs.push(onValue(r('avatars/'+u),s=>{avCache[u]=s.val()||null;avAt[u]=Date.now();avRefresh(u,true);renderHome()},()=>{}));
   armOnline();watchNotifs();watchMine();
 }
 function stopListeners(){if(notifUnsub){notifUnsub();notifUnsub=null}for(const f of socUnsubs){try{f()}catch(e){}}socUnsubs=[];for(const k of Object.keys(fOnUnsub)){fOnUnsub[k]();delete fOnUnsub[k]}fOn={};chatsReady=false}
@@ -1310,7 +1378,7 @@ document.addEventListener('click',e=>{
   else if(d.unbl)unblockUser(d.unbl);
   else if(d.dm&&!b.closest('#ilist'))openDm(d.dm,d.n);
 });
-$('friendsBtn').addEventListener('click',()=>{if(!ready())return;$('fsearch').value='';$('fresults').innerHTML='';renderFriends();openPage('friendsPg')});
+$('friendsBtn').addEventListener('click',()=>{if(!ready())return;if(window.DGX&&DGX.openFollows)return DGX.openFollows();$('fsearch').value='';$('fresults').innerHTML='';renderFriends();openPage('friendsPg')});
 
 /* ---------- player card buttons ---------- */
 $('cfriend').addEventListener('click',()=>{
@@ -1401,13 +1469,14 @@ function renderDm(){
   box.innerHTML=list.length?list.map(m=>{
     const mine=dmRO?m.uid===dmRO.a:m.uid===me;
     const who=dmRO?`<small>${esc(m.uid===dmRO.a?dmRO.an:dmRO.bn)}</small>`:'';
-    return `<div class="msg${mine?' me':''}"${!dmRO&&m.uid===me?` data-dmk="${esc(m.key)}"`:''}>${who}${esc(dmRO?m.text:maskBad(m.text))}<time>${esc(fmtTime(m.at))}</time></div>`}).join(''):`<p class="note" style="text-align:center;margin:auto">${esc(T('dmEmpty'))}</p>`;
+    return `<div class="msg${mine?' me':''}"${!dmRO&&m.uid===me?` data-dmk="${esc(m.key)}"`:''}>${who}${m.post&&okPid(m.post)?`<button class="mini" data-dmpost="${esc(m.post)}" style="display:block;margin:2px 0;text-align:start">${esc(m.text)} ›</button>`:esc(dmRO?m.text:maskBad(m.text))}<time>${esc(fmtTime(m.at))}</time></div>`}).join(''):`<p class="note" style="text-align:center;margin:auto">${esc(T('dmEmpty'))}</p>`;
   if(atBottom||!renderDm.done){box.scrollTop=box.scrollHeight;renderDm.done=true}
   const bl=dmWith&&myBlocks[dmWith];
   $('dmform').hidden=!!dmRO;$('dmmenu').hidden=!!dmRO;$('dminp').disabled=!!bl;
   if(dmRO)$('dmnote2').textContent=T('aReadOnly');else if(bl)$('dmnote2').textContent=T('blockedNote');
   else if($('dmnote2').textContent===T('blockedNote')||$('dmnote2').textContent===T('aReadOnly'))$('dmnote2').textContent='';
 }
+$('dmmsgs').addEventListener('click',e=>{const b=e.target.closest('[data-dmpost]');if(b){e.stopPropagation();openPost(b.dataset.dmpost)}},true);
 $('dmform').addEventListener('submit',async e=>{
   e.preventDefault();if(!dmCid||dmRO||!dmWith)return;
   const v=$('dminp').value.trim().replace(/\s+/g,' ').slice(0,300);if(!v)return;
@@ -1460,7 +1529,7 @@ async function loadLb(){
 /* ---------- admin ---------- */
 let admTab='ov',admOnUnsub=null,admPlayer=null;
 function stopAdminOnline(){if(admOnUnsub){try{admOnUnsub()}catch(e){}admOnUnsub=null}}
-$('adminBtn').addEventListener('click',()=>{if(!isAdmin)return;admPlayer=null;openPage('adminPg');loadAdmin()});
+$('adminBtn').addEventListener('click',()=>{if(!isAdmin)return;if(window.DGX&&DGX.openAdmin)return DGX.openAdmin();admPlayer=null;openPage('adminPg');loadAdmin()});
 $('admTabs').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;admTab=b.dataset.a;admPlayer=null;loadAdmin()});
 const tile=(n,t)=>`<div class="tile"><b>${n}</b><span>${esc(t)}</span></div>`;
 const WMAP={};for(const c of Object.keys(WORDS))for(const lvl of WORDS[c])for(const w of lvl)WMAP[w.k]=w;
@@ -1560,8 +1629,9 @@ $('artrep').addEventListener('click',()=>{const v=artView;if(!v)return;$('artShe
 // the studio: same tools as the game board, no timer, nothing sent until Save
 const artBase=document.createElement('canvas');artBase.width=artBase.height=OFF;const abctx=artBase.getContext('2d',{willReadFrequently:true});
 const acv=$('acv'),actx=acv.getContext('2d');let aS=300,aStrokes=[],aCur=null;
-function artReset(){aStrokes=[];aCur=null;abctx.fillStyle='#fff';abctx.fillRect(0,0,OFF,OFF);artDraw()}
-function artRebuild(){abctx.fillStyle='#fff';abctx.fillRect(0,0,OFF,OFF);for(const s of aStrokes)paintOp(abctx,s);artDraw()}
+const artBg=()=>{const b=window.DGX&&DGX.artBg;if(b)abctx.drawImage(b,0,0,OFF,OFF)};
+function artReset(){aStrokes=[];aCur=null;abctx.fillStyle='#fff';abctx.fillRect(0,0,OFF,OFF);artBg();artDraw()}
+function artRebuild(){abctx.fillStyle='#fff';abctx.fillRect(0,0,OFF,OFF);artBg();for(const s of aStrokes)paintOp(abctx,s);artDraw()}
 function artLayout(){
   const w=$('abw').clientWidth-8,h=$('abw').clientHeight-8,s=Math.max(120,Math.floor(Math.min(w,h))),d=Math.min(devicePixelRatio||1,2.5);
   if(s!==aS||acv.width!==Math.round(s*d)){aS=s;acv.style.width=acv.style.height=s+'px';acv.width=acv.height=Math.round(s*d);actx.setTransform(d,0,0,d,0,0)}
@@ -1574,14 +1644,14 @@ acv.addEventListener('pointerdown',e=>{
   e.preventDefault();const [x,y]=apt(e);$('anote').textContent='';
   if(tool==='bucket'){const s={t:'f',x,y,c:color};aStrokes.push(s);paintOp(abctx,s);artDraw();return}
   try{acv.setPointerCapture(e.pointerId)}catch(_){}
-  aCur={t:'s',c:tool==='eraser'?'#ffffff':color,w:tool==='eraser'?SIZES[sizeI]*2.2:SIZES[sizeI],p:[x,y]};artDraw();
+  aCur={t:'s',c:tool==='eraser'?'#ffffff':color,w:curW(),p:[x,y]};if(curB())aCur.b=curB();artDraw();
 });
 acv.addEventListener('pointermove',e=>{
   if(!aCur)return;e.preventDefault();
   for(const ev of (e.getCoalescedEvents?e.getCoalescedEvents():[e])){const [x,y]=apt(ev),p=aCur.p;if(Math.abs(x-p[p.length-2])+Math.abs(y-p[p.length-1])>=3)p.push(x,y)}
   artDraw();
 });
-function artEnd(){if(!aCur)return;aStrokes.push(aCur);paintOp(abctx,aCur);aCur=null;artDraw()}
+function artEnd(){if(!aCur)return;aStrokes.push(aCur);paintOp(abctx,aCur);aCur=null;artDraw();if(window.DGX&&DGX.expressCost)DGX.expressCost()}
 acv.addEventListener('pointerup',artEnd);acv.addEventListener('pointercancel',artEnd);
 function renderArtTools(){
   const list=COLORS.concat(customColor&&!COLORS.includes(customColor)?[customColor]:[]);
@@ -1592,10 +1662,11 @@ $('acolors').addEventListener('click',e=>{const b=e.target.closest('button');if(
 document.querySelectorAll('#artPg [data-at]').forEach(b=>b.addEventListener('click',()=>{
   const a=b.dataset.at;
   if(a==='bucket'||a==='eraser'){tool=tool===a?'brush':a;syncTools()}
-  else if(a==='undo'){aStrokes.pop();artRebuild()}
-  else if(a==='clear'){artReset()}
+  else if(a==='undo'){aStrokes.pop();artRebuild();if(window.DGX&&DGX.expressCost)DGX.expressCost()}
+  else if(a==='clear'){if(aStrokes.length)ask(T('clearBoardQ'),T('clearT'),()=>{artReset();if(window.DGX&&DGX.expressCost)DGX.expressCost()})}
 }));
-$('cart').addEventListener('click',()=>{if(!acct||cardId!==me)return;$('card').hidden=true;if(tool==='bucket')tool='brush';artReset();$('anote').textContent='';syncTools();openPage('artPg');setTimeout(artLayout,30)});
+function openArtStudio(){if(!acct)return;$('card').hidden=true;if(tool==='bucket')tool='brush';artReset();$('anote').textContent='';syncTools();openPage('artPg');setTimeout(artLayout,30)}
+$('cart').addEventListener('click',()=>{if(!acct||cardId!==me)return;openArtStudio()});
 $('asave').addEventListener('click',async()=>{
   if(!aStrokes.length){$('anote').textContent=T('artEmpty');return}
   const t=document.createElement('canvas');t.width=t.height=480;const tc=t.getContext('2d');tc.drawImage(artBase,0,0,480,480);
@@ -1674,7 +1745,7 @@ Object.assign(L.ar,{bestDrawing:'أفضل رسمة',yourLiked:'رسماتك ال
   likesXp:'جاتك {n} إعجابات جديدة!',delPostQ:'حذف هذي الرسمة؟'});
 PAGES.push('profPg','musePg','notifPg');
 const STICKERS=['🔥','😂','👏','😍'],DRAFT_MAX=20;
-async function draftFull(){try{const s=await get(r('drafts/'+me));if(Object.keys(s.val()||{}).length>=DRAFT_MAX){toast(T('draftMax'),true);return true}}catch(e){}return false}
+async function draftFull(){try{const s=await get(r('drafts/'+me));if(Object.keys(s.val()||{}).length>=(window.DGX&&DGX.showroomMax?DGX.showroomMax():DRAFT_MAX)){toast(T('draftMax'),true);return true}}catch(e){}return false}
 const HEART='<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" fill="currentColor"/></svg>';
 const okPid=k=>/^[-A-Za-z0-9_]{10,40}$/.test(k||'');
 const postCache={},postSubs={};
@@ -1775,7 +1846,7 @@ $('cmform').addEventListener('submit',async e=>{
 
 /* ---------- post viewer: big picture, like once, replay, comments ---------- */
 let pvPid=null,pvOff=null,rpRun=0;
-async function openPost(pid,doReplay){
+async function openPost(pid,doReplay){if(window.DGX&&DGX.openPainting&&!doReplay)return DGX.openPainting(pid);
   if(!okPid(pid)||!db)return;pvPid=pid;rpRun++;
   if(!postCache[pid]){try{postCache[pid]=(await get(r('posts/'+pid))).val()}catch(e){}}
   if(!postCache[pid]){toast(T('notFound'),true);return}
@@ -1842,7 +1913,7 @@ async function replayPost(pid){
 
 /* ---------- profile page (mine or anyone's) ---------- */
 let profId=null;
-function openProfile(id,n){if(!acct||!okId(id))return;profId=id;$('card').hidden=true;$('prname').textContent=n15(n||'?');openPage('profPg');loadProfile(id)}
+function openProfile(id,n){if(!acct||!okId(id))return;if(window.DGX&&DGX.openProfile){$('card').hidden=true;return DGX.openProfile(id,n)}profId=id;$('card').hidden=true;$('prname').textContent=n15(n||'?');openPage('profPg');loadProfile(id)}
 async function loadProfile(id){
   const mine=id===me;$('prart').hidden=!mine;
   $('prav').style.background=avColor(id);
@@ -1876,7 +1947,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('.tile2[data-pv]'
 
 /* ---------- museum ---------- */
 let museTab='wk';
-$('museBtn').addEventListener('click',()=>{if(!ready())return;openPage('musePg');loadMuseum()});
+$('museBtn').addEventListener('click',()=>{if(!ready())return;if(window.DGX&&DGX.openMuseum)return DGX.openMuseum();openPage('musePg');loadMuseum()});
 $('museTabs').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;museTab=b.dataset.m;loadMuseum()});
 async function loadMuseum(){
   const tab=museTab;$('museTabs').querySelectorAll('[data-m]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===tab));
@@ -1901,7 +1972,7 @@ function watchNotifs(){
   if(notifUnsub){notifUnsub();notifUnsub=null}notifs={};
   if(!db||!acct)return;const u=acct.uid;
   notifUnsub=onValue(query(r('notifs/'+u),limitToLast(60)),s=>{const v=s.val()||{},old=notifs;notifs=v;
-    if(Object.keys(old).length||notifs._loaded)for(const k of Object.keys(v))if(!old[k]&&v[k]&&v[k].type)toast(n15(v[k].fromName)+' '+T(v[k].type==='like'?'nLike':v[k].type==='sale'?'nSale':'nComment'));
+    if(Object.keys(old).length||notifs._loaded)for(const k of Object.keys(v))if(!old[k]&&v[k]&&v[k].type)toast(n15(v[k].fromName)+' '+(window.DGX&&DGX.notifText?DGX.notifText(v[k]):T(v[k].type==='like'?'nLike':v[k].type==='sale'?'nSale':'nComment')));
     notifs._loaded=1;renderBell();if(!$('notifPg').hidden)renderNotifs()},()=>{});
 }
 const seenAt=()=>+ls.get('dg_nseen_'+(acct&&acct.uid))||0;
@@ -1914,7 +1985,7 @@ function renderBell(){
 }
 function renderNotifs(){
   const t=seenAt(),items=[];
-  for(const [k,x] of Object.entries(notifs))if(k!=='_loaded'&&x&&x.type&&!myBlocks[x.from])items.push({at:x.at||0,html:`<li class="tap${x.at>t?' new':''}" data-npost="${esc(x.pid)}">${avFor(x.from,x.fromName)}<span class="nm"><b>${esc(n15(x.fromName))}</b> ${esc(T(x.type==='like'?'nLike':x.type==='sale'?'nSale':'nComment'))}<small>${esc(x.word||'')}${x.text?' · '+esc(x.text):''}</small></span><span class="tm">${esc(fmtTime(x.at))}</span></li>`});
+  for(const [k,x] of Object.entries(notifs))if(k!=='_loaded'&&x&&x.type&&!myBlocks[x.from])items.push({at:x.at||0,html:`<li class="tap${x.at>t?' new':''}" data-nk="${esc(k)}" data-npost="${esc(x.pid||'')}">${avFor(x.from,x.fromName)}<span class="nm"><b>${esc(n15(x.fromName))}</b> ${esc((window.DGX&&DGX.notifText?DGX.notifText(x):T(x.type==='like'?'nLike':x.type==='sale'?'nSale':'nComment')))}<small>${esc(x.word||'')}${x.text?' · '+esc(x.text):''}</small></span><span class="tm">${esc(fmtTime(x.at))}</span></li>`});
   for(const [c,x] of Object.entries(chats))if(x&&okId(x.with)&&x.unread&&!myBlocks[x.with])items.push({at:x.at||0,html:`<li class="tap new" data-dm="${esc(x.with)}" data-n="${esc(n15(x.name))}">${avFor(x.with,x.name)}<span class="nm"><b>${esc(n15(x.name))}</b> ${esc(T('nMsg'))}<small>${esc(maskBad(x.last||''))}</small></span><span class="cnt">${x.unread>9?'9+':x.unread}</span></li>`});
   for(const id of Object.keys(freqs))if(okId(id)&&!myBlocks[id]&&!friends[id])items.push({at:freqs[id].at||0,html:`<li class="tap new" data-nreq="1">${avFor(id,freqs[id].name)}<span class="nm"><b>${esc(n15(freqs[id].name))}</b> ${esc(T('nReq'))}</span><span class="tm">${esc(fmtTime(freqs[id].at))}</span></li>`});
   items.sort((a,b)=>b.at-a.at);
@@ -1923,6 +1994,7 @@ function renderNotifs(){
 document.querySelectorAll('[data-bell]').forEach(b=>b.addEventListener('click',()=>{if(!ready())return;renderNotifs();openPage('notifPg');ls.set('dg_nseen_'+acct.uid,String(now()));renderBell()}));
 $('nlist').addEventListener('click',e=>{
   const li=e.target.closest('li');if(!li)return;
+  if(li.dataset.nk&&window.DGX&&DGX.notifOpen&&DGX.notifOpen(notifs[li.dataset.nk]))return;
   if(li.dataset.npost)openPost(li.dataset.npost);
   else if(li.dataset.dm)openDm(li.dataset.dm,li.dataset.n);
   else if(li.dataset.nreq){renderFriends();openPage('friendsPg')}
@@ -1934,8 +2006,11 @@ async function claimLikeXp(){
   try{const [l,c,x]=await Promise.all([get(r(`users/${me}/stats/likes`)),get(r(`users/${me}/likesClaimed`)),get(r(`users/${me}/xp`))]);
     const have=+l.val()||0,done=+c.val()||0,d=Math.min(have-done,200);if(d<=0)return;
     const oldXp=+x.val()||0,newXp=oldXp+Math.min(1000,d*5);
-    await update(ref(db),{[`users/${me}/xp`]:newXp,[`users/${me}/xpAt`]:serverTimestamp(),[`users/${me}/likesClaimed`]:done+d});
-    toast(Tn('likesXp',d)+' +'+Math.min(1000,d*5)+' XP');
+    const lc=Math.min(60,d*((window.DGX&&DGX.E)?DGX.E('likeCoins'):2)),co=+(await get(r(`users/${me}/coins`))).val()||0; // likes also give coins (max 60 at once)
+    const u={[`users/${me}/xp`]:newXp,[`users/${me}/xpAt`]:serverTimestamp(),[`users/${me}/likesClaimed`]:done+d};
+    if(lc>0&&!isAdmin){u[`users/${me}/coins`]=co+lc;u[`users/${me}/coinsAt`]=serverTimestamp()}
+    await update(ref(db),u);
+    toast(Tn('likesXp',d)+' +'+Math.min(1000,d*5)+' XP'+(lc>0&&!isAdmin?' · 🪙'+lc:''));
     if(levelOf(newXp)>levelOf(oldXp))setTimeout(()=>showLevelPop('up',newXp,oldXp),1500);
   }catch(e){console.warn('likes xp',e)}
 }
@@ -1984,17 +2059,19 @@ let myCoins=0,myOwned={},myProf={},myStats={};
 const ownedItem=(kind,it)=>!it.lv&&!it.price||(it.lv&&levelOf(myXp)>=it.lv)||!!myOwned[kind+'_'+it.id];
 
 /* ---------- avatars everywhere: avatars/{uid} = {a:'p:fox' or a picture, f:'gold'} ---------- */
-const avCache={},avWait={};
+const avCache={},avWait={},avAt={};
 function avLoad(id){
-  if(id in avCache)return Promise.resolve(avCache[id]);
+  // other players' avatars are re-checked every 2 minutes, so a new avatar shows without a refresh
+  if(id in avCache&&(id===me||Date.now()-(avAt[id]||0)<120000))return Promise.resolve(avCache[id]);
   if(avWait[id])return avWait[id];
-  return avWait[id]=get(r('avatars/'+id)).then(s=>{avCache[id]=s.val()||null;delete avWait[id];return avCache[id]}).catch(()=>{avCache[id]=null;delete avWait[id];return null});
+  return avWait[id]=get(r('avatars/'+id)).then(s=>{avCache[id]=s.val()||null;avAt[id]=Date.now();delete avWait[id];return avCache[id]}).catch(()=>{avCache[id]=null;delete avWait[id];return null});
 }
 function avPaint(el,v){
   el.dataset.avd='1';el.style.backgroundImage='';
   [...el.classList].filter(c=>c.startsWith('fr-')).forEach(c=>el.classList.remove(c));
   if(!v)return;
-  if(typeof v.a==='string'&&v.a.startsWith('p:')){const p=AVATARS.find(x=>x[0]===v.a.slice(2));if(p){el.textContent=p[1];el.style.background=p[2];el.classList.add('emo')}}
+  if(typeof v.a==='string'&&v.a.startsWith('d:')&&window.DGX&&DGX.avatarImg){const u=DGX.avatarImg(v.a.slice(2));if(u){el.textContent='';el.style.background='#fff';el.style.backgroundImage=u;el.style.backgroundSize='cover'}}
+  else if(typeof v.a==='string'&&v.a.startsWith('p:')){const p=AVATARS.find(x=>x[0]===v.a.slice(2));if(p){el.textContent=p[1];el.style.background=p[2];el.classList.add('emo')}}
   else if(typeof v.a==='string'&&IMG_RE.test(v.a)){el.textContent='';el.style.background='#fff';el.style.backgroundImage=`url(${v.a})`;el.style.backgroundSize='cover'}
   if(v.f&&FRAMES.some(f=>f.id===v.f&&f.id!=='none'))el.classList.add('fr-'+v.f);
 }
@@ -2002,7 +2079,7 @@ let hyT=0;
 function hydrate(){clearTimeout(hyT);hyT=setTimeout(()=>{document.querySelectorAll('.av[data-avu]:not([data-avd])').forEach(el=>{const id=el.dataset.avu;if(!okId(id))return;el.dataset.avd='0';avLoad(id).then(v=>avPaint(el,v))})},30)}
 new MutationObserver(hydrate).observe(document.body,{childList:true,subtree:true});
 const avTag=(id,n,cls)=>`<span class="av${cls?' '+cls:''}" data-avu="${esc(id)}" style="background:${avColor(id)}">${initial(n)}</span>`;
-function avRefresh(id){delete avCache[id];document.querySelectorAll(`.av[data-avu="${CSS.escape(id)}"]`).forEach(el=>{el.removeAttribute('data-avd')});hydrate()}
+function avRefresh(id,keep){if(!keep)delete avCache[id];document.querySelectorAll(`.av[data-avu="${CSS.escape(id)}"]`).forEach(el=>{el.removeAttribute('data-avd')});hydrate()}
 
 /* title badge: a little chip with the level, coloured by title tier */
 const tierOf=l=>Math.min(10,Math.floor((l||1)/10));
@@ -2050,6 +2127,7 @@ loadProfile=async function(id){
 async function paintBanner(el,cr,bn){
   el.style.backgroundImage='';el.style.background='var(--blue2)';cr.hidden=true;
   if(!bn)return;
+  if(bn.t==='d'&&window.DGX&&DGX.bannerCss){const u=DGX.bannerCss(bn.id);if(u){el.style.background='#fff';el.style.backgroundImage=u;el.style.backgroundSize='cover';el.style.backgroundPosition='center'}return}
   if(bn.t==='c'){const b=BANNERS.find(x=>x.id===bn.id);if(b)el.style.background=b.css;return}
   let img='';
   try{if(bn.t==='p'||bn.t==='b')img=(await get(r(`posts/${bn.pid}/img`))).val();else if(bn.t==='a')img=(await get(r(`art/${bn.uid}/${bn.k}/img`))).val()}catch(e){}
@@ -2073,7 +2151,7 @@ async function claimRewards(){
   try{
     const [us]=await Promise.all([get(r('users/'+me))]);const v=us.val()||{},st=v.stats||{};
     const have=+st.likes||0,done=+v.likesClaimed||0,d=Math.max(0,Math.min(have-done,200));
-    const daily=(v.daily|0)!==dayId();
+    const daily=false; // Major update: the daily reward is claimed with the Claim button on the menu (major.js)
     const u={},msgs=[];let coinsGain=0;
     if(d>0){const oldXp=+v.xp||0,newXp=oldXp+Math.min(1000,d*5);u[`users/${me}/xp`]=newXp;u[`users/${me}/xpAt`]=serverTimestamp();u[`users/${me}/likesClaimed`]=done+d;
       coinsGain+=Math.min(60,d*2);msgs.push(Tn('likesXp',d)+' +'+Math.min(1000,d*5)+' XP');if(levelOf(newXp)>levelOf(oldXp))setTimeout(()=>showLevelPop('up',newXp,oldXp),1800)}
@@ -2155,7 +2233,9 @@ const _asave=$('asave');
 _asave.addEventListener('click',async e=>{
   if(artMode!=='avatar')return;e.stopImmediatePropagation();
   if(!aStrokes.length){$('anote').textContent=T('artEmpty');return}
-  const img=smallImg(artBase,160,0.8);artMode='paint';backPage();await setAvatar({a:img});
+  let img=smallImg(artBase,160,0.8);
+  if(window.DGX&&DGX.cropAvatar){img=await DGX.cropAvatar(artBase);if(!img)return}
+  artMode='paint';backPage();await setAvatar({a:img});
 },true);
 $('artPg').querySelector('[data-back]').addEventListener('click',()=>{artMode='paint'});
 
@@ -2242,6 +2322,22 @@ document.addEventListener('visibilitychange',()=>{
   hiddenAt=0;setTimeout(()=>{renderBadges();if(dmCid)markRead()},1200);
 });
 
+/* ---------- Major update: shared access for major.js (new features live there) ---------- */
+window.DG={
+  get db(){return db},get acct(){return acct},get me(){return me},get isAdmin(){return isAdmin},get ui(){return ui},get code(){return code},get M(){return M},
+  get myXp(){return myXp},get myCoins(){return myCoins},get myOwned(){return myOwned},get myProf(){return myProf},get connected(){return connected},
+  get friends(){return friends},get myBlocks(){return myBlocks},get players(){return players},
+  L,PAGES,$,esc,r,ref,get,set,update,remove,push,onValue,query,orderByChild,limitToLast,equalTo,runTransaction,serverTimestamp,increment,
+  T,Tn,L2,now,dayId,levelOf,titleOf,descOf,lvTotal,MAXLV,TITLES,toast,flash,wErr,openPage,backPage,closePages,ask,confetti,n15,okId,fmtTime,maskBad,hasBad,
+  openArtStudio,paintBanner,get tool(){return tool},avTag,avFor,avLoad,avPaint,avRefresh,tBadge,openProfile,openDm,openPost,show,render,applyLang,renderHome,showLevelPop,COIN,ADMIN_EMAIL,
+  get socUnsubs(){return socUnsubs},
+  startAt,endAt,orderByValue,limitToFirst,onChildAdded,
+  get aStrokes(){return aStrokes},artBase,artReset,artRebuild,artLayout,smallImg,IMG_RE,postCache,likePost,openComment,weekId,okPid,
+  FRAMES,AVATARS,ownedItem,drawAvatar:()=>{artMode='avatar';cardId=me;openArtStudio()},openReport:(...a)=>openReport(...a),blockUser:(...a)=>blockUser(...a),
+  get friendsMap(){return friends},isHost:()=>isHost(),nameOf:id=>nameOf(id),get online(){return online},catName,isCustom,
+applyLiveWords,WORDS,CATEGORIES,BASE_WORDS,adminOpenPlayer:(id,n)=>{admTab='pl';admPlayer={id,n};openPage('adminPg');loadAdmin()},adminOpenOld:t=>{admTab=t||'ov';admPlayer=null;openPage('adminPg');loadAdmin()},
+openInbox:()=>{renderInbox();openPage('inboxPg')},renderBell,
+};
 /* ---------- start ---------- */
 applyLang();langPick();
 const h0=(location.hash||'').slice(1).toUpperCase();if(/^[A-Z]{4}$/.test(h0))$('jcode').value=h0;
@@ -2250,3 +2346,5 @@ else{
   onValue(r('.info/serverTimeOffset'),s=>{off=s.val()||0});
   onValue(r('.info/connected'),s=>{connected=!!s.val();if(connected){armPresence();armOnline()}});
 }
+// load the Major update features (kept in their own file)
+import('./major.js?v=11').then(m=>m.start&&m.start()).catch(e=>console.error('major.js',e));

@@ -8,6 +8,11 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#2f5bff">
+<meta name="apple-mobile-web-app-title" content="Draw & Guess">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -49,6 +54,20 @@ h2{font-size:18px;margin:0 0 8px;font-weight:700}
 .off{opacity:.55}
 .crown{color:#d9a400}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.authwait{display:grid;place-items:center;padding:60px 0}.authwait[hidden]{display:none}.spin{width:34px;height:34px;border-radius:50%;border:4px solid var(--line);border-top-color:var(--blue);animation:spin 0.9s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+
+/* Major update: brushes and tools */
+.brushes{display:flex;gap:6px;justify-content:space-between;padding:4px 0}
+.brushes button{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;font-size:11px;font-weight:700;border-radius:12px}
+.brushes button[aria-pressed="true"]{background:#2f5bff;color:#fff;border-color:#2f5bff}
+.brushes svg{width:24px;height:24px}.brushes .ct{font-size:10px;opacity:.85}
+.szrow{display:flex;align-items:center;gap:10px;padding:2px 4px}
+.szrow input{flex:1;accent-color:#2f5bff}.szrow b{min-width:22px;text-align:center;font-size:13px}
+.szdot{width:28px;height:28px;display:flex;align-items:center;justify-content:center}.szdot i{display:block;border-radius:50%;background:currentColor}
+.tools2{display:grid!important;grid-template-columns:repeat(4,1fr);gap:6px}
+.tools2 button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;font-size:11px;font-weight:700;min-height:52px}
+.tools2 button svg{width:22px;height:22px}.tools2 .redt{color:#e03131}
+.tools .tl{display:block;font-size:11px;font-weight:700}
 </style>
 </head>
 <body>
@@ -67,6 +86,46 @@ h1{font-size:44px;line-height:1.05;margin:0;font-weight:700;letter-spacing:-.02e
 .hello{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:18px}
 #quick{min-height:58px;font-size:19px}
 .foot{padding:0 22px 18px;text-align:center;font-size:13px;color:var(--mute)}
+
+/* ---------- Major update: main menu ---------- */
+body.in #home .hero>.art,body.in #home .hero>h1,body.in #home .hero>.tag,body.in #home .top,body.in #home .foot{display:none}
+.mtop{display:flex;justify-content:space-between;align-items:center}
+.ttlbadge{display:inline-flex;flex-direction:column;line-height:1.1;background:linear-gradient(135deg,var(--blue),#6c4bff);color:#fff;border-radius:14px;padding:6px 14px}
+.ttlbadge small{font-size:11px;opacity:.85}.ttlbadge b{font-size:18px}
+.pcard{position:relative;border-radius:22px;overflow:hidden;min-height:150px;color:#fff;background:var(--blue)}
+.pcban{position:absolute;inset:0;background-size:cover;background-position:center}
+.pcban svg{width:100%;height:100%;display:block}
+.pcshade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(0,0,0,.62),rgba(0,0,0,.25) 70%,rgba(0,0,0,.05))}
+.pcin{position:relative;display:flex;gap:14px;align-items:center;padding:18px 14px 34px}
+.pcin .meav .av{width:74px;height:74px;font-size:30px;box-shadow:0 0 0 4px #ffd34d}
+.pcinfo{flex:1;min-width:0;display:grid;gap:3px}
+.pcinfo .uname{font-size:20px;color:#fff;text-decoration:none}
+.pcinfo .lvn{font-size:13px;opacity:.9}
+.pcinfo .lvlcard{background:none;border:0;padding:0;min-height:0;color:#fff;text-align:start;display:grid;gap:4px;width:100%}
+.pcinfo .xpbar{height:8px;background:rgba(255,255,255,.3);border-radius:6px;overflow:hidden;display:block}
+.pcinfo .xpbar i{display:block;height:100%;background:#ffd34d}
+.pcinfo .row{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:12px;flex-wrap:wrap}
+.roadtag{background:#ffd34d;color:#3a2600;border-radius:8px;padding:1px 7px;font-weight:700;font-size:11px}
+.myp{position:absolute;bottom:8px;inset-inline-end:10px;background:rgba(0,0,0,.45);color:#fff;border:0;border-radius:12px;min-height:0;padding:4px 10px;font-size:13px}
+.wallet{display:flex;justify-content:space-around;align-items:center;background:#fff8e6;border:1px solid #f4dfae;border-radius:16px;padding:9px 6px;font-size:17px}
+.wallet span{display:inline-flex;align-items:center;gap:5px}
+.dailybar{display:flex;justify-content:space-between;align-items:center;background:#e9f9ef;border:1px solid #bfe9cd;border-radius:16px;padding:8px 10px 8px 14px}
+.dailybar button{background:#2bb673;color:#fff;border:0;min-height:38px}
+.annbar{background:#fff3cd;border:1px solid #ffd98a;border-radius:14px;padding:10px 12px;font-size:14px}
+.crrow{display:grid;grid-template-columns:1fr 1.25fr;gap:10px}
+.crrow .joinrow{display:flex;gap:8px}.crrow .joinrow input{min-width:0}
+.artbar{display:flex;align-items:center;gap:12px;text-align:start;background:linear-gradient(135deg,#fff0f6,#f3ebff);border:1px solid #ead7f5;border-radius:18px;padding:12px 14px;min-height:0}
+.artbar .ab-ic{font-size:30px}.artbar small{display:block;color:var(--mute);font-weight:400;font-size:13px}.artbar .ab-go{margin-inline-start:auto;font-size:22px;color:#a07ab8}
+.mgrid6{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.mgrid6 .mt{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:var(--panel);border:0;border-radius:18px;min-height:96px;padding:10px 4px}
+.mgrid6 .mi{font-size:30px}.mgrid6 b{font-size:14px}
+.mgrid6 .mt .dotn{position:absolute;top:8px;inset-inline-end:10px}
+.mgrid6 .sug{background:linear-gradient(135deg,#fff8d6,#fff1b8);box-shadow:0 0 0 2px #ffd34d inset}
+.mgrid6 .sug small{font-size:11px;color:#7a5600;font-weight:700}
+.mgrid6 .sug .hint{position:absolute;bottom:calc(100% + 6px)}
+.adminbar{display:flex;justify-content:space-between;align-items:center;background:#f0eafd;border:1px solid #d8cdf5;color:#5b2a86;border-radius:16px}
+.mfoot{display:flex;justify-content:center;gap:22px}
+.link{background:none;border:0;color:var(--mute);min-height:0;padding:6px;font-weight:500}
 </style>
 <section id="home">
   <div class="top"><button class="lang" data-lang>العربية</button></div>
@@ -87,6 +146,7 @@ h1{font-size:44px;line-height:1.05;margin:0;font-weight:700;letter-spacing:-.02e
     </div>
     <h1 data-t="title">Draw & Guess</h1>
     <p class="tag" data-t="tag">Draw a word. Your friends race to guess it.</p>
+    <div id="authWait" class="authwait"><div class="spin"></div></div>
     <form class="stack" id="auth" autocomplete="on">
       <div class="seg" id="authTabs"><button type="button" data-m="in" data-t="login">Log in</button><button type="button" data-m="up" data-t="signup">Create account</button></div>
       <input id="auser" maxlength="15" autocomplete="username" autocapitalize="off" spellcheck="false" data-ph="username" placeholder="Username">
@@ -95,21 +155,30 @@ h1{font-size:44px;line-height:1.05;margin:0;font-weight:700;letter-spacing:-.02e
       <button id="asub" class="pri" type="submit">Log in</button>
     </form>
     <div class="stack" id="menu" hidden>
-      <div class="hello"><span class="hrow"><button class="meav" id="meAv" aria-label="Profile"><span class="av" id="meAvIn"></span></button><span><span data-t="hello">Hi</span> <b id="uname" class="tap uname"></b></span></span><span class="hrow"><span class="coinchip"><span class="coin"></span><b data-coins>0</b></span><button class="icon" data-bell aria-label="Notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span class="dotn" hidden></span></button><button class="mini" id="logout" data-t="logout">Log out</button></span></div>
-      <button class="lvlcard" id="lvlcard"><span class="row"><b id="lvname"></b><span id="lvxp" dir="ltr"></span></span><span class="xpbar"><i id="lvbar"></i></span></button>
+      <div class="mtop"><span class="ttlbadge" id="mTitle"><small data-t="titleL">Title</small><b id="mTitleN"></b></span><span class="hrow"><button class="mini" data-lang>ع</button><button class="icon" data-bell aria-label="Notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span class="dotn" hidden></span></button><button class="icon" id="setBtn" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></span></div>
+      <div class="pcard" id="pcard"><div class="pcban" id="pcBan"></div><div class="pcshade"></div>
+        <div class="pcin"><button class="meav" id="meAv" aria-label="Profile"><span class="av" id="meAvIn"></span></button>
+          <div class="pcinfo"><b id="uname" class="uname"></b><span id="lvname" class="lvn"></span>
+            <button class="lvlcard" id="lvlcard"><span class="xpbar"><i id="lvbar"></i></span><span class="row"><span id="lvxp" dir="ltr"></span><span class="roadtag" data-t="levelRoadTag">🗺️ Level road ›</span></span></button></div></div>
+        <button class="myp" id="myProfBtn" data-t="myProfile">My profile ›</button></div>
+      <div class="wallet" id="wallet"><span><span class="coin"></span><b data-coins>0</b></span><span>🎨<b data-sup="paint">0</b></span><span>🖼️<b data-sup="canvas">0</b></span><span>🪵<b data-sup="wood">0</b></span></div>
+      <div class="dailybar" id="dailyBar" hidden><span>🎁 <b data-t="dailyReady">Daily reward ready!</b></span><button id="dailyClaim" data-t="claim">Claim</button></div>
+      <div id="annBar" class="annbar" hidden></div>
       <div id="invbox" hidden><h2 data-t="invites">Invites</h2><ul class="plist" id="invlist"></ul></div>
       <button id="rejoin" class="pri" hidden></button>
       <button id="quick" class="pri" data-t="quick">Quick play</button>
-      <button id="create" data-t="create">Create room</button>
-      <div class="joinrow"><input id="jcode" maxlength="4" autocomplete="off" data-ph="code" placeholder="Code"><button id="join" data-t="join">Join</button></div>
-      <div class="mgrid">
-        <button id="museBtn" class="wide museum"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9l9-5 9 5M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span><b data-t="museum">Museum</b><small data-t="museumSub">The best drawings, liked by players</small></span></button>
-        <button id="friendsBtn" data-friends><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.8c1.8.7 3 2.4 3.5 5.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span data-t="friends">Friends</span><span class="dotn" hidden></span></button>
-        <button id="inboxBtn" data-inbox><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 7l9 6 9-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span data-t="messages">Messages</span><span class="dotn" hidden></span></button>
-        <button id="lbBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3M12 14v4M8 20h8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span data-t="leaderboard">Leaderboard</span></button>
-        <button id="sugBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17h6M10 20h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span data-t="suggest">Suggestions</span><span class="hint" id="sugHint" data-t="sugHint" hidden></span></button>
-        <button id="adminBtn" class="wide" hidden><span data-t="admin">Admin</span></button>
+      <div class="crrow"><button id="create" data-t="create">Create room</button><div class="joinrow"><input id="jcode" maxlength="4" autocomplete="off" data-ph="code" placeholder="Code"><button id="join" data-t="join">Join</button></div></div>
+      <button class="artbar" id="artBar"><span class="ab-ic">🎨</span><span><b data-t="expressArt">Express your art</b><small data-t="artBarSub">Draw anything and add it to your Showroom</small></span><span class="ab-go">›</span></button>
+      <div class="mgrid6">
+        <button id="museBtn" class="mt" data-musebadge><span class="mi">🏛️</span><b data-t="museum">Museum</b><span class="dotn" hidden></span></button>
+        <button id="friendsBtn" class="mt" data-friends><span class="mi">👥</span><b data-t="friends">Friends</b><span class="dotn" hidden></span></button>
+        <button id="inboxBtn" class="mt" data-inbox><span class="mi">💬</span><b data-t="messages">Messages</b><span class="dotn" hidden></span></button>
+        <button id="lbBtn" class="mt"><span class="mi">🏆</span><b data-t="leaderboard">Leaderboard</b></button>
+        <button id="shopBtn" class="mt"><span class="mi">🛍️</span><b data-t="shop">Shop</b></button>
+        <button id="sugBtn" class="mt sug"><span class="mi">💡</span><b data-t="suggest">Suggestions</b><small data-t="talkAdmin">Talk to admin</small><span class="hint" id="sugHint" data-t="sugHint" hidden></span></button>
       </div>
+      <button id="adminBtn" class="adminbar" hidden><span>🛡️ <b data-t="admin">Admin</b></span><span class="dotn" hidden></span></button>
+      <div class="mfoot"><button class="link" id="rulesBtn" data-t="rulesHow">Rules & how to play</button><button class="link" id="logout" data-t="logout">Log out</button></div>
     </div>
     <p class="note" id="hmsg"></p>
   </div>
@@ -241,13 +310,15 @@ input[type=range]{padding:0;border:0;accent-color:var(--blue);height:32px}
   <div class="dock" id="drawDock" hidden>
     <div class="colors" id="colors"></div>
     <div class="tools">
-      <button class="sz" data-s="0" aria-label="small brush"><i style="width:6px;height:6px"></i></button>
-      <button class="sz" data-s="1" aria-label="medium brush"><i style="width:11px;height:11px"></i></button>
-      <button class="sz" data-s="2" aria-label="large brush"><i style="width:18px;height:18px"></i></button>
-      <button id="bucket" aria-label="Fill"><svg viewBox="0 0 24 24"><path d="M5 11l7-7 7 7-7 7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M5 11h14" stroke="currentColor" stroke-width="2"/><path d="M20 15c1 1.6 1.5 2.6 1.5 3.3a1.5 1.5 0 0 1-3 0c0-.7.5-1.7 1.5-3.3z" fill="currentColor"/></svg></button>
-      <button id="eraser" aria-label="Eraser"><svg viewBox="0 0 24 24"><path d="M15 4l6 6-9 9H6l-3-3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 10l6 6M12 19h9" stroke="currentColor" stroke-width="2"/></svg></button>
-      <button id="undo" aria-label="Undo"><svg viewBox="0 0 24 24"><path d="M9 7L4 12l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 12h10a6 6 0 0 1 0 12h-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" transform="translate(0 -4)"/></svg></button>
-      <button id="clear" aria-label="Clear"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button>
+      <span hidden><button class="sz" data-s="0"></button><button class="sz" data-s="1"></button><button class="sz" data-s="2"></button></span>
+    </div>
+    <div class="brushes" data-brushes></div>
+    <div class="szrow"><span class="szdot" data-szdot></span><input type="range" class="bsize" data-bsize min="2" max="48" step="1" aria-label="Brush size"><b data-szval></b></div>
+    <div class="tools tools2">
+      <button id="bucket" aria-label="Fill"><svg viewBox="0 0 24 24"><path d="M5 11l7-7 7 7-7 7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M5 11h14" stroke="currentColor" stroke-width="2"/><path d="M20 15c1 1.6 1.5 2.6 1.5 3.3a1.5 1.5 0 0 1-3 0c0-.7.5-1.7 1.5-3.3z" fill="currentColor"/></svg><span class="tl" data-t="fill"></span></button>
+      <button id="eraser" aria-label="Eraser"><svg viewBox="0 0 24 24"><path d="M15 4l6 6-9 9H6l-3-3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 10l6 6M12 19h9" stroke="currentColor" stroke-width="2"/></svg><span class="tl" data-t="eraser"></span></button>
+      <button id="undo" aria-label="Undo"><svg viewBox="0 0 24 24"><path d="M9 7L4 12l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 12h10a6 6 0 0 1 0 12h-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" transform="translate(0 -4)"/></svg><span class="tl" data-t="undo"></span></button>
+      <button id="clear" class="redt" aria-label="Clear"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span class="tl" data-t="clearT"></span></button>
     </div>
     <div class="bar"><div class="glist" id="glist"></div><button class="mini" id="skip" data-t="skip">Skip</button></div>
   </div>
@@ -527,13 +598,15 @@ textarea{min-height:130px;resize:vertical}
   <p class="note err" id="anote"></p>
   <div class="colors" id="acolors"></div>
   <div class="tools">
-      <button class="sz" data-s="0" aria-label="small brush"><i style="width:6px;height:6px"></i></button>
-      <button class="sz" data-s="1" aria-label="medium brush"><i style="width:11px;height:11px"></i></button>
-      <button class="sz" data-s="2" aria-label="large brush"><i style="width:18px;height:18px"></i></button>
-      <button data-at="bucket" aria-label="Fill"><svg viewBox="0 0 24 24"><path d="M5 11l7-7 7 7-7 7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M5 11h14" stroke="currentColor" stroke-width="2"/><path d="M20 15c1 1.6 1.5 2.6 1.5 3.3a1.5 1.5 0 0 1-3 0c0-.7.5-1.7 1.5-3.3z" fill="currentColor"/></svg></button>
-      <button data-at="eraser" aria-label="Eraser"><svg viewBox="0 0 24 24"><path d="M15 4l6 6-9 9H6l-3-3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 10l6 6M12 19h9" stroke="currentColor" stroke-width="2"/></svg></button>
-      <button data-at="undo" aria-label="Undo"><svg viewBox="0 0 24 24"><path d="M9 7L4 12l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 12h10a6 6 0 0 1 0 12h-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" transform="translate(0 -4)"/></svg></button>
-      <button data-at="clear" aria-label="Clear"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button>
+      <span hidden><button class="sz" data-s="0"></button><button class="sz" data-s="1"></button><button class="sz" data-s="2"></button></span>
+    </div>
+    <div class="brushes" data-brushes></div>
+    <div class="szrow"><span class="szdot" data-szdot></span><input type="range" class="bsize" data-bsize min="2" max="48" step="1" aria-label="Brush size"><b data-szval></b></div>
+    <div class="tools tools2">
+      <button data-at="bucket" aria-label="Fill"><svg viewBox="0 0 24 24"><path d="M5 11l7-7 7 7-7 7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M5 11h14" stroke="currentColor" stroke-width="2"/><path d="M20 15c1 1.6 1.5 2.6 1.5 3.3a1.5 1.5 0 0 1-3 0c0-.7.5-1.7 1.5-3.3z" fill="currentColor"/></svg><span class="tl" data-t="fill"></span></button>
+      <button data-at="eraser" aria-label="Eraser"><svg viewBox="0 0 24 24"><path d="M15 4l6 6-9 9H6l-3-3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 10l6 6M12 19h9" stroke="currentColor" stroke-width="2"/></svg><span class="tl" data-t="eraser"></span></button>
+      <button data-at="undo" aria-label="Undo"><svg viewBox="0 0 24 24"><path d="M9 7L4 12l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 12h10a6 6 0 0 1 0 12h-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" transform="translate(0 -4)"/></svg><span class="tl" data-t="undo"></span></button>
+      <button data-at="clear" class="redt" aria-label="Clear"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span class="tl" data-t="clearT"></span></button>
   </div>
 </div></section>
 
@@ -727,6 +800,6 @@ textarea{min-height:130px;resize:vertical}
 </div></div>
 
 <canvas id="confetti"></canvas>
-<script type="module" src="app.js?v=9"></script>
+<script type="module" src="app.js?v=11"></script>
 </body>
 </html>

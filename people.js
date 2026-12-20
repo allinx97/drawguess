@@ -1,0 +1,278 @@
+/* Draw & Guess · Major update · people: profiles, follow system, edit profile, Suggestions & talk to admin.
+   follows/{me}/{uid} = {name,at}   followers/{uid}/{me} = {name,at}   users/{uid}/favs/{pid}   wall/{key} = admin's featured paintings
+   suggestions/{id} = {from,fromName,text,type,lang,at,reply,repliedAt}   users/{uid}/sugs/{id} = true */
+const X=window.DGX,D=X.D;
+const {tx,ar,lvl,fmt,E,S,FR,popup,page,closeMj,eco,wireHelp}=X;
+const {esc,r,get,set,update,remove,push,onValue,query,orderByChild,limitToLast,limitToFirst,equalTo,startAt,endAt,serverTimestamp,$}=D;
+let FOL={},folOff=null;
+X.following=()=>FOL;
+const adminUid=()=>X.adminUidVal||null;
+get(r('config/adminUid')).then(s=>{X.adminUidVal=s.val()}).catch(()=>{});
+const isAdminId=id=>!!id&&id===adminUid();
+
+const css=document.createElement('style');css.textContent=`
+#prPg2 .scr{padding-top:0}
+.prban{position:relative;margin:0 -16px;aspect-ratio:1/1;max-height:62vh;background:#dfe6ff center/cover no-repeat;overflow:hidden}
+.prban .bntop{position:absolute;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;z-index:2}
+.prban .bntop button{background:#000a;color:#fff;border:0;min-height:38px;border-radius:12px;padding:0 12px;font-weight:800}
+.prban .bncr{position:absolute;bottom:10px;inset-inline-end:10px;background:#000a;color:#fff;border-radius:10px;padding:2px 8px;font-size:12px;font-weight:700;z-index:2}
+.mjptop{display:flex;flex-direction:column;align-items:center;gap:4px;margin-top:-52px;position:relative;z-index:3;text-align:center}
+.mjptop .avwrap{position:relative}
+.mjptop .av{width:104px!important;height:104px!important;font-size:46px!important;border:4px solid #fff;box-shadow:0 2px 10px #0003}
+.mjptop .plus{position:absolute;bottom:4px;inset-inline-end:2px;width:30px;height:30px;border-radius:50%;background:#2f5bff;color:#fff;border:3px solid #fff;font-size:18px;font-weight:900;line-height:20px;padding:0}
+.mjpname{font-size:24px;font-weight:900}
+.adminb{background:#7c3aed;color:#fff;border-radius:8px;padding:2px 9px;font-size:12px;font-weight:900}
+.mjstats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center}
+.mjstats div{background:var(--panel);border-radius:12px;padding:8px 2px}.mjstats b{display:block;font-size:18px}.mjstats small{font-size:11px;opacity:.8}
+.prbtns{display:grid;grid-template-columns:1fr auto;gap:8px}
+.prbtns .big{min-height:50px;font-size:17px}
+.wsbar{display:flex;justify-content:space-between;align-items:center;border-radius:14px;padding:12px;background:linear-gradient(90deg,#fff3d6,#ffe2b0);font-weight:800;cursor:pointer;color:#3a2600}
+.prdark,.prdark .mjsub,.prdark .ltag{color:#fff}.prdark .mjstats div{background:#ffffff22}
+.featured{position:absolute;top:4px;inset-inline-start:4px;background:#ffd34d;color:#3a2600;border-radius:8px;font-size:10px;font-weight:900;padding:1px 6px;z-index:2}
+.bnview{position:fixed;inset:0;background:#000;z-index:400;display:flex;align-items:center;justify-content:center}
+.bnview .img{width:100vmin;height:100vmin;background:center/contain no-repeat}
+.bnview .x{position:absolute;top:14px;inset-inline-end:14px;background:#fff3;color:#fff;border:0;width:44px;height:44px;border-radius:50%;font-size:22px}
+.bnview .cr{position:absolute;bottom:18px;left:0;right:0;text-align:center;color:#fff;font-weight:800}
+.fsrow{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:14px;padding:8px 10px}
+.fsrow .grow{flex:1;min-width:0;display:flex;flex-direction:column;cursor:pointer}
+.admcard{display:flex;gap:12px;align-items:center;background:linear-gradient(135deg,#f3eaff,#e5d6ff);border-radius:16px;padding:12px;text-align:start}
+.sugtypes{display:flex;gap:6px;flex-wrap:wrap}.sugtypes button{min-height:34px;border-radius:18px;padding:0 12px;font-size:13px}.sugtypes button.on{background:#2f5bff;color:#fff}
+.edgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.edgrid .mjit .pv{width:56px;height:56px}
+`;document.head.appendChild(css);
+
+/* ---------- follows ---------- */
+function watchFollows(){if(folOff)folOff();FOL={};if(!D.me)return;folOff=onValue(r('follows/'+D.me),s=>{FOL=s.val()||{};X.refreshOpen()},()=>{})}
+async function follow(id,name){
+  if(!D.okId(id)||id===D.me)return;if((D.myBlocks||{})[id]){D.toast(tx('You blocked this player.','إنت حاظر هذا اللاعب.'),true);return}
+  const k=push(r('notifs/'+id)).key;
+  try{await update(D.ref(D.db),{[`follows/${D.me}/${id}`]:{name:D.n15(name),at:serverTimestamp()},[`followers/${id}/${D.me}`]:{name:D.acct.name,at:serverTimestamp()},
+    [`notifs/${id}/${k}`]:{type:'follow',from:D.me,fromName:D.acct.name,at:serverTimestamp()}});FOL[id]={name};D.toast('✓ '+tx('Following','تتابعه'))}catch(e){D.wErr(e)}
+}
+async function unfollow(id){try{await update(D.ref(D.db),{[`follows/${D.me}/${id}`]:null,[`followers/${id}/${D.me}`]:null});delete FOL[id]}catch(e){D.wErr(e)}}
+async function removeFollower(id){try{await update(D.ref(D.db),{[`followers/${D.me}/${id}`]:null,[`follows/${id}/${D.me}`]:null})}catch(e){D.wErr(e)}}
+X.follow=follow;X.unfollow=unfollow;
+
+/* ---------- profile ---------- */
+let prId=null,prName='',prTab='fav';
+async function openProfile(id,name){
+  if(!D.okId(id))return;if(prId!==id)prTab='fav';prId=id;prName=name||'';
+  const me=id===D.me,adm=isAdminId(id)||(me&&D.isAdmin);
+  let u={};try{u=(await get(r('users/'+id))).val()||{}}catch(e){}
+  name=u.name||name||'?';prName=name;
+  const prof=me?{...(u.prof||{}),...S.prof}:(u.prof||{}),st=u.stats||{},lv=D.levelOf(u.xp|0);
+  const [fr,fo]=await Promise.all([get(r('followers/'+id)).then(s=>s.val()||{}).catch(()=>({})),get(r('follows/'+id)).then(s=>s.val()||{}).catch(()=>({}))]);
+  const iFollow=!!FOL[id],followsMe=!!fr[D.me]===false&&!!(fo[D.me]);
+  const bg=X.BGS.find(b=>b.id===prof.bg)||X.BGS[0],dark=bg.id==='starry'||bg.id==='night';
+  const glow=lv>=100&&!adm;
+  let h=`<div class="prban" data-ban><div class="bntop"><button data-back2>‹ ${esc(tx('Back','رجوع'))}</button>${me?`<button data-edit>✏️ ${esc(tx('Edit profile','تعديل الملف'))}</button>`:adm?'':`<button data-menu>⋯</button>`}</div><span class="bncr" data-bncr hidden></span></div>
+   <div class="mjptop"><span class="avwrap">${D.avTag(id,name,'big')}${!me&&!iFollow?`<button class="plus" data-follow>+</button>`:''}</span>
+   <div class="mjpname ${glow?'glowname':''}">${esc(name)}</div>
+   ${adm?`<div><span class="adminb">ADMIN</span></div><div class="mjsub">${esc(tx("The game's maker 🎨","صانع اللعبة 🎨"))}</div>`:`<div><b>${esc(tx('Level','مستوى'))} ${lv}</b> · ${esc(D.titleOf?D.titleOf(lv):'')}</div>`}
+   ${prof.bio?`<div class="mjsub" style="max-width:340px">${esc(D.maskBad(prof.bio))}</div>`:''}</div>
+   <div class="mjstats"><div><b>${fmt(st.games|0)}</b><small>${esc(tx('Games','ألعاب'))}</small></div><div><b>${fmt(st.wins|0)}</b><small>${esc(tx('Wins','فوز'))}</small></div>
+     <div data-fl="followers" style="cursor:pointer"><b>${fmt(Object.keys(fr).length)}</b><small>${esc(tx('Followers','متابعين'))}</small></div><div data-fl="following" style="cursor:pointer"><b>${fmt(Object.keys(fo).length)}</b><small>${esc(tx('Following','يتابع'))}</small></div></div>`;
+  if(me&&!D.isAdmin)h+=X.walletHtml()+`<p class="mjsub" style="text-align:center">🔒 ${esc(tx('Only you can see your coins, supplies and frames','بس إنت تشوف كوينزك وأدواتك وبراويزك'))}</p><div class="wsbar" data-ws><span>🔨 ${esc(tx('Workshop','الورشة'))}</span><span>›</span></div>`;
+  else if(me&&D.isAdmin)h+=`<div class="wsbar" data-ws><span>🔨 ${esc(tx('Workshop','الورشة'))} · ∞</span><span>›</span></div>`;
+  if(!me){
+    const giftOn=lvl()>=20||D.isAdmin;
+    h+=`<div class="prbtns"><button class="pri big" data-msg>💬 ${esc(tx('Message','رسالة'))}</button>${adm?(iFollow?'':`<button data-follow class="big">+ ${esc(tx('Follow','تابع'))}</button>`):`<button class="big" data-gift style="${giftOn?'':'opacity:.55'}">${giftOn?'🎁':'🔒'} ${esc(tx('Gift','هدية'))}</button>`}</div>`;
+  }
+  // tabs: Favorites | Showroom
+  const favs=Object.keys(me?S.favs||{}:(u.favs||{})).filter(D.okPid).slice(0,6);
+  const show=Object.keys((await get(r('drafts/'+id)).catch(()=>null))?.val()||{}).filter(D.okPid);
+  let wall=[];if(adm){try{const w=(await get(r('wall'))).val()||{};wall=Object.entries(w).filter(([k,v])=>v&&!v.arch&&D.okPid(v.pid)).sort((a,b)=>(b[1].at|0)-(a[1].at|0))}catch(e){}}
+  const max=me?X.showroomMax():null;
+  h+=`<div class="mjtabs" style="justify-content:center"><button data-pt="fav" class="${prTab==='fav'?'on':''}">⭐ ${esc(tx('Favorites','المفضّلة'))} ${favs.length}/6</button><button data-pt="show" class="${prTab==='show'?'on':''}">🖼️ ${esc(tx('Showroom','المعرض'))} ${show.length+wall.length}${max?'/'+max:''}</button></div>
+    ${prTab==='show'?`<p class="mjsub" style="text-align:center">${esc(tx('A public gallery of paintings.','معرض عام للوحات.'))} <button class="help" data-help="showroom">?</button></p>`:''}<div class="mjgrid" data-pgrid>…</div>`;
+  const el=page('prPg2',name,h);
+  el.classList.toggle('prdark',dark);el.style.background=bg.css;
+  const hd=el.querySelector('.mjhead');if(hd)hd.style.display='none';
+  // banner
+  const ban=el.querySelector('[data-ban]'),cr=el.querySelector('[data-bncr]');
+  try{await D.paintBanner(ban,cr,prof.bn)}catch(e){}
+  ban.style.backgroundSize='cover';
+  ban.onclick=e=>{if(e.target.closest('button'))return;bannerView(ban.style.backgroundImage,cr&&!cr.hidden?cr.textContent:'')};
+  // grid
+  const grid=el.querySelector('[data-pgrid]');
+  const ids=prTab==='fav'?favs:show;
+  await Promise.all([...ids,...wall.map(w=>w[1].pid)].map(k=>X.loadP(k)));
+  let cards=(await Promise.all(ids.map(k=>X.cardHtml(k)))).join('');
+  if(prTab==='show'&&wall.length)cards=(await Promise.all(wall.map(async([k,w])=>{const c=await X.cardHtml(w.pid);return c.replace('<div class="pcwrap">',`<div class="pcwrap"><span class="featured">⭐ ${esc(tx('Featured','مميّزة'))}</span>`).replace('data-open=',`data-wk="${esc(k)}" data-open=`)}))).join('')+cards;
+  if(prTab==='fav'&&!favs.length){ // older pinned paintings (before the update)
+    try{const a=(await get(r('art/'+id))).val()||{};cards+=Object.values(a).filter(x=>x&&D.IMG_RE.test(x.img||'')).slice(0,6).map(x=>`<div class="mjcard">${X.framed({img:x.img})}</div>`).join('')}catch(e){}
+  }
+  grid.innerHTML=cards||`<p class="mjsub" style="grid-column:1/-1;text-align:center">${esc(prTab==='fav'?(me?tx('Open a painting in your Showroom and tap “Add to Favorites”.','افتح لوحة من معرضك واضغط “أضف للمفضّلة”.'):tx('No favorites yet.','ما في مفضّلة للحين.')):(me?D.T('noDrafts'):tx('Nothing here yet.','ما في شي هني للحين.')))}</p>`;
+  grid.className=prTab==='fav'?'mjgrid':'grid2';
+  X.wireCards(grid);
+  if(D.isAdmin&&me)grid.querySelectorAll('[data-wk]').forEach(c=>{c.addEventListener('contextmenu',e=>{e.preventDefault();X.wallMenu&&X.wallMenu(c.dataset.wk)})});
+  D.avRefresh(id,true);
+  // wiring
+  const on=(s,f)=>el.querySelectorAll(s).forEach(b=>b.onclick=e=>{e.stopPropagation();f(b,e)});
+  on('[data-back2]',()=>closeMj('prPg2'));
+  on('[data-edit]',()=>openEdit());
+  on('[data-ws]',()=>X.openWorkshop());
+  on('[data-follow]',async()=>{await follow(id,name);openProfile(id,name)});
+  on('[data-msg]',()=>{if(adm)adminMsg();else{closeMj('prPg2');D.openDm(id,name)}});
+  on('[data-gift]',()=>{if(lvl()>=20||D.isAdmin)X.openGift(id,name);else popup(`<div class="mjpop-ic">🔒</div><h2>${esc(tx('Gifting unlocks at Sketcher (level 20). Keep playing!','الإهداء ينفتح بلقب رسّام مشهور (مستوى ٢٠). كمّل لعب!'))}</h2>`,[{t:tx('OK','تمام'),pri:1}])});
+  on('[data-menu]',()=>profMenu(id,name,iFollow,!!fr&&!!(fo&&fo[D.me])));
+  on('[data-pt]',b=>{prTab=b.dataset.pt;openProfile(id,name)});
+  on('[data-fl]',b=>openFollows(b.dataset.fl,id,name));
+  if(me&&!D.isAdmin)X.paintWallet&&X.paintWallet();
+  wireHelp(el);
+}
+X.openProfile=openProfile;
+function profMenu(id,name,iFollow){
+  get(r(`follows/${id}/${D.me}`)).then(s=>{const theyFollow=!!s.val();
+    const btns=[];
+    if(iFollow)btns.push({t:tx('Unfollow','إلغاء المتابعة'),fn:async()=>{await unfollow(id);openProfile(id,name)}});
+    if(theyFollow)btns.push({t:tx('Remove follower','شيله من متابعيني'),fn:async()=>{await removeFollower(id);openProfile(id,name)}});
+    btns.push({t:'🚩 '+tx('Report','بلّغ'),fn:()=>{closeMj('prPg2');D.openReport(id,name)}});
+    const bl=(D.myBlocks||{})[id];
+    btns.push({t:bl?tx('Unblock','إلغاء الحظر'):'⛔ '+tx('Block','احظر'),danger:!bl,fn:async()=>{if(bl){await remove(r(`blocks/${D.me}/${id}`)).catch(D.wErr)}else{D.blockUser(id,name);await update(D.ref(D.db),{[`follows/${D.me}/${id}`]:null,[`followers/${id}/${D.me}`]:null,[`followers/${D.me}/${id}`]:null,[`follows/${id}/${D.me}`]:null}).catch(()=>{})}setTimeout(()=>openProfile(id,name),400)}});
+    btns.push({t:tx('Cancel','إلغاء')});
+    popup(`<h2>${esc(D.n15(name))}</h2>`,btns,{sheet:1});
+  });
+}
+function bannerView(bgi,credit){
+  if(!bgi||bgi==='none')return;const w=document.createElement('div');w.className='bnview';
+  w.innerHTML=`<div class="img" style="background-image:${bgi}"></div><button class="x">✕</button>${credit?`<div class="cr">${esc(credit)}</div>`:''}`;
+  const x=w.querySelector('.x');w.onclick=e=>{if(e.target===x){w.remove();return}x.hidden=!x.hidden};document.body.appendChild(w);
+}
+
+/* ---------- Following / Followers page ---------- */
+let flTab='following';
+async function openFollows(tab,id,name){
+  id=id||D.me;name=name||D.acct.name;if(tab)flTab=tab;
+  const own=id===D.me;
+  const h=`<div class="mjtabs" style="justify-content:center"><button data-ft="following" class="${flTab==='following'?'on':''}">${esc(tx('Following','أتابعهم'))}</button><button data-ft="followers" class="${flTab==='followers'?'on':''}">${esc(tx('Followers','المتابعين'))}</button></div>
+    ${own?`<input class="mjinput" data-fsq placeholder="🔍 ${esc(tx('Find players by name','دوّر لاعبين بالاسم'))}"><div class="grid1" data-fsr></div>`:''}<div class="grid1" data-fl>…</div>`;
+  const el=page('folPg',own?'👥 '+tx('Friends','الأصدقاء'):D.n15(name),h);
+  el.querySelectorAll('[data-ft]').forEach(b=>b.onclick=()=>openFollows(b.dataset.ft,id,name));
+  const row=(u,n,act)=>`<div class="fsrow">${D.avFor(u,n)}<div class="grow" data-op="${esc(u)}" data-n="${esc(n)}"><b>${esc(D.n15(n))}</b></div>${act||''}</div>`;
+  const list=(await get(r((flTab==='following'?'follows/':'followers/')+id)).catch(()=>null))?.val()||{};
+  const ids=Object.keys(list).filter(D.okId).sort((a,b)=>(list[b].at|0)-(list[a].at|0));
+  const box=el.querySelector('[data-fl]');
+  box.innerHTML=ids.map(u=>row(u,list[u].name||'?',own?(flTab==='following'?`<button class="mini" data-uf="${esc(u)}">${esc(tx('Unfollow','إلغاء'))}</button>`:(FOL[u]?'':`<button class="mini pri" data-fw="${esc(u)}" data-n="${esc(list[u].name||'')}">${esc(tx('Follow back','تابعه'))}</button>`)):'')).join('')
+    ||`<p class="mjsub" style="text-align:center">${esc(flTab==='following'?tx('Not following anyone yet. Search for players above!','ما تتابع أحد للحين. دوّر لاعبين فوق!'):tx('No followers yet.','ما في متابعين للحين.'))}</p>`;
+  const wire=root=>{root.querySelectorAll('[data-op]').forEach(b=>b.onclick=()=>openProfile(b.dataset.op,b.dataset.n));
+    root.querySelectorAll('[data-uf]').forEach(b=>b.onclick=async()=>{await unfollow(b.dataset.uf);openFollows()});
+    root.querySelectorAll('[data-fw]').forEach(b=>b.onclick=async()=>{await follow(b.dataset.fw,b.dataset.n);openFollows()});D.avRefresh&&0};
+  wire(box);
+  const q=el.querySelector('[data-fsq]');
+  if(q){let t=0;q.oninput=()=>{clearTimeout(t);t=setTimeout(async()=>{const v=q.value.trim().toLowerCase();const res=el.querySelector('[data-fsr]');if(v.length<2){res.innerHTML='';return}
+    try{const s=await get(query(r('users'),orderByChild('lower'),startAt(v),endAt(v+'\uf8ff'),limitToFirst(10)));const out=[];s.forEach(c=>{if(c.key!==D.me&&!(D.myBlocks||{})[c.key])out.push([c.key,c.val().name])});
+      res.innerHTML=out.map(([u,n])=>row(u,n,FOL[u]?`<span class="ltag">✓</span>`:`<button class="mini pri" data-fw="${esc(u)}" data-n="${esc(n)}">+ ${esc(tx('Follow','تابع'))}</button>`)).join('')||`<p class="mjsub">${esc(tx('No players found.','ما لقينا لاعبين.'))}</p>`;wire(res)}catch(e){}},300)}}
+}
+X.openFollows=()=>openFollows('following');
+
+/* ---------- Edit profile ---------- */
+let edTab='av';
+async function openEdit(){
+  const tabs=[['av',tx('Avatar','أفاتار')],['fr',tx('Avatar frame','برواز الأفاتار')],['bn',tx('Banner','الغلاف')],['bg',tx('Background','الخلفية')],['cc',tx('Credit colour','لون التوقيع')],['bio',tx('Bio','نبذة')]];
+  const av=(await get(r('avatars/'+D.me)).catch(()=>null))?.val()||{};
+  let h=`<div class="mjtabs">${tabs.map(([k,n])=>`<button data-et="${k}" class="${edTab===k?'on':''}">${esc(n)}</button>`).join('')}</div>`;
+  const tag=(st,it)=>st==='own'||st==='free'?'':st==='buy'?`<span class="tg buy">🪙 ${fmt(it.price)}</span>`:st==='event'?`<span class="tg tlk">🌙</span>`:`<span class="tg tlk">🔒 ${it.lv}</span>`;
+  if(edTab==='av'){
+    h+=`<button class="pri" data-draw>✏️ ${esc(tx('Draw your own avatar','ارسم الأفاتار حقك'))}</button><div class="edgrid">`+X.AVATARS2.filter(a=>!a.event||X.eventOn(a.event)||X.isOwned('av2',a.id)).map(a=>{const st=X.unlockState(a,'av2');
+      return `<button class="mjit ${st==='lock'||st==='event'?'mjlk':''}" data-av="${a.id}" style="${av.a==='d:'+a.id?'outline:3px solid #2f5bff':''}"><span class="pv" style="background-image:${X.svgUrl(a.svg)}"></span><span class="nm">${esc(X.itemName(a))}</span>${tag(st,a)}</button>`}).join('')+'</div>';
+  }else if(edTab==='fr'){
+    h+=`<p class="mjsub">${esc(tx('A ring around your avatar.','حلقة حول الأفاتار.'))}</p><div class="edgrid">`+D.FRAMES.map(f=>{const ok=D.ownedItem('fr',f)||D.isAdmin;
+      return `<button class="mjit ${ok?'':'mjlk'}" data-af="${f.id}" style="${(av.f||'none')===f.id?'outline:3px solid #2f5bff':''}"><span class="av frprev fr-${f.id}" style="width:52px;height:52px;background:#e8ecf6">${esc((D.acct.name||'?')[0].toUpperCase())}</span>${ok?'':f.price?`<span class="tg buy">🪙 ${f.price}</span>`:`<span class="tg tlk">🔒 ${f.lv}</span>`}</button>`}).join('')+'</div>';
+  }else if(edTab==='bn'){
+    h+=`<p class="mjsub">${esc(tx('Banners are square, like paintings. Any painting you own can be your banner too.','الأغلفة مربعة مثل اللوحات. وأي لوحة تملكها تقدر تحطها غلاف.'))}</p><div class="edgrid">`+X.BANNERS2.filter(b=>!b.event||X.eventOn(b.event)||X.isOwned('bn2',b.id)).map(b=>{const st=X.unlockState(b,'bn2');
+      return `<button class="mjit ${st==='lock'||st==='event'?'mjlk':''}" data-bn="${b.id}"><span class="pv sq" style="background-image:${X.svgUrl(b.svg)};border-radius:6px"></span><span class="nm">${esc(X.itemName(b))}</span>${tag(st,b)}</button>`}).join('')+'</div>';
+    const mine=Object.keys((await get(r('drafts/'+D.me)).catch(()=>null))?.val()||{}).filter(D.okPid);await Promise.all(mine.map(k=>X.loadP(k)));
+    if(mine.length)h+=`<div class="mjsec">🖼️ ${esc(tx('My paintings','لوحاتي'))}</div><div class="edgrid">${mine.map(k=>`<button class="mjit" data-bnp="${esc(k)}">${X.framed(D.postCache[k]||{},56)}</button>`).join('')}</div>`;
+  }else if(edTab==='bg'){
+    h+=`<p class="mjsub">${esc(tx('Shows on your profile and the main menu.','تطلع في ملفك وفي القائمة الرئيسية.'))}</p><div class="edgrid">`+X.BGS.map(b=>{const st=X.unlockState(b,'bg');
+      return `<button class="mjit ${st==='lock'?'mjlk':''}" data-bg="${b.id}" style="${(S.prof.bg||'white')===b.id?'outline:3px solid #2f5bff':''}"><span class="pv" style="background:${b.css};border-radius:8px"></span><span class="nm">${esc(X.itemName(b))}</span>${tag(st,b)}</button>`}).join('')+'</div>';
+  }else if(edTab==='cc'){
+    h+=`<p class="mjsub">${esc(tx('The colour of the “by” name on paintings you bought.','لون اسم الرسّام على اللوحات اللي شريتها.'))}</p><div class="edgrid">`+X.CCS.map(c=>{const st=X.unlockState(c,'cc');
+      return `<button class="mjit ${st==='lock'?'mjlk':''}" data-cc="${c.id}" style="${(S.prof.cc||'black')===c.id?'outline:3px solid #2f5bff':''}"><span class="pv dot" style="background:${c.css}"></span><span class="nm">${esc(X.itemName(c))}</span>${tag(st,c)}</button>`}).join('')+'</div>';
+  }else{
+    h+=`<textarea class="mjinput" data-bio maxlength="80" style="min-height:90px">${esc(S.prof.bio||'')}</textarea><p class="mjsub">${esc(tx('Up to 80 letters. No links.','لين ٨٠ حرف. بدون روابط.'))}</p><button class="pri" data-biosave>${esc(tx('Save','احفظ'))}</button>`;
+  }
+  const el=page('edPg2','✏️ '+tx('Edit profile','تعديل الملف'),h);
+  el.querySelectorAll('[data-et]').forEach(b=>b.onclick=()=>{edTab=b.dataset.et;openEdit()});
+  const saveAv=async patch=>{const nv={...av,...patch};try{await set(r('avatars/'+D.me),nv);D.avRefresh(D.me);D.toast('✓');openEdit()}catch(e){D.wErr(e)}};
+  const pick=(kind,item,ok)=>{const st=X.unlockState(item,kind);if(st==='own'||st==='free'){ok();return}if(st==='buy'){X.openShop({av2:'avatars',bn2:'banners',bg:'bgs',cc:'colours'}[kind]);return}X.needMsg(item)};
+  el.querySelectorAll('[data-av]').forEach(b=>b.onclick=()=>{const a=X.AVATARS2.find(x=>x.id===b.dataset.av);pick('av2',a,()=>saveAv({a:'d:'+a.id}))});
+  el.querySelectorAll('[data-af]').forEach(b=>b.onclick=()=>{const f=D.FRAMES.find(x=>x.id===b.dataset.af);if(!(D.ownedItem('fr',f)||D.isAdmin)){D.toast(f.price?tx(`Costs 🪙 ${f.price}`,`سعره 🪙 ${f.price}`):tx(`Unlocks at level ${f.lv}`,`ينفتح بمستوى ${f.lv}`),true);return}saveAv({f:f.id==='none'?null:f.id})});
+  const saveProf=async patch=>{try{await update(r(`users/${D.me}/prof`),patch);Object.assign(S.prof,patch);X.applyMenuLook();D.toast('✓');openEdit()}catch(e){D.wErr(e)}};
+  el.querySelectorAll('[data-bn]').forEach(b=>b.onclick=()=>{const it=X.BANNERS2.find(x=>x.id===b.dataset.bn);pick('bn2',it,()=>saveProf({bn:{t:'d',id:it.id}}))});
+  el.querySelectorAll('[data-bnp]').forEach(b=>b.onclick=()=>{const p=D.postCache[b.dataset.bnp]||{};saveProf({bn:p.uid===D.me?{t:'p',pid:b.dataset.bnp}:{t:'b',pid:b.dataset.bnp,by:p.uid,byName:p.name}})});
+  el.querySelectorAll('[data-bg]').forEach(b=>b.onclick=()=>{const it=X.BGS.find(x=>x.id===b.dataset.bg);pick('bg',it,()=>saveProf({bg:it.id}))});
+  el.querySelectorAll('[data-cc]').forEach(b=>b.onclick=()=>{const it=X.CCS.find(x=>x.id===b.dataset.cc);pick('cc',it,()=>saveProf({cc:it.id}))});
+  const dr=el.querySelector('[data-draw]');if(dr)dr.onclick=()=>{closeMj('edPg2');closeMj('prPg2');D.drawAvatar()};
+  const bs=el.querySelector('[data-biosave]');if(bs)bs.onclick=()=>{const v=el.querySelector('[data-bio]').value.trim().replace(/\s+/g,' ').slice(0,80);
+    if(/(https?:|www\.)/i.test(v)){D.toast(tx('No links please.','بدون روابط لو سمحت.'),true);return}if(v&&D.hasBad(v)){D.toast(tx('Please keep it nice.','خلها كلمات حلوة.'),true);return}saveProf({bio:v||null})};
+}
+X.openEdit=openEdit;
+
+/* =====================================================================
+   SUGGESTIONS & TALK TO ADMIN
+   ===================================================================== */
+async function openTalk(){
+  const a=adminUid();
+  popup(`<div class="admcard">${a?D.avFor(a,'Admin'):'<span style="font-size:40px">👑</span>'}<div><b>Admin</b> <span class="adminb">ADMIN</span><div class="mjsub">${esc(tx("The game's maker. Talk to me directly!",'صانع اللعبة. كلّمني مباشرة!'))}</div></div></div>
+    <div class="pacts" style="margin-top:10px"><button class="pri" data-am>💬 ${esc(tx('Message admin','راسل الأدمن'))}</button><button data-ap>👤 ${esc(tx('View profile','شوف الملف'))}</button></div>
+    <div class="mjsec">💡 ${esc(tx('Send a suggestion','أرسل اقتراح'))}</div>
+    <div class="pacts"><button data-sug>✍️ ${esc(tx('Write a suggestion','اكتب اقتراح'))}</button><button data-mys>📋 ${esc(tx('My suggestions','اقتراحاتي'))}</button></div>`,[{t:tx('Close','إغلاق')}],{sheet:1});
+  const w=document.querySelector('.mjwrap:last-child'),on=(s,f)=>{const b=w.querySelector(s);if(b)b.onclick=()=>{w.remove();f()}};
+  on('[data-am]',adminMsg);on('[data-ap]',()=>{if(a)openProfile(a,'Admin')});on('[data-sug]',()=>sugForm());on('[data-mys]',openMySuggestions);
+  D.avRefresh&&a&&D.avRefresh(a,true);
+}
+function adminMsg(){
+  const a=adminUid();if(!a){D.toast(tx('The admin is not set up yet.','الأدمن مو جاهز للحين.'),true);return}
+  popup(`<div class="mjpop-ic">⚠️</div><h2>${esc(tx('Bug or mistake?','مشكلة أو غلط؟'))}</h2><p>${esc(tx('Please send it as a 🐞 Bug report, not a chat, so it never gets lost.','أرسلها كبلاغ 🐞 مشكلة، مو رسالة، عشان ما تضيع.'))}</p>`,
+    [{t:'🐞 '+tx('Report a bug','بلّغ عن مشكلة'),pri:1,fn:()=>sugForm('bug')},{t:tx('Message anyway','راسل على أي حال'),fn:()=>{closeMj('prPg2');D.openDm(a,'Admin')}}]);
+}
+const SUGT=[['idea','💡',tx('Idea','فكرة')],['cat','🗂️',tx('New category','فئة جديدة')],['bug','🐞',tx('Bug','مشكلة')],['other','💬',tx('Other','شي ثاني')]];
+function sugForm(type='idea'){
+  let ty=type;
+  popup(`<h2>💡 ${esc(tx('Send a suggestion','أرسل اقتراح'))}</h2><div class="sugtypes">${SUGT.map(([k,e,n])=>`<button data-ty="${k}" class="${k===ty?'on':''}">${e} ${esc(n)}</button>`).join('')}</div>
+    <textarea class="mjinput" data-st maxlength="2500" style="min-height:130px;margin-top:8px" placeholder="${esc(tx('Tell us anything! Up to 300 words.','قول لنا أي شي! لين ٣٠٠ كلمة.'))}"></textarea><p class="mjsub" data-sc>0 / 300</p>`,
+    [{t:tx('Send','أرسل'),pri:1,fn:()=>{}},{t:tx('Cancel','إلغاء')}]);
+  const w=document.querySelector('.mjwrap:last-child'),ta=w.querySelector('[data-st]'),wc=v=>(v.trim().match(/\S+/g)||[]).length;
+  w.querySelectorAll('[data-ty]').forEach(b=>b.onclick=e=>{e.stopPropagation();ty=b.dataset.ty;w.querySelectorAll('[data-ty]').forEach(x=>x.classList.toggle('on',x===b))});
+  ta.oninput=()=>{w.querySelector('[data-sc]').textContent=wc(ta.value)+' / 300'};
+  w.querySelector('[data-i="0"]').onclick=async e=>{e.stopPropagation();const v=ta.value.trim();if(!v){ta.focus();return}
+    if(wc(v)>300){D.toast(tx('Too long (300 words max).','طويل وايد (٣٠٠ كلمة بالكثير).'),true);return}
+    if(Date.now()-(+localStorage.getItem('dg_sug')||0)<60000){D.toast(tx('Wait a minute before sending another.','انطر دقيقة قبل ما ترسل ثاني.'),true);return}
+    try{const k=push(r('suggestions')).key;await update(D.ref(D.db),{[`suggestions/${k}`]:{from:D.me,fromName:D.acct.name,text:v,type:ty,lang:D.ui,at:serverTimestamp()},[`users/${D.me}/sugs/${k}`]:true});
+      localStorage.setItem('dg_sug',String(Date.now()));w.remove();D.toast('✓ '+tx('Sent! Thank you 💙','انرسل! شكرًا 💙'))}catch(err){D.wErr(err)}};
+}
+async function openMySuggestions(){
+  const ids=Object.keys((await get(r(`users/${D.me}/sugs`)).catch(()=>null))?.val()||{});
+  const L0=(await Promise.all(ids.map(k=>get(r('suggestions/'+k)).then(s=>s.val()?{k,...s.val()}:null).catch(()=>null)))).filter(Boolean).sort((a,b)=>(b.at|0)-(a.at|0));
+  page('mySugPg','📋 '+tx('My suggestions','اقتراحاتي'),L0.map(s=>{const t=SUGT.find(x=>x[0]===s.type)||SUGT[3];return `<div class="hrow" style="align-items:flex-start"><b style="font-size:22px">${t[1]}</b><div class="grow"><span>${esc(s.text)}</span>
+    <span class="${s.reply?'st-g':'ltag'}">${s.reply?'✓ '+esc(tx('Replied','انرد عليه')):esc(tx('Sent','انرسل'))} · ${esc(D.fmtTime(s.at))}</span>${s.reply?`<div class="feeline">👑 ${esc(s.reply)}</div>`:''}</div></div>`}).join('')||`<p class="mjsub">${esc(tx('No suggestions yet.','ما في اقتراحات للحين.'))}</p>`);
+}
+X.openMySuggestions=openMySuggestions;X.sugForm=sugForm;X.openTalk=openTalk;
+
+/* ---------- start ---------- */
+let pFor='';
+export function init(){
+  // the Suggestions tile opens the new pop-up
+  const sb=$('sugBtn');if(sb){const nb=sb.cloneNode(true);sb.replaceWith(nb);nb.onclick=()=>{if(!D.acct)return;openTalk()}}
+  setInterval(()=>{if(!D.acct){pFor='';return}if(pFor===D.me)return;pFor=D.me;watchFollows();
+    if(!X.adminUidVal)get(r('config/adminUid')).then(s=>{X.adminUidVal=s.val()}).catch(()=>{})},800);
+}
+
+/* ---------- Draw your own avatar: move and size a circle to crop it ---------- */
+X.cropAvatar=function(src){return new Promise(res=>{
+  const S0=280;let cx=.5,cy=.5,rad=.38;
+  popup(`<h2>✂️ ${esc(tx('Pick the part for your avatar','اختر الجزء للأفاتار'))}</h2><p class="mjsub">${esc(tx('Drag the circle. Use the slider to make it bigger or smaller.','اسحب الدائرة. استخدم الشريط عشان تكبّرها أو تصغّرها.'))}</p>
+    <canvas data-cc width="${S0}" height="${S0}" style="width:${S0}px;height:${S0}px;margin:auto;display:block;border-radius:12px;touch-action:none;background:#fff"></canvas>
+    <input type="range" data-rs min="15" max="50" value="38" style="width:100%">`,[{t:tx('Use it','استخدمه'),pri:1,fn:()=>{}},{t:tx('Cancel','إلغاء'),fn:()=>res(null)}],{modal:1});
+  const w=document.querySelector('.mjwrap:last-child'),cv=w.querySelector('[data-cc]'),c=cv.getContext('2d');
+  const draw=()=>{c.clearRect(0,0,S0,S0);c.drawImage(src,0,0,S0,S0);c.fillStyle='rgba(0,0,0,.45)';c.beginPath();c.rect(0,0,S0,S0);c.arc(cx*S0,cy*S0,rad*S0,0,6.2832,true);c.fill('evenodd');c.strokeStyle='#fff';c.lineWidth=3;c.beginPath();c.arc(cx*S0,cy*S0,rad*S0,0,6.2832);c.stroke()};
+  const clamp=()=>{cx=Math.min(1-rad,Math.max(rad,cx));cy=Math.min(1-rad,Math.max(rad,cy))};draw();
+  let drag=null;cv.onpointerdown=e=>{drag=[e.clientX,e.clientY,cx,cy];cv.setPointerCapture(e.pointerId)};
+  cv.onpointermove=e=>{if(!drag)return;cx=drag[2]+(e.clientX-drag[0])/S0;cy=drag[3]+(e.clientY-drag[1])/S0;clamp();draw()};
+  cv.onpointerup=cv.onpointercancel=()=>{drag=null};
+  w.querySelector('[data-rs]').oninput=e=>{rad=+e.target.value/100;clamp();draw()};
+  w.querySelector('[data-i="0"]').onclick=e=>{e.stopPropagation();const o=document.createElement('canvas');o.width=o.height=160;const W=src.width;
+    o.getContext('2d').drawImage(src,(cx-rad)*W,(cy-rad)*W,rad*2*W,rad*2*W,0,0,160,160);w.remove();res(o.toDataURL('image/jpeg',0.8))};
+})};
