@@ -1,8 +1,8 @@
 // Draw & Guess — Major update features.
 // This file adds everything new from the "Major update" plan on top of app.js.
 // app.js shares its tools through window.DG (see the end of app.js).
-import {AVATARS2,BANNERS2} from './art.js?v=21';
-import {ico} from './icons.js?v=21';
+import {AVATARS2,BANNERS2} from './art.js?v=22';
+import {ico} from './icons.js?v=22';
 const D=window.DG;
 const {$,esc,r,get,set,update,remove,push,onValue,query,limitToLast,orderByChild,runTransaction,serverTimestamp,increment}=D;const equalTo=(...a)=>D.equalTo(...a),limitToFirst=(...a)=>D.limitToFirst(...a);
 const X=window.DGX={};               // hooks that app.js calls back into
@@ -104,7 +104,7 @@ const hasPerk=minLevel=>D.isAdmin||lvl()>=minLevel;
 const isOwned=(kind,id)=>!!(S.owned[kind+'_'+id]||D.myOwned[kind+'_'+id]);
 function unlockState(item,kind){ // 'own' | 'free' | 'buy' | 'lock' | 'event'
   if(D.isAdmin)return 'own';
-  if(item.excl)return (D.acct&&String(D.acct.name||'').toLowerCase()===item.excl)||isOwned(kind,item.id)?'own':'hidden'; // one of a kind
+  if(item.excl)return isOwned(kind,item.id)?'own':'hidden'; // one of a kind: only the player who got it
   if(item.event&&!eventOn(item.event))return isOwned(kind,item.id)?'own':'event';
   if(isOwned(kind,item.id))return 'own';
   if(item.lv&&lvl()<item.lv)return 'lock';
@@ -131,7 +131,7 @@ function watchEconomy(){
   unsubs.push(onValue(r(`users/${u}/prof`),s=>{S.prof=s.val()||{};applyMenuLook()},()=>{}));
   unsubs.push(onValue(r(`users/${u}/coins`),()=>{setTimeout(paintWallet,0)},()=>{}));
   unsubs.push(onValue(r(`gifts/${u}`),s=>{claimGifts(s.val()||{})},()=>{}));
-  setTimeout(welcomeGift,1500);setTimeout(exclusiveGifts,3000);
+  setTimeout(welcomeGift,1500);watchRenamed();watchName(D.me);setTimeout(exclusiveGifts,3000);
 }
 const openRefreshers=new Map(); // page id -> redraw function (one per page, so redraws never pile up)
 let refreshing=false;
@@ -172,8 +172,11 @@ async function claimGifts(all){
 async function exclusiveGifts(){
   if(!D.me||!D.acct)return;const me=String(D.acct.name||'').toLowerCase();
   for(const it of AVATARS2.filter(a=>a.excl)){
+    if(isOwned('av2',it.id)&&!D.isAdmin){get(r('excl/'+it.id)).then(x=>{if(!x.exists())set(r('excl/'+it.id),D.me)}).catch(()=>{})}
     if(it.excl===me&&!isOwned('av2',it.id)){
-      try{await update(r(`users/${D.me}/owned`),{['av2_'+it.id]:true});
+      try{const cl=(await get(r('excl/'+it.id))).val();if(cl&&cl!==D.me)continue; // already belongs to someone (name was changed)
+        if(!cl)await set(r('excl/'+it.id),D.me);
+        await update(r(`users/${D.me}/owned`),{['av2_'+it.id]:true});
         popup(`<div style="display:flex;justify-content:center"><span style="width:120px;height:120px;border-radius:50%;overflow:hidden;display:block;background:${svgUrl(it.svg)} center/cover;box-shadow:0 0 0 4px #ffd34d,0 0 24px #ffd34d"></span></div><h2>🎁 ${esc(tx('A one of a kind avatar, only for you!','أفاتار ما له مثيل، بس لك!'))}</h2><p class="mjbig">${esc(itemName(it))}</p><p class="mjsub">${esc(tx('Nobody else in the game can ever have it. Find it in Edit profile.','ما أحد غيرك باللعبة يقدر ياخذه. تلقاه في تعديل الملف.'))}</p>`,[{t:tx('Wear it now','لبسه الحين'),pri:1,fn:async()=>{try{await set(r('avatars/'+D.me),{a:'d:'+it.id});D.avRefresh&&D.avRefresh(D.me,true)}catch(e){D.wErr(e)}}},{t:tx('Later','بعدين')}]);
         D.confetti&&D.confetti()}catch(e){console.warn('excl',e)}}
     if(D.isAdmin){ // send him a notification once
@@ -211,7 +214,7 @@ function popup(html,btns,opts={}){
   w.innerHTML=`<div class="mjpop${opts.cls?' '+opts.cls:''}">${html}<div class="mjbtns">${(btns||[]).map((b,i)=>`<button data-i="${i}" class="${b.pri?'pri':''}${b.danger?' danger':''}">${esc(b.t)}</button>`).join('')}</div></div>`;
   document.body.appendChild(w);
   const close=()=>{w.remove();if(opts.onClose)opts.onClose()};
-  w.addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(b){const f=btns[+b.dataset.i].fn;close();if(f)f();return}if(e.target===w&&!opts.modal)close()});
+  w.addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(b){const B=btns[+b.dataset.i],f=B.fn;if(!B.keep)close();if(f)f();return}if(e.target===w&&!opts.modal)close()});
   return {el:w,close};
 }
 X.popup=popup;
@@ -702,6 +705,7 @@ function openSettings(){
   const body=`<div class="mjrow"><span style="font-size:22px">🔊</span><div class="grow"><b>${esc(tx('Sounds','الأصوات'))}</b><small>${esc(tx('Ticks, confetti and game sounds','صوت المؤقت والاحتفال وأصوات اللعب'))}</small></div><button data-snd class="${X.soundOn()?'pri':''}">${esc(X.soundOn()?tx('On','شغّال'):tx('Off','طافي'))}</button></div>
   <div class="mjrow"><span style="font-size:22px">🌗</span><div class="grow"><b>${esc(tx('Look','المظهر'))}</b><small>${esc(tx('Auto follows your phone','تلقائي يتبع جهازك'))}</small></div><span style="display:flex;gap:4px">${[['auto',tx('Auto','تلقائي')],['light',tx('Light','فاتح')],['dark',tx('Dark','داكن')]].map(([k,n])=>`<button class="mini ${(localStorage.getItem('dg_theme')||'auto')===k?'pri':''}" data-theme="${k}">${esc(n)}</button>`).join('')}</span></div>
   <div class="mjrow"><span style="font-size:22px">🌐</span><div class="grow"><b>${esc(tx('Language','اللغة'))}</b></div><button data-lng>${D.ui==='ar'?'English':'العربية'}</button></div>
+  ${D.isAdmin||!D.acct?'':`<div class="mjrow"><span style="font-size:22px">🪪</span><div class="grow"><b>${esc(tx('Username','اسم المستخدم'))}: ${esc(D.acct.name)}</b><small>${esc(renameWait()?tx('You can change it again on ','تقدر تغيّره مرة ثانية يوم ')+new Date(renameWait()).toLocaleDateString(D.ui==='ar'?'ar-KW':'en-GB',{day:'numeric',month:'long'}):tx('You can change it once a month','تقدر تغيّره مرة كل شهر'))}</small></div><button data-ren ${renameWait()?'disabled':''}>${esc(tx('Change','غيّر'))}</button></div>`}
   <button data-how>📖 ${esc(tx('How to play','طريقة اللعب'))}</button>
   <button data-guess>✍️ ${esc(tx('How guessing works','كيف التخمين'))}</button>
   <button data-tour>🧭 ${esc(tx('Replay the tour','عيد الجولة'))}</button>
@@ -713,6 +717,7 @@ function openSettings(){
   el.querySelectorAll('[data-theme]').forEach(b=>b.onclick=()=>{const t=b.dataset.theme;try{localStorage.setItem('dg_theme',t)}catch(e){}document.documentElement.style.colorScheme=t==='auto'?'':t;if(t==='auto')delete document.documentElement.dataset.th;else document.documentElement.dataset.th=t;openSettings()});
   el.querySelector('[data-snd]').onclick=()=>{localStorage.setItem('dg_sound',X.soundOn()?'0':'1');openSettings()};
   el.querySelector('[data-lng]').onclick=()=>{const lb=document.querySelector('[data-lang]');if(lb)lb.click();openSettings()};
+  const rb=el.querySelector('[data-ren]');if(rb)rb.onclick=()=>renameSheet();
   el.querySelector('[data-how]').onclick=()=>openHowTo();
   el.querySelector('[data-guess]').onclick=()=>guessExplainer();
   el.querySelector('[data-tour]').onclick=()=>{closeMj('setPg');D.closePages();setTimeout(()=>startTour(),300)};
@@ -721,6 +726,54 @@ function openSettings(){
   el.querySelector('[data-del]').onclick=()=>deleteAccount();
 }
 X.openSettings=openSettings;
+// ---- change username (once every 30 days) ----
+let renamedAt=0;
+function watchRenamed(){renamedAt=0;if(!D.me)return;unsubs.push(onValue(r(`users/${D.me}/renamedAt`),x=>{renamedAt=+x.val()||0},()=>{}))}
+const MONTH=2592000000;
+function renameWait(){const t=renamedAt+MONTH;return renamedAt&&t>D.now()?t:0}
+function renameSheet(){
+  const p=popup(`<h2>🪪 ${esc(tx('Change your username','غيّر اسم المستخدم'))}</h2>
+    <p class="mjsub">${esc(tx('Your new name shows everywhere in the game, and you log in with it. You can change it only once a month.','اسمك الجديد يطلع بكل مكان باللعبة، وتسجّل دخولك فيه. تقدر تغيّره مرة وحدة بس كل شهر.'))}</p>
+    <input data-nn maxlength="15" value="${esc(D.acct.name)}" autocomplete="off" autocapitalize="off" spellcheck="false" style="width:100%;font-size:18px;padding:12px;border-radius:12px;border:1.5px solid #8884;box-sizing:border-box;background:transparent;color:inherit;user-select:text;-webkit-user-select:text">
+    <p data-nmsg class="mjsub" style="min-height:1.3em"></p>`,[{t:tx('Change it','غيّره'),pri:1,keep:1,fn:async()=>{
+      const inp=p.el.querySelector('[data-nn]'),m=p.el.querySelector('[data-nmsg]'),say=(t,bad)=>{m.textContent=t;m.style.color=bad?'#e5484d':''};
+      const name=inp.value.trim().normalize('NFC'),lower=D.norm(name),old=D.norm(D.acct.name);
+      if(lower===old&&name===D.acct.name){say(tx('That is already your name.','هذا اسمك أصلًا.'),1);return false}
+      if(!D.USER_RE.test(name)){say(tx('2 to 15 letters or numbers, no spaces.','من ٢ إلى ١٥ حرف أو رقم، بدون مسافات.'),1);return false}
+      if(D.badName(name)){say(tx('Please pick a different name.','اختار اسم ثاني لو سمحت.'),1);return false}
+      if(renameWait()){say(tx('You can change it once a month.','تقدر تغيّره مرة كل شهر.'),1);return false}
+      say(tx('Checking…','لحظة…'));
+      try{
+        if(lower!==old){const n=(await get(r('names/'+lower))).val();if(n&&n.u!==D.me){say(tx('That name is taken.','الاسم مأخوذ.'),1);return false}
+          const q=(await get(query(r('users'),orderByChild('lower'),equalTo(lower),limitToFirst(2)))).val()||{};if(Object.keys(q).some(k=>k!==D.me)){say(tx('That name is taken.','الاسم مأخوذ.'),1);return false}}
+        const k=D.loginKey||old,o={[`users/${D.me}/name`]:name,[`users/${D.me}/lower`]:lower,[`users/${D.me}/renamedAt`]:serverTimestamp()};
+        if(lower!==old){o['names/'+lower]={u:D.me,k};o['names/'+old]=null} // old name is free for others
+        await update(r(),o);
+
+        D.setMyName(name);
+        p.close();D.toast&&D.toast(tx('✓ Your username is now ','✓ اسمك صار ')+name);D.confetti&&D.confetti();
+        if(!document.getElementById('setPg')?.hidden)openSettings();
+      }catch(e){say(tx('Could not change it. Try again.','ما قدرنا نغيّره. حاول مرة ثانية.'),1);console.warn('rename',e)}
+      return false}},{t:tx('Cancel','إلغاء')}]);
+  const i=p.el.querySelector('[data-nn]');setTimeout(()=>{i.focus();i.select()},200);
+}
+X.renameSheet=renameSheet;
+// names saved inside old notifications, comments and paintings: show each player's current name, live
+const NAMES=new Map(),NSUB=new Set();
+const SEL=u=>`[data-prof="${u}"],[data-pp="${u}"],[data-card="${u}"]`;
+function applyName(el,nn){const old=el.dataset.pn!==undefined?el.dataset.pn:el.dataset.n;if(!old||!nn||old===nn)return;const olds=[old,D.n15(old)];
+  const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);let t;while((t=w.nextNode())){const v=t.nodeValue,tr=v.trim();const hit=olds.find(o=>o&&(tr===o||tr==='@'+o||tr.startsWith(o+' ')||tr.endsWith(' '+o)));
+    if(hit){t.nodeValue=v.replace(hit,hit===old?nn:D.n15(nn));break}}
+  if(el.dataset.pn!==undefined)el.dataset.pn=nn;else el.dataset.n=nn}
+function watchName(uid){if(NSUB.has(uid))return;NSUB.add(uid);
+  try{onValue(r(`users/${uid}/name`),x=>{const nn=x.val();if(typeof nn!=='string')return;NAMES.set(uid,nn);try{document.querySelectorAll(SEL(uid)).forEach(el=>applyName(el,nn))}catch(e){}
+    if(uid===D.me&&D.acct&&D.acct.name!==nn)D.setMyName(nn)},()=>{})}catch(e){}}
+function fixNames(root){if(!D.me||!root||!root.querySelectorAll)return;
+  const els=[...root.querySelectorAll('[data-prof],[data-pp],[data-card]')];if(root.matches&&root.matches('[data-prof],[data-pp],[data-card]'))els.push(root);
+  for(const el of els){const uid=el.dataset.prof||el.dataset.pp||el.dataset.card;if(!uid||!/^[^/.#$\[\]]{4,40}$/.test(uid))continue;
+    watchName(uid);const nn=NAMES.get(uid);if(nn)applyName(el,nn)}}
+new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes)if(n.nodeType===1)fixNames(n)}).observe(document.body,{childList:true,subtree:true});
+X.fixNames=fixNames;
 function openHowTo(){
   const P=(en,a)=>`<p>${esc(tx(en,a))}</p>`;
   const body=`<div style="display:grid;gap:10px;line-height:1.55">
@@ -830,7 +883,7 @@ function renderAnn(){const b=$('annBar');if(!b)return;const a=ANN;const on=a&&a.
 /* ---------- start ---------- */
 let startedFor='';
 export function start(){
-  for(const f of ['paint','people','admin2','play'])import(`./${f}.js?v=21`).then(m=>m.init&&m.init()).catch(e=>console.warn(f,e));
+  for(const f of ['paint','people','admin2','play'])import(`./${f}.js?v=22`).then(m=>m.init&&m.init()).catch(e=>console.warn(f,e));
   try{D.applyLang()}catch(e){}
   onValue(r('config/eco'),s=>{ECO={...ECO0,...(s.val()||{})};refreshOpen()},()=>{});
   onValue(r('config/events'),s=>{EVENTS=s.val()||{};refreshOpen()},()=>{});
@@ -870,7 +923,7 @@ X.whatsNew=whatsNew;
 
 /* ---------- drawn icons instead of emojis: see icons.js ---------- */
 X.ICO=(k,size)=>ico(k,size);
-X.VERSION='1.11 (Dec 20)';
+X.VERSION='1.12 (Dec 21)';
 
 
 /* ---------- drawn icons on the main menu tiles ---------- */

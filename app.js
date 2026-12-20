@@ -1,10 +1,10 @@
 // Draw & Guess / ارسم وخمّن — Firebase version (part 2: friends, messages, levels, leaderboard, admin)
 // Firebase project settings live in config.js. Word lists live in words.js.
 import config from './config.js?v=11';
-import {GROUPS,CATEGORIES,ROOM_SETTINGS,WORDS as RAW} from './words.js?v=21';
-import * as W from './words.js?v=21';
+import {GROUPS,CATEGORIES,ROOM_SETTINGS,WORDS as RAW} from './words.js?v=22';
+import * as W from './words.js?v=22';
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
-import {getAuth,initializeAuth,indexedDBLocalPersistence,browserLocalPersistence,browserSessionPersistence,inMemoryPersistence,onAuthStateChanged,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
+import {getAuth,initializeAuth,indexedDBLocalPersistence,browserLocalPersistence,browserSessionPersistence,inMemoryPersistence,onAuthStateChanged,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut,deleteUser} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
 import {getDatabase,ref,get,set,update,remove,push,onValue,onChildAdded,onChildChanged,onChildRemoved,onDisconnect,serverTimestamp,query,orderByChild,startAt,endAt,equalTo,limitToFirst,limitToLast,runTransaction,increment,orderByValue,goOffline,goOnline} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js';
 
 const $=id=>document.getElementById(id);
@@ -193,12 +193,20 @@ $('auth').addEventListener('submit',async e=>{
   $('asub').disabled=true;msg($('hmsg'),T('connecting'));
   try{
     if(authMode==='up'){
-      pendingName=name;
-      const c=await createUserWithEmailAndPassword(auth,email,wrapPw(pw));
+      try{if((await get(r('names/'+lower))).exists())throw {code:'auth/email-already-in-use'}}catch(x){if(x&&x.code)throw x}
+      pendingName=name;let key=lower,c;
+      try{c=await createUserWithEmailAndPassword(auth,email,wrapPw(pw))}
+      catch(x){if(!(x&&x.code==='auth/email-already-in-use'))throw x; // that login belongs to someone who changed their name
+        key=lower+'~'+Math.random().toString(36).slice(2,6);c=await createUserWithEmailAndPassword(auth,emailFor(key),wrapPw(pw));
+        let clash=false;try{const q=(await get(query(r('users'),orderByChild('lower'),equalTo(lower)))).val()||{};clash=Object.keys(q).some(k=>k!==c.user.uid)}catch(e){}
+        if(clash){try{await deleteUser(c.user)}catch(e){}pendingName='';throw {code:'auth/email-already-in-use'}}}
       await set(r('users/'+c.user.uid),{name,lower,createdAt:serverTimestamp()});
+      set(r('names/'+lower),{u:c.user.uid,k:key}).catch(()=>{});
       if(!acct||acct.uid!==c.user.uid){acct={uid:c.user.uid,name};me=c.user.uid;renderHome();watchInvites();startSocial()}
     }else{
-      await signInWithEmailAndPassword(auth,email,wrapPw(pw));
+      let key=lower;try{const v=(await get(r('names/'+lower))).val();if(v&&typeof v.k==='string')key=v.k}catch(x){}
+      const cr=await signInWithEmailAndPassword(auth,emailFor(key),wrapPw(pw));
+      try{const cl=(await get(r('users/'+cr.user.uid+'/lower'))).val();if(cl&&cl!==lower){await signOut(auth);throw {code:'auth/invalid-credential'}}}catch(x){if(x&&x.code)throw x}
     }
     $('apass').value='';msg($('hmsg'),'');
   }catch(err){
@@ -215,6 +223,7 @@ if(auth)onAuthStateChanged(auth,async u=>{
   if(!name){try{const s=await get(r('users/'+u.uid));name=(s.val()&&s.val().name)||''}catch(e){}}
   if(!name){name=nameFromEmail(u.email);if(name)set(r('users/'+u.uid),{name,lower:norm(name),createdAt:serverTimestamp()}).catch(()=>{})}
   acct={uid:u.uid,name:name||'?'};renderHome();watchInvites();watchBlocked(me);startSocial();
+  if(!isAdmin&&name){const lk=norm(nameFromEmail(u.email)||name);get(r('names/'+norm(name))).then(x=>{if(!x.exists())return set(r('names/'+norm(name)),{u:u.uid,k:lk})}).catch(()=>{})}
   const h=(location.hash||'').slice(1).toUpperCase();
   if(!code&&/^[A-Z]{4}$/.test(h))tryJoin(h);
 });
@@ -945,7 +954,7 @@ new ResizeObserver(layout).observe($('bw'));
 const okColor=c=>/^#[0-9a-f]{6}$/i.test(c)?c:'#16171b';
 function cleanStroke(v){
   if(v.t==='f')return {t:'f',c:okColor(v.c),x:Math.max(0,Math.min(1000,+v.x||0)),y:Math.max(0,Math.min(1000,+v.y||0))};
-  const w=Math.min(80,Math.max(1,+v.w||8));
+  const w=Math.min(120,Math.max(1,+v.w||8));
   const p=[];for(const ch of arr(v.p))for(const x of arr(ch))if(typeof x==='number')p.push(Math.max(0,Math.min(1000,x|0)));
   return {t:'s',c:okColor(v.c),w,p};
 }
@@ -990,17 +999,21 @@ const BR_ICON={p:'<svg viewBox="0 0 24 24"><path d="M4 20l3-1 11-11-2-2L5 17z" f
   c:'<svg viewBox="0 0 24 24"><path d="M5 19l4 0 10-10-4-4L5 15z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M13 7l4 4M5 15l4 4" stroke="currentColor" stroke-width="2"/></svg>',
   h:'<svg viewBox="0 0 24 24"><path d="M6 14l7-7 4 4-7 7H6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M4 21h10" stroke="currentColor" stroke-width="4" stroke-linecap="round" opacity=".45"/></svg>'};
 let brush='p';const bSize={p:12,g:14,s:24,c:14,h:26,e:28};try{Object.assign(bSize,JSON.parse(ls.get('dg_bsize')||'{}'))}catch(e){}
-const curW=()=>Math.max(2,Math.min(48,tool==='eraser'?bSize.e:bSize[brush]||12));
+const curW=()=>Math.max(1,Math.min(100,tool==='eraser'?bSize.e:bSize[brush]||12));
+// slider is gentle for small sizes: 0..100 position -> 1..100 width
+const szW=pos=>Math.max(1,Math.round(1+99*(pos/100)**2)),szPos=w=>Math.round(100*Math.sqrt(Math.max(0,w-1)/99));
+const szStep=(w,d)=>{const st=w<10?1:w<30?2:5;return Math.max(1,Math.min(100,w+d*st))};
 const curB=()=>tool==='brush'&&brush!=='p'?brush:null;
 const FANCY_COST={g:1,s:1,c:1,h:1};
 function renderBrushes(){
   const art=!$('artPg').hidden&&window.DGX&&DGX.expressOn&&DGX.expressOn();
   document.querySelectorAll('[data-brushes]').forEach(box=>{box.innerHTML=BRUSHES.map(([b,n])=>`<button type="button" data-br="${b}" aria-pressed="${tool==='brush'&&brush===b}">${BR_ICON[b]}<span>${esc(T(n))}</span>${art&&FANCY_COST[b]?'<span class="ct">🎨1</span>':''}</button>`).join('')});
-  const v=curW();document.querySelectorAll('[data-bsize]').forEach(i=>i.value=v);document.querySelectorAll('[data-szval]').forEach(b=>b.textContent=v);
-  document.querySelectorAll('[data-szdot]').forEach(d=>{const z=Math.max(4,Math.min(26,v*.6));d.innerHTML=`<i style="width:${z}px;height:${z}px;color:${tool==='eraser'?'#bbb':color}"></i>`});
+  const v=curW();document.querySelectorAll('[data-bsize]').forEach(i=>i.value=szPos(v));document.querySelectorAll('[data-szval]').forEach(b=>b.textContent=v);
+  document.querySelectorAll('[data-szdot]').forEach(d=>{const z=Math.max(2,Math.min(28,2+v*.26));d.innerHTML=`<i style="width:${z}px;height:${z}px;color:${tool==='eraser'?'#bbb':color}"></i>`});
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-br]');if(!b)return;brush=b.dataset.br;tool='brush';syncTools()});
-document.addEventListener('input',e=>{const i=e.target.closest('[data-bsize]');if(!i)return;const v=+i.value;if(tool==='eraser')bSize.e=v;else bSize[brush]=v;ls.set('dg_bsize',JSON.stringify(bSize));renderBrushes()});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-szstep]');if(!b)return;const v=szStep(curW(),+b.dataset.szstep);if(tool==='eraser')bSize.e=v;else bSize[brush]=v;ls.set('dg_bsize',JSON.stringify(bSize));renderBrushes()});
+document.addEventListener('input',e=>{const i=e.target.closest('[data-bsize]');if(!i)return;const v=szW(+i.value);if(tool==='eraser')bSize.e=v;else bSize[brush]=v;ls.set('dg_bsize',JSON.stringify(bSize));renderBrushes()});
 function floodFill(c,x,y,hexc){
   x=Math.min(OFF-1,Math.max(0,x|0));y=Math.min(OFF-1,Math.max(0,y|0));
   const img=c.getImageData(0,0,OFF,OFF),d=img.data;
@@ -1193,6 +1206,8 @@ const RESERVED=(W.RESERVED_NAMES||['admin']).map(x=>normW(x));
 function badName(n){
   const a=normW(n),b=tokOf(n);
   if(RESERVED.some(x=>a===x||b===x)||a.startsWith('admin')||b.startsWith('admin'))return true;
+  const lk=String(n||'').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f\u064B-\u065F\u0670]/g,'').replace(/[أإآٱ]/g,'ا').replace(/0/g,'o').replace(/[1!|l]/g,'i').replace(/3/g,'e').replace(/[4@]/g,'a').replace(/5/g,'s').replace(/rn/g,'m').replace(/[^\p{L}]/gu,'');
+  if(/admin|ادمن|ادمين|مشرف|الادارة|اداره/.test(lk))return true; // no look-alikes of the admin
   if(hasBad(n))return true;
   for(const w of BAD_SET){if(w.length>=4&&(a.includes(w)||b.includes(w)))return true}
   return BAD_ROOTS.some(x=>a.includes(x)||b.includes(x));
@@ -1730,7 +1745,7 @@ function rotPts(P,cx,cy,a){if(!a)return P;const c=Math.cos(a),s=Math.sin(a),Q=[]
 function makeShapeTool(o){ // o: {wrap, canvas, can(), commit(ops), btn}
   let sh='star',fill=false,size=45,pl=null,pick=null,ov=null;
   const L=()=>SH_NAME[ui==='ar'?'ar':'en'];
-  const close=()=>{if(pick){pick.remove();pick=null}if(ov){ov.remove();ov=null}pl=null;o.btn&&o.btn.classList.remove('on')};
+  let close=()=>{if(pick){pick.remove();pick=null}if(ov){ov.remove();ov=null}pl=null;o.btn&&o.btn.classList.remove('on')};
   function openPick(){if(!o.can())return;if(pick||ov){close();return}o.btn&&o.btn.classList.add('on');
     pick=document.createElement('div');pick.className='shpick';
     pick.innerHTML=`<div class="shtop"><span>⭐ ${esc(T('shapesT'))}</span><button type="button" data-shx>✕</button></div><div class="shrow">${SHAPES.map(k=>`<button type="button" data-sh="${k}" class="${k===sh?'on':''}">${shapeIcon(k)}${esc(L()[k])}</button>`).join('')}</div>
@@ -1742,42 +1757,78 @@ function makeShapeTool(o){ // o: {wrap, canvas, can(), commit(ops), btn}
     const ss=pick.querySelector('[data-ss]');ss.oninput=()=>{size=+ss.value;ss.nextElementSibling.textContent=size};
     pick.querySelectorAll('[data-sh]').forEach(b=>b.onclick=()=>{sh=b.dataset.sh;place()});
   }
-  function place(){ // start placing the chosen shape in the middle
+  // ---- placing: several shapes (Duplicate), one picked at a time ----
+  let items=[],sel=-1,panel=null;
+  const AR=()=>ui==='ar';
+  const ends=it=>[it.cx-it.s*Math.cos(it.a),it.cy-it.s*Math.sin(it.a),it.cx+it.s*Math.cos(it.a),it.cy+it.s*Math.sin(it.a)];
+  const ptsOf=it=>{if(it.k==='line'){const e=ends(it);return shapePts('line',e[0],e[1],it.s,e[2],e[3])}return rotPts(shapePts(it.k,it.cx,it.cy,it.s),it.cx,it.cy,it.a)};
+  const clampIt=it=>{it.cx=Math.max(0,Math.min(1000,it.cx));it.cy=Math.max(0,Math.min(1000,it.cy));it.s=Math.max(15,Math.min(480,it.s))};
+  const cur=()=>items[sel];
+  const closeAll=()=>{items=[];sel=-1;if(panel){panel.remove();panel=null}close()};
+  function place(){
     if(pick){pick.remove();pick=null}
-    pl={k:sh,cx:500,cy:500,s:size*4,ex:500+size*4,ey:500,a:0,fill:fill&&sh!=='line'};if(sh==='line'){pl.cx=500-size*3;pl.ex=500+size*3;pl.ey=500}
-    ov=document.createElement('div');ov.className='shov';o.wrap.appendChild(ov);render();
-    let drag=null;
-    ov.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;e.preventDefault();const [x,y]=loc(e),h=e.target.dataset&&e.target.dataset.h;
-      drag={h:h||'move',x,y,cx:pl.cx,cy:pl.cy,ex:pl.ex,ey:pl.ey};try{ov.setPointerCapture(e.pointerId)}catch(_){}});
-    ov.addEventListener('pointermove',e=>{if(!drag)return;e.preventDefault();const [x,y]=loc(e),dx=x-drag.x,dy=y-drag.y;
-      if(drag.h==='move'){pl.cx=drag.cx+dx;pl.cy=drag.cy+dy;pl.ex=drag.ex+dx;pl.ey=drag.ey+dy}
-      else if(drag.h==='a'){pl.cx=x;pl.cy=y}else if(drag.h==='b'){pl.ex=x;pl.ey=y}
-      else if(drag.h==='r'){pl.a=Math.atan2(y-pl.cy,x-pl.cx)+Math.PI/2;const st=Math.PI/12;if(Math.abs(pl.a/st-Math.round(pl.a/st))<.12)pl.a=Math.round(pl.a/st)*st} // snaps near every 15°
-      else{const c=Math.cos(-pl.a),sn=Math.sin(-pl.a),u=(x-pl.cx)*c-(y-pl.cy)*sn,v=(x-pl.cx)*sn+(y-pl.cy)*c;pl.s=Math.max(15,Math.min(480,Math.max(Math.abs(u),Math.abs(v))))}
-      render()});
-    const up=()=>{drag=null};ov.addEventListener('pointerup',up);ov.addEventListener('pointercancel',up);
+    pl={k:sh,cx:500,cy:500,s:sh==='line'?size*3:size*4,a:0,fill:fill&&sh!=='line'};items=[pl];sel=0;
+    ov=document.createElement('div');ov.className='shov';o.wrap.appendChild(ov);
+    panel=document.createElement('div');panel.className='shpanel';document.body.appendChild(panel);
+    renderPanel();render();
+    const ptr=new Map();let drag=null,two=null;
+    const hit=(x,y)=>{let best=-1,bd=1e9;items.forEach((it,n)=>{let d;if(it.k==='line'){const e=ends(it),vx=e[2]-e[0],vy=e[3]-e[1],t=Math.max(0,Math.min(1,((x-e[0])*vx+(y-e[1])*vy)/(vx*vx+vy*vy||1)));d=Math.hypot(x-e[0]-vx*t,y-e[1]-vy*t)-40}else d=Math.hypot(x-it.cx,y-it.cy)-it.s*1.1;if(n===sel)d-=30;if(d<0&&d<bd){bd=d;best=n}});return best};
+    ov.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;e.preventDefault();ptr.set(e.pointerId,loc(e));try{ov.setPointerCapture(e.pointerId)}catch(_){}
+      if(ptr.size===2&&cur()){const [p1,p2]=[...ptr.values()];two={d:Math.hypot(p2[0]-p1[0],p2[1]-p1[1])||1,ang:Math.atan2(p2[1]-p1[1],p2[0]-p1[0]),s:cur().s,a:cur().a};drag=null;return}
+      const [x,y]=loc(e),h=e.target.dataset&&e.target.dataset.h;
+      if(!h){const n=hit(x,y);if(n>=0&&n!==sel){sel=n;pl=cur();renderPanel()}}
+      if(!cur())return;const it=cur();drag={h:h||'move',x,y,cx:it.cx,cy:it.cy}});
+    ov.addEventListener('pointermove',e=>{if(!ptr.has(e.pointerId))return;e.preventDefault();ptr.set(e.pointerId,loc(e));const it=cur();if(!it)return;
+      if(two&&ptr.size>=2){const [p1,p2]=[...ptr.values()],d=Math.hypot(p2[0]-p1[0],p2[1]-p1[1])||1,ang=Math.atan2(p2[1]-p1[1],p2[0]-p1[0]);it.s=two.s*d/two.d;it.a=two.a+(ang-two.ang);clampIt(it);render();syncPanel();return}
+      if(!drag)return;const [x,y]=loc(e),dx=x-drag.x,dy=y-drag.y;
+      if(drag.h==='move'){it.cx=drag.cx+dx;it.cy=drag.cy+dy}
+      else if(drag.h==='a'||drag.h==='b'){const E=ends(it),fx=drag.h==='a'?E[2]:E[0],fy=drag.h==='a'?E[3]:E[1],ax=drag.h==='a'?x:fx,ay=drag.h==='a'?y:fy,bx=drag.h==='a'?fx:x,by=drag.h==='a'?fy:y;it.cx=(ax+bx)/2;it.cy=(ay+by)/2;it.s=Math.max(8,Math.hypot(bx-ax,by-ay)/2);it.a=Math.atan2(by-ay,bx-ax)}
+      else if(drag.h==='r'){it.a=Math.atan2(y-it.cy,x-it.cx)+Math.PI/2;const st=Math.PI/12;if(Math.abs(it.a/st-Math.round(it.a/st))<.12)it.a=Math.round(it.a/st)*st}
+      else{const c=Math.cos(-it.a),sn=Math.sin(-it.a),u=(x-it.cx)*c-(y-it.cy)*sn,v=(x-it.cx)*sn+(y-it.cy)*c;it.s=Math.max(Math.abs(u),Math.abs(v))}
+      clampIt(it);render();syncPanel()});
+    const up=e=>{ptr.delete(e.pointerId);if(ptr.size<2)two=null;if(!ptr.size)drag=null};ov.addEventListener('pointerup',up);ov.addEventListener('pointercancel',up);
   }
+  const deg=a=>{let d=Math.round(a*180/Math.PI)%360;if(d>180)d-=360;if(d<-180)d+=360;return d};
+  function syncPanel(){if(!panel||!cur())return;const it=cur();const z=panel.querySelector('[data-pz]'),t=panel.querySelector('[data-pt]');
+    z.value=Math.round((it.s-15)/465*100);t.value=deg(it.a);panel.querySelector('[data-pzv]').textContent=z.value;panel.querySelector('[data-ptv]').textContent=t.value+'°';
+    panel.querySelectorAll('[data-pf]').forEach(b=>{b.classList.toggle('on',(b.dataset.pf==='1')===!!it.fill);b.disabled=it.k==='line'})}
+  function renderPanel(){if(!panel)return;
+    panel.innerHTML=`<div class="shprow"><span class="nm">${AR()?'الحجم':'Size'}</span><button type="button" class="sb" data-pzs="-1">−</button><input type="range" min="0" max="100" step="1" data-pz><button type="button" class="sb" data-pzs="1">+</button><b data-pzv></b></div>
+      <div class="shprow"><span class="nm">${AR()?'الدوران':'Turn'}</span><button type="button" class="sb" data-pts="-1">↺</button><input type="range" min="-180" max="180" step="1" data-pt><button type="button" class="sb" data-pts="1">↻</button><b data-ptv></b></div>
+      <div class="shprow"><span class="nm">${AR()?'الشكل':'Style'}</span><span class="two"><button type="button" data-pf="0">◯ ${AR()?'إطار':'Outline'}</button><button type="button" data-pf="1">● ${AR()?'معبّى':'Filled'}</button></span></div>
+      <div class="shpacts"><button type="button" class="dup" data-pdup>⧉ ${AR()?'نسخ':'Duplicate'}</button><button type="button" class="no" data-shno>✕</button><button type="button" class="ok" data-shok>✓${items.length>1?' '+items.length:''}</button></div>`;
+    const it=()=>cur();
+    panel.querySelector('[data-pz]').oninput=e=>{if(!it())return;it().s=15+465*(+e.target.value/100);clampIt(it());render();syncPanel()};
+    panel.querySelector('[data-pt]').oninput=e=>{if(!it())return;it().a=+e.target.value*Math.PI/180;render();syncPanel()};
+    panel.querySelectorAll('[data-pzs]').forEach(b=>b.onclick=()=>{if(!it())return;it().s+=+b.dataset.pzs*10;clampIt(it());render();syncPanel()});
+    panel.querySelectorAll('[data-pts]').forEach(b=>b.onclick=()=>{if(!it())return;const st=Math.PI/12,n=Math.round(it().a/st)+(+b.dataset.pts);it().a=n*st;render();syncPanel()});
+    panel.querySelectorAll('[data-pf]').forEach(b=>b.onclick=()=>{if(!it()||it().k==='line')return;it().fill=b.dataset.pf==='1';render();syncPanel()});
+    panel.querySelector('[data-pdup]').onclick=()=>{if(!it())return;const c={...it()};const off=Math.max(50,c.s*1.4);c.cx+=off;c.cy+=off*.3;if(c.cx>970){c.cx-=off*2}if(c.cy>970)c.cy-=off*.6;clampIt(c);items.push(c);sel=items.length-1;pl=c;renderPanel();render()};
+    panel.querySelector('[data-shno]').onclick=()=>{items.splice(sel,1);if(!items.length){closeAll();return}sel=items.length-1;pl=cur();renderPanel();render()};
+    panel.querySelector('[data-shok]').onclick=()=>{const col=o.color(),ops=[];
+      for(const q of items){ops.push({t:'s',c:col,w:o.width(),p:ptsOf(q)});
+        if(q.fill){const dy=q.k==='cone'?.05*q.s:q.k==='triangle'?.2*q.s:0;ops.push({t:'f',x:Math.round(q.cx-dy*Math.sin(q.a)),y:Math.round(q.cy+dy*Math.cos(q.a)),c:col})}}
+      closeAll();o.commit(ops)};
+    syncPanel()}
   function loc(e){const b=o.canvas.getBoundingClientRect();return [(e.clientX-b.left)/b.width*1000,(e.clientY-b.top)/b.height*1000]}
-  function render(){if(!ov||!pl)return;const b=o.canvas.getBoundingClientRect(),w=o.wrap.getBoundingClientRect(),k=b.width/1000,X=x=>b.left-w.left+x*k,Y=y=>b.top-w.top+y*k;
-    const P=pl.k==='line'?shapePts(pl.k,pl.cx,pl.cy,pl.s,pl.ex,pl.ey):rotPts(shapePts(pl.k,pl.cx,pl.cy,pl.s),pl.cx,pl.cy,pl.a);let d='';for(let i=0;i<P.length;i+=2)d+=(i?'L':'M')+X(P[i]).toFixed(1)+' '+Y(P[i+1]).toFixed(1);
-    const col=o.color(),sw=Math.max(2,o.width()*k);let hs='',box='',topY,midX;
-    if(pl.k==='line'){hs=[['a',pl.cx,pl.cy],['b',pl.ex,pl.ey]].map(([h,x,y])=>`<circle data-h="${h}" cx="${X(x)}" cy="${Y(y)}" r="13" fill="#fff" stroke="#2f5bff" stroke-width="3"/>`).join('');topY=Y(Math.min(pl.cy,pl.ey))-14;midX=X((pl.cx+pl.ex)/2)}
-    else{const m=pl.s+8/k,c=Math.cos(pl.a),sn=Math.sin(pl.a),R=(u,v)=>[X(pl.cx+u*c-v*sn),Y(pl.cy+u*sn+v*c)];
-      const cs=[R(-m,-m),R(m,-m),R(m,m),R(-m,m)];box=`<polygon points="${cs.map(q=>q.join(',')).join(' ')}" fill="rgba(47,91,255,.05)" stroke="#2f5bff" stroke-width="2" stroke-dasharray="6 5"/>`;
-      const rt=R(0,-m-42/k),tm=R(0,-m);
-      hs=cs.map(([x,y])=>`<circle data-h="c" cx="${x}" cy="${y}" r="12" fill="#fff" stroke="#2f5bff" stroke-width="3"/>`).join('')+`<line x1="${tm[0]}" y1="${tm[1]}" x2="${rt[0]}" y2="${rt[1]}" stroke="#2f5bff" stroke-width="2"/><circle data-h="r" cx="${rt[0]}" cy="${rt[1]}" r="15" fill="#2f5bff"/><text x="${rt[0]}" y="${rt[1]+6}" text-anchor="middle" font-size="17" fill="#fff" style="pointer-events:none">↻</text>`;
-      const ys=cs.map(q=>q[1]).concat(rt[1]);topY=Math.min(...ys)-6;midX=cs.reduce((a,q)=>a+q[0],0)/4}
-    ov.innerHTML=`<svg width="${w.width}" height="${w.height}">${box}<path d="${d}" fill="${pl.fill?col:'none'}" stroke="${col}" stroke-width="${sw}" stroke-linejoin="round" stroke-linecap="round"/>${hs}</svg>
-      <div class="shacts" style="left:${Math.max(4,Math.min(w.width-110,midX-53))}px;top:${Math.max(4,topY-62)}px"><button type="button" class="no" data-shno>✕</button><button type="button" class="ok" data-shok>✓</button></div>
-      <div class="shhint" style="top:6px">${esc(pl.k==='line'?(ui==='ar'?'اسحب الأطراف · حرّك الخط':'Drag the ends · move the line'):(ui==='ar'?'اسحب عشان تحرّك · الزاوية للحجم · ↻ للتدوير':'Drag to move · corner = size · ↻ = rotate'))}</div>`;
-    ov.querySelector('[data-shno]').onclick=close;
-    ov.querySelector('[data-shok]').onclick=()=>{const P=pl.k==='line'?shapePts(pl.k,pl.cx,pl.cy,pl.s,pl.ex,pl.ey):rotPts(shapePts(pl.k,pl.cx,pl.cy,pl.s),pl.cx,pl.cy,pl.a),col=o.color(),ops=[{t:'s',c:col,w:o.width(),p:P}];
-      if(pl.fill){const dy=pl.k==='cone'?.05*pl.s:pl.k==='triangle'?.2*pl.s:0,fx=pl.cx-dy*Math.sin(pl.a),fy=pl.cy+dy*Math.cos(pl.a);ops.push({t:'f',x:Math.round(fx),y:Math.round(fy),c:col})}
-      close();o.commit(ops)};
+  function render(){if(!ov)return;const b=o.canvas.getBoundingClientRect(),w=o.wrap.getBoundingClientRect(),k=b.width/1000,X=x=>b.left-w.left+x*k,Y=y=>b.top-w.top+y*k;
+    const col=o.color(),sw=Math.max(2,o.width()*k);let paths='',hs='',box='';
+    items.forEach((it,n)=>{const P=ptsOf(it);let d='';for(let i=0;i<P.length;i+=2)d+=(i?'L':'M')+X(P[i]).toFixed(1)+' '+Y(P[i+1]).toFixed(1);
+      paths+=`<path d="${d}" fill="${it.fill?col:'none'}" stroke="${col}" stroke-width="${sw}" stroke-linejoin="round" stroke-linecap="round" opacity="${n===sel?1:.85}"/>`});
+    const it=cur();
+    if(it){const H=(h,x,y,r)=>`<circle data-h="${h}" cx="${x}" cy="${y}" r="26" fill="transparent"/><circle cx="${x}" cy="${y}" r="${r}" fill="#fff" stroke="#2f5bff" stroke-width="3" style="pointer-events:none"/>`;
+      if(it.k==='line'){const E=ends(it);hs=H('a',X(E[0]),Y(E[1]),15)+H('b',X(E[2]),Y(E[3]),15)}
+      else{const m=it.s+8/k,c=Math.cos(it.a),sn=Math.sin(it.a),R=(u,v)=>[X(it.cx+u*c-v*sn),Y(it.cy+u*sn+v*c)];
+        const cs=[R(-m,-m),R(m,-m),R(m,m),R(-m,m)];box=`<polygon points="${cs.map(q=>q.join(',')).join(' ')}" fill="rgba(47,91,255,.05)" stroke="#2f5bff" stroke-width="2" stroke-dasharray="6 5"/>`;
+        const rt=R(0,-m-46/k),tm=R(0,-m);
+        hs=cs.map(([x,y])=>H('c',x,y,15)).join('')+`<line x1="${tm[0]}" y1="${tm[1]}" x2="${rt[0]}" y2="${rt[1]}" stroke="#2f5bff" stroke-width="2"/><circle data-h="r" cx="${rt[0]}" cy="${rt[1]}" r="26" fill="transparent"/><circle cx="${rt[0]}" cy="${rt[1]}" r="18" fill="#2f5bff" style="pointer-events:none"/><text x="${rt[0]}" y="${rt[1]+6}" text-anchor="middle" font-size="19" font-weight="900" fill="#fff" style="pointer-events:none">↻</text>`}}
+    ov.innerHTML=`<svg width="${w.width}" height="${w.height}">${box}${paths}${hs}</svg>
+      <div class="shhint" style="top:6px">${esc(AR()?(items.length>1?'اضغط أي شكل تختاره · اسحب عشان تحرّك · إصبعين للحجم والدوران':'اسحب عشان تحرّك · إصبعين للحجم والدوران'):(items.length>1?'Tap a shape to pick it · drag to move · two fingers to resize and turn':'Drag to move · two fingers to resize and turn'))}</div>`;
   }
+  const _close=close;close=()=>{if(panel){panel.remove();panel=null}items=[];sel=-1;_close()};
   if(o.wrap&&getComputedStyle(o.wrap).position==='static')o.wrap.style.position='relative';
   if(o.btn)o.btn.addEventListener('click',openPick);
-  return {close,isOpen:()=>!!(pick||ov)};
+  return {close:()=>close(),isOpen:()=>!!(pick||ov)};
 }
 // game board (only the drawer, during the turn)
 const gameShapes=makeShapeTool({wrap:$('bw'),canvas:cv,btn:document.querySelector('#drawDock [data-shape]'),can:()=>canDraw(),color:()=>color,width:()=>curW(),
@@ -2452,6 +2503,7 @@ document.addEventListener('visibilitychange',()=>{
 
 /* ---------- Major update: shared access for major.js (new features live there) ---------- */
 window.DG={
+  get loginKey(){return auth&&auth.currentUser?norm(nameFromEmail(auth.currentUser.email)||''):''},setMyName(n){if(acct){acct.name=n;renderHome()}},USER_RE,norm,badName:n=>badName(n),
   get db(){return db},get acct(){return acct},get me(){return me},get isAdmin(){return isAdmin},get ui(){return ui},get code(){return code},get M(){return M},get notifs(){return notifs},
   get myXp(){return myXp},get myCoins(){return myCoins},get myOwned(){return myOwned},get myProf(){return myProf},get connected(){return connected},
   get friends(){return friends},get myBlocks(){return myBlocks},get players(){return players},
@@ -2475,4 +2527,4 @@ else{
   onValue(r('.info/connected'),s=>{connected=!!s.val();if(connected){armPresence();armOnline()}});
 }
 // load the Major update features (kept in their own file)
-import('./major.js?v=21').then(m=>m.start&&m.start()).catch(e=>console.error('major.js',e));
+import('./major.js?v=22').then(m=>m.start&&m.start()).catch(e=>console.error('major.js',e));

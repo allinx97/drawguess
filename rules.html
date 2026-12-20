@@ -27,7 +27,7 @@ textarea{width:100%;height:50vh;font:13px/1.4 ui-monospace,monospace;background:
       ],
       "$uid": {
         ".write": "auth != null &amp;&amp; (auth.uid === $uid || auth.token.email === 'u61646d696e@drawguess.app')",
-        ".validate": "newData.hasChildren(['name', 'lower']) &amp;&amp; newData.child('name').isString() &amp;&amp; newData.child('name').val().length &gt;= 2 &amp;&amp; newData.child('name').val().length &lt;= 15 &amp;&amp; (newData.child('lower').val() !== 'admin' || auth.token.email === 'u61646d696e@drawguess.app' || data.child('lower').val() === 'admin')",
+        ".validate": "newData.hasChildren(['name', 'lower']) &amp;&amp; newData.child('name').isString() &amp;&amp; newData.child('name').val().length &gt;= 2 &amp;&amp; newData.child('name').val().length &lt;= 15 &amp;&amp; (newData.child('lower').val() !== 'admin' || auth.token.email === 'u61646d696e@drawguess.app' || data.child('lower').val() === 'admin') &amp;&amp; newData.child('lower').isString() &amp;&amp; newData.child('lower').val().length &lt;= 30 &amp;&amp; (!data.child('lower').exists() || newData.child('lower').val() === data.child('lower').val() || newData.child('renamedAt').val() === now || auth.token.email === 'u61646d696e@drawguess.app')",
         "xp": {
           ".validate": "newData.isNumber() &amp;&amp; newData.val() &gt;= 0 &amp;&amp; (auth.token.email === 'u61646d696e@drawguess.app' || (!data.exists() &amp;&amp; newData.val() &lt;= 1300) || (data.exists() &amp;&amp; (newData.val() &lt;= data.val() || (newData.parent().child('xpAt').val() === now &amp;&amp; (newData.val() &lt;= data.val() + 300 || (newData.val() &lt;= data.val() + 1300 &amp;&amp; (!data.parent().child('xpAt').exists() || data.parent().child('xpAt').val() &lt; now - 20000)))))))"
         },
@@ -131,6 +131,9 @@ textarea{width:100%;height:50vh;font:13px/1.4 ui-monospace,monospace;background:
         },
         "refundPid": {
           ".validate": "newData.isString() &amp;&amp; newData.val().length &lt;= 40"
+        },
+        "renamedAt": {
+          ".validate": "newData.isNumber() &amp;&amp; (newData.val() === data.val() || (newData.val() === now &amp;&amp; (!data.exists() || data.val() &lt;= now - 2592000000)))"
         }
       }
     },
@@ -520,6 +523,19 @@ textarea{width:100%;height:50vh;font:13px/1.4 ui-monospace,monospace;background:
     "adminLog": {
       ".read": "auth.token.email === 'u61646d696e@drawguess.app'",
       ".write": "auth.token.email === 'u61646d696e@drawguess.app'"
+    },
+    "names": {
+      ".read": true,
+      "$n": {
+        ".write": "auth != null &amp;&amp; ((data.exists() &amp;&amp; !newData.exists() &amp;&amp; data.child('u').val() === auth.uid) || (!data.exists() &amp;&amp; newData.child('u').val() === auth.uid &amp;&amp; (root.child('users').child(auth.uid).child('lower').val() === $n || newData.parent().parent().child('users').child(auth.uid).child('lower').val() === $n)) || (data.exists() &amp;&amp; data.child('u').val() === auth.uid &amp;&amp; newData.child('u').val() === auth.uid) || auth.token.email === 'u61646d696e@drawguess.app')",
+        ".validate": "newData.hasChildren(['u','k']) &amp;&amp; newData.child('k').isString() &amp;&amp; newData.child('k').val().length &lt;= 30"
+      }
+    },
+    "excl": {
+      ".read": "auth != null",
+      "$id": {
+        ".write": "auth != null &amp;&amp; ((!data.exists() &amp;&amp; newData.val() === auth.uid) || auth.token.email === 'u61646d696e@drawguess.app')"
+      }
     }
   }
 }</textarea>
