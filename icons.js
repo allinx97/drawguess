@@ -107,13 +107,26 @@ export const MAP={'🪙':'coin','🎨':'paint','🖼️':'canvas','🖼':'canvas
  '🥇':'medal1','🥈':'medal2','🥉':'medal3','🏅':'medal'};
 const KEYS=Object.keys(MAP).sort((a,b)=>b.length-a.length);
 const RE=new RegExp(KEYS.map(k=>k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|'),'g');
-const url=svg=>`url("data:image/svg+xml;utf8,${encodeURIComponent(svg.replace('<svg ',"<svg xmlns='http://www.w3.org/2000/svg' "))}")`;
+const withNs=svg=>/^<svg[^>]*xmlns=/.test(svg)?svg:svg.replace('<svg ',"<svg xmlns='http://www.w3.org/2000/svg' ");
+const url=svg=>`url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(withNs(svg))}")`;
 const st=document.createElement('style');
 st.textContent=`[class^="ico-"],[class*=" ico-"]{display:inline-block;width:1.15em;height:1.15em;vertical-align:-.2em;margin-inline-end:.18em;background:center/contain no-repeat;flex:none}\n`+
   Object.entries(ICONS).map(([k,v])=>`.ico-${k}{background-image:${url(v)}}`).join('\n')+
   `\n.coin{background:${url(ICONS.coin)} center/contain no-repeat!important;box-shadow:none!important;border-radius:0!important}`;
 document.head.appendChild(st);
-export const ico=(k,size)=>`<span class="ico-${k}" aria-hidden="true"${size?` style="width:${size}px;height:${size}px"`:''}></span>`;
+/* Safari on iPhone can refuse CSS picture links, so each icon also gets its picture drawn right inside it */
+const st2=document.createElement('style');
+st2.textContent=`[class^="ico-"]>svg,[class*=" ico-"]>svg,.coin>svg{width:100%;height:100%;display:block;overflow:visible}[class^="ico-"].has-svg,[class*=" ico-"].has-svg,.coin.has-svg{background-image:none!important}`;
+document.head.appendChild(st2);
+const svgOf=k=>{const v=ICONS[k];return v?withNs(v).replace('<svg ',"<svg aria-hidden='true' focusable='false' "):''};
+function fill(el){
+  if(el.nodeType!==1||el.classList.contains('has-svg')||el.firstElementChild)return;
+  let k=null;for(const c of el.classList){if(c.startsWith('ico-')){k=c.slice(4);break}}
+  if(!k&&el.classList.contains('coin')&&!el.textContent.trim())k='coin';
+  if(!k||!ICONS[k])return;el.innerHTML=svgOf(k);el.classList.add('has-svg');
+}
+function fillAll(root){if(root.nodeType!==1)return;if(root.matches('[class*="ico-"],.coin'))fill(root);root.querySelectorAll('[class*="ico-"],.coin').forEach(fill)}
+export const ico=(k,size)=>`<span class="ico-${k}${ICONS[k]?' has-svg':''}" aria-hidden="true"${size?` style="width:${size}px;height:${size}px"`:''}>${svgOf(k)}</span>`;
 const skip=n=>{const p=n.parentElement;return !p||p.closest('textarea,input,select,option,script,style,title,[contenteditable]')};
 function fix(n){
   if(n.nodeType!==3||skip(n))return;const t=n.nodeValue;RE.lastIndex=0;if(!RE.test(t))return;RE.lastIndex=0;
@@ -125,6 +138,6 @@ function fix(n){
   n.replaceWith(f);
 }
 function walk(root){if(root.nodeType===3){fix(root);return}if(root.nodeType!==1)return;const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);const L=[];while(w.nextNode())L.push(w.currentNode);L.forEach(fix)}
-walk(document.body);
-new MutationObserver(ms=>{for(const m of ms){if(m.type==='characterData')fix(m.target);else m.addedNodes.forEach(walk)}}).observe(document.body,{childList:true,subtree:true,characterData:true});
+walk(document.body);fillAll(document.body);
+new MutationObserver(ms=>{for(const m of ms){if(m.type==='characterData')fix(m.target);else m.addedNodes.forEach(walk)}for(const m of ms){if(m.type==='childList'){m.addedNodes.forEach(fillAll);if(m.target.nodeType===1)fillAll(m.target)}}}).observe(document.body,{childList:true,subtree:true,characterData:true});
 // buttons and labels whose text is set by code (aria-label/title) are left alone; page titles in the browser tab can't show pictures

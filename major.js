@@ -2,7 +2,7 @@
 // This file adds everything new from the "Major update" plan on top of app.js.
 // app.js shares its tools through window.DG (see the end of app.js).
 import {AVATARS2,BANNERS2} from './art.js?v=11';
-import {ico} from './icons.js?v=14';
+import {ico} from './icons.js?v=15';
 const D=window.DG;
 const {$,esc,r,get,set,update,remove,push,onValue,query,limitToLast,orderByChild,runTransaction,serverTimestamp,increment}=D;
 const X=window.DGX={};               // hooks that app.js calls back into
@@ -223,18 +223,18 @@ const css=document.createElement('style');css.textContent=`
 .mjtabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
 .mjtabs button{flex:none;min-height:36px;padding:0 13px;border-radius:12px;background:var(--panel);border:0;font-size:14px}
 .mjtabs button.on{background:var(--blue);color:#fff}
-.mjwal{display:flex;justify-content:space-around;background:#fff8e6;border:1px solid #f4dfae;border-radius:14px;padding:7px;font-size:15px}
+.mjwal{color:#1b1d24;display:flex;justify-content:space-around;background:#fff8e6;border:1px solid #f4dfae;border-radius:14px;padding:7px;font-size:15px}
 .mjwal span{display:inline-flex;gap:4px;align-items:center}
 .mjgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .mjgrid.g4{grid-template-columns:repeat(4,1fr)}
 .mjit{position:relative;border:1px solid var(--line);border-radius:14px;padding:8px 4px;text-align:center;background:var(--bg,#fff);min-height:0;display:flex;flex-direction:column;align-items:center;gap:4px;font-weight:400;color:inherit}
 .mjit .nm{font-weight:700;font-size:12px;line-height:1.2}
 .mjit.mjlk>.pv{filter:grayscale(.85);opacity:.5}
-.mjit.mp{border:2px solid #ffd34d;background:#fff8e1}
+.mjit.mp{color:#1b1d24;border:2px solid #ffd34d;background:#fff8e1}
 .tg{font-size:11px;font-weight:700;border-radius:7px;padding:2px 6px}
 .tg.own{background:#e2f7e6;color:#1f7a35}.tg.buy{background:#fff2c2;color:#7a5600}.tg.tlk{background:#eceef3;color:#777}.tg.new{background:#ff4d7a;color:#fff;position:absolute;top:5px;inset-inline-start:5px}
-.pv{width:64px;height:64px;border-radius:50%;background:#fff center/cover no-repeat;box-shadow:0 0 0 1px var(--line)}
-.pv.sq{border-radius:10px}.pv.fr{width:56px;height:56px;border-radius:0;box-shadow:none;background:linear-gradient(#bfe3ff 60%,#7cc36b 60%);box-sizing:border-box}
+.pv{color:#1b1d24;width:64px;height:64px;border-radius:50%;background:#fff center/cover no-repeat;box-shadow:0 0 0 1px var(--line)}
+.pv.sq{border-radius:10px}.pv.fr{color:#1b1d24;width:56px;height:56px;border-radius:0;box-shadow:none;background:linear-gradient(#bfe3ff 60%,#7cc36b 60%);box-sizing:border-box}
 .pv.bgp{border-radius:10px;width:58px;height:66px;overflow:hidden}.pv.bgp::before{content:"";display:block;height:16px;background:linear-gradient(90deg,#3a55d0,#7fc8ff)}
 .pv.dot{width:38px;height:38px}
 .mjrow{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:14px;padding:10px}
@@ -249,13 +249,13 @@ const css=document.createElement('style');css.textContent=`
 .tour .hole{position:absolute;border-radius:16px;box-shadow:0 0 0 9999px rgba(10,12,20,.62);transition:all .25s}
 .tour .tip{position:absolute;left:16px;right:16px;background:#fff;color:#16171b;border-radius:18px;padding:14px;display:grid;gap:8px;box-shadow:0 8px 30px rgba(0,0,0,.3)}
 .tour .tip .row{display:flex;justify-content:space-between;gap:8px;align-items:center}
-.road .tcard{border:2px solid #f2b233;background:#fff8e1;border-radius:16px;padding:12px;display:grid;gap:4px}
-.road .tcard.done{border-color:#bfe9cd;background:#f1fbf3}.road .tcard.lockd{border-color:var(--line);background:var(--panel)}
+.road .tcard{color:#1b1d24;border:2px solid #f2b233;background:#fff8e1;border-radius:16px;padding:12px;display:grid;gap:4px}
+.road .tcard.done{color:#1b1d24;border-color:#bfe9cd;background:#f1fbf3}.road .tcard.lockd{border-color:var(--line);background:var(--panel)}
 .road .lrow{display:flex;gap:10px;align-items:flex-start;padding:8px 6px;border-inline-start:3px solid var(--line);margin-inline-start:12px}
 .road .lrow .nd{width:24px;height:24px;border-radius:50%;background:var(--panel);display:grid;place-items:center;font-size:11px;flex:none;margin-inline-start:-19px}
 .road .lrow.done{opacity:.6;border-color:#3cc15a}.road .lrow.done .nd{background:#3cc15a;color:#fff}
-.road .lrow.now{background:#e6ecff;border-radius:12px;border-color:var(--blue)}.road .lrow.now .nd{background:var(--blue);color:#fff}
-.road .lrow.ttl{background:#fff8e1;border-radius:12px;border-color:#f2b233}
+.road .lrow.now{color:#1b1d24;background:#e6ecff;border-radius:12px;border-color:var(--blue)}.road .lrow.now .nd{background:var(--blue);color:#fff}
+.road .lrow.ttl{color:#1b1d24;background:#fff8e1;border-radius:12px;border-color:#f2b233}
 .mpcard{position:relative;border-radius:20px;padding:16px 12px;text-align:center;overflow:hidden;color:#fff;background:radial-gradient(circle at 50% 30%,#4b2d8a,#24164d 55%,#140b2e);border:3px solid #ffd34d;box-shadow:0 0 18px #ffcf3a88}
 .mpcard .gl{font-size:26px;font-weight:900;color:#ffe066;text-shadow:0 0 8px #ffd34d,0 0 18px #ffb300;animation:shim 2.4s ease-in-out infinite}
 @keyframes shim{50%{text-shadow:0 0 14px #fff6b0,0 0 26px #ffb300}}
@@ -368,6 +368,7 @@ const tagFor=(st,item)=>st==='own'?`<span class="tg own">✓ ${esc(tx('Owned','�
 let shopTab='frames',ccPick=null;
 const AVF_N={bronze:['Bronze','برونزي'],silver:['Silver','فضي'],gold:['Gold','ذهبي'],rainbow:['Rainbow','قوس قزح'],neon:['Neon','نيون'],fire:['Fire','نار'],stars:['Stars','نجوم'],ice:['Ice','ثلج']};
 function openShop(tab){
+  try{localStorage.setItem(`dg_shoplv_${D.me}`,String(lvl()))}catch(e){}X.redBadges&&X.redBadges();
   if(tab)shopTab=tab;
   const tabs=[['frames',tx('Frames','براويز')],['avatars',tx('Avatars','أفاتار')],['banners',tx('Banners','بنرات')],['bgs',tx('Backgrounds','خلفيات')],['colours',tx('Colours','ألوان')],['supplies',tx('Supplies','أدوات')]];
   let body=walletHtml()+`<div class="mjtabs">${tabs.map(([k,n])=>`<button data-st="${k}" class="${shopTab===k?'on':''}">${esc(n)}</button>`).join('')}</div>`;
@@ -692,7 +693,7 @@ function openSettings(){
   <button data-del class="danger">🗑️ ${esc(tx('Delete my account','احذف حسابي'))}</button>
   <p style="text-align:center;opacity:.6;font-size:13px;margin:14px 0 0">${esc(tx('Version','الإصدار'))} ${X.VERSION}</p>`;
   const el=page('setPg','⚙️ '+tx('Settings','الإعدادات'),body);
-  el.querySelectorAll('[data-theme]').forEach(b=>b.onclick=()=>{const t=b.dataset.theme;try{localStorage.setItem('dg_theme',t)}catch(e){}document.documentElement.style.colorScheme=t==='auto'?'':t;openSettings()});
+  el.querySelectorAll('[data-theme]').forEach(b=>b.onclick=()=>{const t=b.dataset.theme;try{localStorage.setItem('dg_theme',t)}catch(e){}document.documentElement.style.colorScheme=t==='auto'?'':t;if(t==='auto')delete document.documentElement.dataset.th;else document.documentElement.dataset.th=t;openSettings()});
   el.querySelector('[data-snd]').onclick=()=>{localStorage.setItem('dg_sound',X.soundOn()?'0':'1');openSettings()};
   el.querySelector('[data-lng]').onclick=()=>{const lb=document.querySelector('[data-lang]');if(lb)lb.click();openSettings()};
   el.querySelector('[data-how]').onclick=()=>openHowTo();
@@ -812,7 +813,7 @@ function renderAnn(){const b=$('annBar');if(!b)return;const a=ANN;const on=a&&a.
 /* ---------- start ---------- */
 let startedFor='';
 export function start(){
-  for(const f of ['paint','people','admin2','play'])import(`./${f}.js?v=14`).then(m=>m.init&&m.init()).catch(e=>console.warn(f,e));
+  for(const f of ['paint','people','admin2','play'])import(`./${f}.js?v=15`).then(m=>m.init&&m.init()).catch(e=>console.warn(f,e));
   try{D.applyLang()}catch(e){}
   onValue(r('config/eco'),s=>{ECO={...ECO0,...(s.val()||{})};refreshOpen()},()=>{});
   onValue(r('config/events'),s=>{EVENTS=s.val()||{};refreshOpen()},()=>{});
@@ -852,7 +853,7 @@ X.whatsNew=whatsNew;
 
 /* ---------- drawn icons instead of emojis: see icons.js ---------- */
 X.ICO=(k,size)=>ico(k,size);
-X.VERSION='1.4 (Dec 20)';
+X.VERSION='1.5 (Dec 20)';
 
 
 /* ---------- drawn icons on the main menu tiles ---------- */

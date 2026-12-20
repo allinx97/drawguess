@@ -93,7 +93,7 @@ const css=document.createElement('style');css.textContent=`
 .pacts button{min-height:44px;font-size:14px}
 .cmt{display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-bottom:1px solid var(--line)}
 .cmt b{cursor:pointer}
-.hof{background:linear-gradient(90deg,#fff4c2,#ffe27a,#fff4c2);border-radius:16px;padding:8px 10px;display:flex;gap:8px;align-items:center;overflow-x:auto}
+.hof .mjsub{color:#7a5b00}.hof{color:#3a2600;background:linear-gradient(90deg,#fff4c2,#ffe27a,#fff4c2);border-radius:16px;padding:8px 10px;display:flex;gap:8px;align-items:center;overflow-x:auto}
 .hof .m{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:72px;font-size:11px;font-weight:800;cursor:pointer}
 .mjbadge{background:#e03131;color:#fff;border-radius:10px;padding:0 7px;font-size:12px;font-weight:800;margin-inline-start:6px}
 .mbar{display:flex;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:14px;padding:10px 12px;font-weight:800;background:var(--panel);cursor:pointer}
@@ -109,7 +109,7 @@ const css=document.createElement('style');css.textContent=`
 #exBar{display:grid;gap:6px;padding:4px 0}
 #exBar .exrow{display:flex;gap:8px;align-items:center}
 #exBar input{flex:1;min-height:40px;border-radius:12px;border:1px solid var(--line);padding:0 10px;font-size:15px}
-#exCost{font-size:13px;font-weight:700;background:#fff8e1;border:1px solid #ffd98a;border-radius:10px;padding:5px 10px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+#exCost{color:#1b1d24;font-size:13px;font-weight:700;background:#fff8e1;border:1px solid #ffd98a;border-radius:10px;padding:5px 10px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 #exCost .bad{color:#e03131}
 #exFrameBtn{min-height:40px;white-space:nowrap}
 .exprev{position:absolute;inset:0;pointer-events:none;box-sizing:border-box}
@@ -172,6 +172,7 @@ function openExpress(opts={}){
   X.expressCost();
 }
 X.openExpress=openExpress;
+X.exSaveAny=()=>{exOn=true;exPaintOver=null;ensureExBar();exSave()};
 // leaving the studio turns Express off
 $('artPg').querySelector('[data-back]').addEventListener('click',()=>{exOn=false;exPaintOver=null;X.artBg=null;const n=$('exName');if(n)n.disabled=false;const b=$('exBar');if(b)b.hidden=true;const pv=$('abw').querySelector('.exprev');if(pv)pv.style.display='none'});
 new ResizeObserver(()=>{if(exOn)paintExFrame()}).observe($('abw'));
@@ -710,10 +711,23 @@ X.notifOpen=x=>{
   if(x.pid&&D.okPid(x.pid)){openPainting(x.pid);return true}
   return false;
 };
+/* long notifications: 2 lines + "Tap to read all"; tapping shows the whole message with Close and Go */
+const nCss=document.createElement('style');nCss.textContent=`#nlist li .nm{display:-webkit-box!important;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:normal!important}#nlist li .nm small,#nlist li .nm b{display:inline!important;white-space:normal!important}#nlist .rall{display:block;color:var(--blue,#2f5bff);font-size:12px;font-weight:800;margin-top:2px}`;document.head.appendChild(nCss);
+const GO={follow:['See profile','شوف الملف'],bid:['Go to My bids & sales','روح لمزايداتي ومبيعاتي'],outbid:['Go to My bids & sales','روح لمزايداتي ومبيعاتي'],sold:['Go to My bids & sales','روح لمزايداتي ومبيعاتي'],won:['Go to My bids & sales','روح لمزايداتي ومبيعاتي'],reply:['Open My suggestions','افتح اقتراحاتي'],coll:['Open my Showroom','افتح معرضي']};
+function markLong(){const ul=$('nlist');if(!ul)return;ul.querySelectorAll('li').forEach(li=>{const nm=li.querySelector('.nm');if(!nm||li.querySelector('.rall'))return;
+  if((nm.clientHeight&&nm.scrollHeight>nm.clientHeight+2)||nm.textContent.length>70){li.dataset.long=1;nm.insertAdjacentHTML('afterend',`<span class="rall">${esc(tx('Tap to read all','اضغط عشان تقرا الكل'))}</span>`)}})}
+{const ul=$('nlist');if(ul){new MutationObserver(()=>requestAnimationFrame(markLong)).observe(ul,{childList:true});
+  ul.addEventListener('click',e=>{const li=e.target.closest('li[data-long]');if(!li||X._nAll)return;e.stopImmediatePropagation();
+    const nm=li.querySelector('.nm'),k=li.dataset.nk,x=k&&D.notifs?D.notifs[k]:null;
+    const go=()=>{X._nAll=1;try{li.click()}finally{X._nAll=0}};
+    const gl=x?GO[x.type]||(x.pid?['Open the painting','افتح اللوحة']:null):li.dataset.dm?['Open chat','افتح المحادثة']:null;
+    const btns=[{t:tx('Close','إغلاق')}];if(gl)btns.unshift({t:ar()?gl[1]:gl[0],pri:1,fn:go});
+    popup(`<div style="text-align:start;white-space:pre-wrap;line-height:1.5">${nm?nm.innerHTML:''}</div>`,btns)},true)}}
 function myNews(){const t=+localStorage.getItem('dg_mbseen_'+D.me)||0;return Object.values(NOT).filter(x=>x&&x.at>t&&['bid','outbid','sold','won','coll'].includes(x.type)).length}
 function badge(){
   const b=$('museBtn');if(!b)return;let el=b.querySelector('.mjb');if(!el){el=document.createElement('span');el.className='mjb dotn';el.style.cssText='position:absolute;top:6px;inset-inline-end:8px';b.style.position='relative';b.appendChild(el)}
   const n=myNews();el.hidden=!n;el.textContent=n>9?'9+':n;
+  X.redBadges&&X.redBadges();
 }
 let notOff=null;
 function watchNot(){if(notOff)notOff();NOT={};if(!D.me)return;notOff=onValue(query(r('notifs/'+D.me),limitToLast(60)),s=>{NOT=s.val()||{};badge()},()=>{})}

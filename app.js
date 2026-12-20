@@ -368,7 +368,7 @@ async function enter(c){
   unsubs.push(onValue(query(r(b+'/chat'),limitToLast(80)),s=>{if(code!==c)return;const v=s.val()||{};chat=Object.keys(v).sort().map(k=>({...v[k],key:k}));notePosts();renderChat()},()=>{}));
   unsubs.push(onValue(r(b+'/votes'),s=>{if(code!==c)return;votes=s.val()||{}},()=>{}));
   unsubs.push(onValue(r(b+'/rdone'),s=>{if(code!==c)return;rdone=s.val()||{};const md={};for(const n of Object.keys(rdone))if((rdone[n]||{})[me])md[n]=1;renderTimer()},()=>{}));
-  unsubs.push(onValue(r(b+'/emo'),s=>{if(code!==c)return;const v=s.val()||{},first=!emoSeen.size&&!emoSeen.init;emoSeen.init=1;for(const n of Object.keys(v))for(const k of Object.keys(v[n]||{})){const id=n+'/'+k;if(!emoSeen.has(id)){emoSeen.add(id);if(!first&&M&&M.turn&&String(M.turn.n-1)===n&&typeof v[n][k].e==='string'&&RC_EMO.includes(v[n][k].e))flyEmo(v[n][k].e)}}},()=>{}));
+  unsubs.push(onValue(r(b+'/emo'),s=>{if(code!==c)return;const v=s.val()||{},first=!emoSeen.size&&!emoSeen.init;emoSeen.init=1;for(const n of Object.keys(v))for(const k of Object.keys(v[n]||{})){const id=n+'/'+k;if(!emoSeen.has(id)){emoSeen.add(id);if(!first&&M&&M.turn&&String(M.turn.n-1)===n&&typeof v[n][k].e==='string'&&RC_EMO.includes(v[n][k].e))flyEmo(v[n][k].e);else if(!first&&M&&M.turn&&String(M.turn.n)===n&&typeof v[n][k].e==='string'&&window.DGX&&DGX.flySide)DGX.flySide(v[n][k].e)}}},()=>{}));
   unsubs.push(onValue(r(b+'/likes'),s=>{if(code!==c)return;likes=s.val()||{};renderLikes();if(M&&M.phase==='end')renderEndExtras()},()=>{}));
   unsubs.push(onValue(r(b+'/requests'),s=>{if(code!==c)return;reqs=s.val()||{};render()},()=>{}));
 }
@@ -1671,8 +1671,10 @@ document.querySelectorAll('#artPg [data-at]').forEach(b=>b.addEventListener('cli
   else if(a==='clear'){if(aStrokes.length)ask(T('clearBoardQ'),T('clearT'),()=>{artReset();if(window.DGX&&DGX.expressCost)DGX.expressCost()})}
 }));
 function openArtStudio(){if(!acct)return;$('card').hidden=true;if(tool==='bucket')tool='brush';artReset();$('anote').textContent='';syncTools();openPage('artPg');setTimeout(artLayout,30)}
-$('cart').addEventListener('click',()=>{if(!acct||cardId!==me)return;openArtStudio()});
+$('cart').addEventListener('click',()=>{if(!acct||cardId!==me)return;if(artMode!=='avatar'&&window.DGX&&DGX.openExpress){DGX.openExpress();return}openArtStudio()});
 $('asave').addEventListener('click',async()=>{
+  if(artMode==='avatar')return;
+  if(window.DGX&&DGX.exSaveAny){DGX.exSaveAny();return} // every painting goes to the Showroom now (no more folded papers)
   if(!aStrokes.length){$('anote').textContent=T('artEmpty');return}
   const t=document.createElement('canvas');t.width=t.height=480;const tc=t.getContext('2d');tc.drawImage(artBase,0,0,480,480);
   let img=t.toDataURL('image/jpeg',0.75);if(img.length>190000)img=t.toDataURL('image/jpeg',0.5);
@@ -2332,7 +2334,7 @@ document.addEventListener('visibilitychange',()=>{
 
 /* ---------- Major update: shared access for major.js (new features live there) ---------- */
 window.DG={
-  get db(){return db},get acct(){return acct},get me(){return me},get isAdmin(){return isAdmin},get ui(){return ui},get code(){return code},get M(){return M},
+  get db(){return db},get acct(){return acct},get me(){return me},get isAdmin(){return isAdmin},get ui(){return ui},get code(){return code},get M(){return M},get notifs(){return notifs},
   get myXp(){return myXp},get myCoins(){return myCoins},get myOwned(){return myOwned},get myProf(){return myProf},get connected(){return connected},
   get friends(){return friends},get myBlocks(){return myBlocks},get players(){return players},
   L,PAGES,$,esc,r,ref,get,set,update,remove,push,onValue,query,orderByChild,limitToLast,equalTo,runTransaction,serverTimestamp,increment,
@@ -2355,4 +2357,4 @@ else{
   onValue(r('.info/connected'),s=>{connected=!!s.val();if(connected){armPresence();armOnline()}});
 }
 // load the Major update features (kept in their own file)
-import('./major.js?v=14').then(m=>m.start&&m.start()).catch(e=>console.error('major.js',e));
+import('./major.js?v=15').then(m=>m.start&&m.start()).catch(e=>console.error('major.js',e));

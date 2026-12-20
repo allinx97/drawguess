@@ -27,6 +27,7 @@ const css=document.createElement('style');css.textContent=`
 .prbtns{display:grid;grid-template-columns:1fr auto;gap:8px}
 .prbtns .big{min-height:50px;font-size:17px}
 .wsbar{display:flex;justify-content:space-between;align-items:center;border-radius:14px;padding:12px;background:linear-gradient(90deg,#fff3d6,#ffe2b0);font-weight:800;cursor:pointer;color:#3a2600}
+.prlight{color:#16171b}.prlight .mjtabs button:not(.on){background:#f1f2f5;color:#16171b;border-color:#e3e5ea}.prlight .mjsub{color:#6b6e76}.prlight .mjstats div{background:#f1f2f5;color:#16171b}.prlight .mjstats small{color:#6b6e76}
 .prdark,.prdark .mjsub,.prdark .ltag{color:#fff}.prdark .mjstats div{background:#ffffff22}
 .featured{position:absolute;top:4px;inset-inline-start:4px;background:#ffd34d;color:#3a2600;border-radius:8px;font-size:10px;font-weight:900;padding:1px 6px;z-index:2}
 .bnview{position:fixed;inset:0;background:#000;z-index:400;display:flex;align-items:center;justify-content:center}
@@ -35,7 +36,7 @@ const css=document.createElement('style');css.textContent=`
 .bnview .cr{position:absolute;bottom:18px;left:0;right:0;text-align:center;color:#fff;font-weight:800}
 .fsrow{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:14px;padding:8px 10px}
 .fsrow .grow{flex:1;min-width:0;display:flex;flex-direction:column;cursor:pointer}
-.admcard{display:flex;gap:12px;align-items:center;background:linear-gradient(135deg,#f3eaff,#e5d6ff);border-radius:16px;padding:12px;text-align:start}
+.admcard{color:#1b1d24;display:flex;gap:12px;align-items:center;background:linear-gradient(135deg,#f3eaff,#e5d6ff);border-radius:16px;padding:12px;text-align:start}
 .sugtypes{display:flex;gap:6px;flex-wrap:wrap}.sugtypes button{min-height:34px;border-radius:18px;padding:0 12px;font-size:13px}.sugtypes button.on{background:#2f5bff;color:#fff}
 .edgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .edgrid .mjit .pv{width:56px;height:56px}
@@ -88,7 +89,7 @@ async function openProfile(id,name){
     ${prTab==='show'?`<p class="mjsub" style="text-align:center">${esc(tx('A public gallery of paintings.','معرض عام للوحات.'))} <button class="help" data-help="showroom">?</button></p>`:''}<div class="mjgrid" data-pgrid>…</div>`;
   const el=page('prPg2',name,h);
   watchProfile(id);
-  el.classList.toggle('prdark',dark);el.style.background=bg.css;
+  el.classList.toggle('prdark',dark);el.classList.toggle('prlight',!dark);el.style.background=bg.css;
   const hd=el.querySelector('.mjhead');if(hd)hd.style.display='none';
   // banner
   const ban=el.querySelector('[data-ban]'),cr=el.querySelector('[data-bncr]');
@@ -178,7 +179,25 @@ async function openFollows(tab,id,name){
     try{const s=await get(query(r('users'),orderByChild('lower'),startAt(v),endAt(v+'\uf8ff'),limitToFirst(10)));const out=[];s.forEach(c=>{if(c.key!==D.me&&!(D.myBlocks||{})[c.key])out.push([c.key,c.val().name])});
       res.innerHTML=out.map(([u,n])=>row(u,n,FOL[u]?`<span class="ltag">✓</span>`:`<button class="mini pri" data-fw="${esc(u)}" data-n="${esc(n)}">+ ${esc(tx('Follow','تابع'))}</button>`)).join('')||`<p class="mjsub">${esc(tx('No players found.','ما لقينا لاعبين.'))}</p>`;wire(res)}catch(e){}},300)}}
 }
-X.openFollows=()=>openFollows('following');
+/* red badges: new followers on Friends, admin replies on Suggestions */
+let FRS={},frsOff=null;
+const seenKey=k=>`dg_${k}_${D.me}`,seen=k=>+localStorage.getItem(seenKey(k))||0,markSeen=k=>{try{localStorage.setItem(seenKey(k),String(Date.now()))}catch(e){}X.redBadges()};
+function setDot(id,n){const b=$(id);if(!b)return;let d=b.querySelector('.dotn.rb');if(!d){d=document.createElement('span');d.className='dotn rb';b.appendChild(d)}
+  const old=b.querySelector('.dotn:not(.rb)');const other=old&&!old.hidden?(parseInt(old.textContent)||0):0;if(old)old.style.display='none';
+  const tot=n+other;d.hidden=!tot;d.textContent=typeof n==='string'?n:tot>9?'9+':tot}
+X.redBadges=function(){
+  if(!D.me)return;
+  const nf=Object.values(FRS).filter(x=>x&&(+x.at||0)>seen('fseen')).length;setDot('friendsBtn',nf);
+  const N=D.notifs||{};const ns=Object.entries(N).filter(([k,x])=>k!=='_loaded'&&x&&x.type==='reply'&&(+x.at||0)>seen('sseen')).length;setDot('sugBtn',ns);
+  const sb=$('shopBtn');if(sb){const lv=X.lvl?X.lvl():0,sl=+localStorage.getItem(seenKey('shoplv'))||0;
+    if(!sl&&lv){try{localStorage.setItem(seenKey('shoplv'),String(lv))}catch(e){}}
+    let d=sb.querySelector('.dotn.rb');if(!d){d=document.createElement('span');d.className='dotn rb';sb.appendChild(d)}d.hidden=D.isAdmin||!(sl&&lv>sl);d.textContent=tx('NEW','جديد')}
+};
+function watchFollowers(){if(frsOff)frsOff();FRS={};if(!D.me)return;frsOff=onValue(r('followers/'+D.me),s=>{FRS=s.val()||{};X.redBadges()},()=>{})}
+X.watchFollowers=watchFollowers;
+X.openFollows=()=>{const hasNew=Object.values(FRS).some(x=>x&&(+x.at||0)>seen('fseen'));markSeen('fseen');return openFollows(hasNew?'followers':'following')};
+X.markSeen=markSeen;
+setInterval(()=>{if(D.acct)X.redBadges()},5000);
 
 /* ---------- Edit profile ---------- */
 let edTab='av',edAv=null;
@@ -236,6 +255,7 @@ X.openEdit=openEdit;
    SUGGESTIONS & TALK TO ADMIN
    ===================================================================== */
 async function openTalk(){
+  markSeen('sseen');
   const a=adminUid();
   popup(`<div class="admcard">${a?D.avFor(a,'Admin'):'<span style="font-size:40px">👑</span>'}<div><b>Admin</b> <span class="adminb">ADMIN</span><div class="mjsub">${esc(tx("The game's maker. Talk to me directly!",'صانع اللعبة. كلّمني مباشرة!'))}</div></div></div>
     <div class="pacts" style="margin-top:10px"><button class="pri" data-am>💬 ${esc(tx('Message admin','راسل الأدمن'))}</button><button data-ap>👤 ${esc(tx('View profile','شوف الملف'))}</button></div>
@@ -266,6 +286,7 @@ function sugForm(type='idea'){
       localStorage.setItem('dg_sug',String(Date.now()));w.remove();D.toast('✓ '+tx('Sent! Thank you 💙','انرسل! شكرًا 💙'))}catch(err){D.wErr(err)}};
 }
 async function openMySuggestions(){
+  X.markSeen&&X.markSeen('sseen');
   const ids=Object.keys((await get(r(`users/${D.me}/sugs`)).catch(()=>null))?.val()||{});
   const L0=(await Promise.all(ids.map(k=>get(r('suggestions/'+k)).then(s=>s.val()?{k,...s.val()}:null).catch(()=>null)))).filter(Boolean).sort((a,b)=>(b.at|0)-(a.at|0));
   page('mySugPg','📋 '+tx('My suggestions','اقتراحاتي'),L0.map(s=>{const t=SUGT.find(x=>x[0]===s.type)||SUGT[3];return `<div class="hrow" style="align-items:flex-start"><b style="font-size:22px">${t[1]}</b><div class="grow"><span>${esc(s.text)}</span>
@@ -280,7 +301,7 @@ export function init(){
   // any old "Edit profile" button opens the new editor (new avatars, banners, backgrounds, colours)
   const pe=$('predit');if(pe){const ne=pe.cloneNode(true);pe.replaceWith(ne);ne.onclick=()=>{D.closePages&&D.closePages();openEdit()}}
   const sb=$('sugBtn');if(sb){const nb=sb.cloneNode(true);sb.replaceWith(nb);nb.onclick=()=>{if(!D.acct)return;openTalk()}}
-  setInterval(()=>{if(!D.acct){pFor='';return}if(pFor===D.me)return;pFor=D.me;watchFollows();
+  setInterval(()=>{if(!D.acct){pFor='';return}if(pFor===D.me)return;pFor=D.me;watchFollows();watchFollowers();
     if(!X.adminUidVal)get(r('config/adminUid')).then(s=>{X.adminUidVal=s.val()}).catch(()=>{})},800);
 }
 

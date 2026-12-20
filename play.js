@@ -78,7 +78,7 @@ X.onLobby=function(ids){
 
 /* ---------- game screen ---------- */
 let lastN=0,lastKey='',streak={id:'',n:0},prevWinner='';
-const stats={gid:'',wins:{},fast:{id:'',pts:0}};
+const stats={gid:'',wins:{},fast:{id:'',pts:0},dr:{}};
 function banner(html,gold){const b=document.createElement('div');b.className='gbanner'+(gold?' gold':'');b.innerHTML=html;document.body.appendChild(b);setTimeout(()=>b.remove(),2600)}
 X.onGame=function(){
   const M=D.M,t=M&&M.turn;if(!t)return;
@@ -96,7 +96,9 @@ X.onGame=function(){
       const inp=$('chinp');inp.oninput=()=>{note.hidden=true};const cc=$('chcat');if(cc)cc.addEventListener('click',()=>{note.hidden=true},{once:true})}
     else if(note)note.hidden=true}
   // turn results: who guessed, streaks, what I earned
-  if(M.gid!==stats.gid){stats.gid=M.gid;stats.wins={};stats.fast={id:'',pts:0};prevWinner='';streak={id:'',n:0}}
+  if(M.gid!==stats.gid){stats.gid=M.gid;stats.wins={};stats.fast={id:'',pts:0};stats.dr={};prevWinner='';streak={id:'',n:0}}
+  if(t.drawer&&t.cat!=='custom')stats.dr[t.n]=t.drawer;
+  rxBar(M,t);
   const l=M.last,key=l?JSON.stringify([t.n,l.word,l.winner,l.kind]):'';
   if(l&&key!==lastKey&&t.n>1){lastKey=key;
     if(l.kind==='guess'&&l.winner){
@@ -106,7 +108,7 @@ X.onGame=function(){
       const fire=streak.n>=2?` · 🔥×${streak.n}`:'';
       if(l.winner===D.me)banner(`✅ ${esc(tx('You got it!','جبتها!'))} +${l.pts|0}${party?'':' · 🎨+'+E('paintPerGuess')}${fire}`,true),beep(1200,90);
       else if(l.drawer===D.me)banner(`🎨 ${esc(D.nameOf(l.winner))} ${esc(tx('guessed your drawing!','خمّن رسمتك!'))} +${l.dpts|0}${party?'':' · 🖼️+'+E('canvasPerDraw')}`),beep(990,80);
-      else banner(`🥇 ${esc(D.nameOf(l.winner))} ${esc(tx('guessed it!','جابها!'))}${fire}`);
+      else banner(`🥇 ${esc(D.nameOf(l.winner))} ${esc(tx('guessed it first!','جابها أول واحد!'))}${fire}`);
     }
   }
 };
@@ -133,6 +135,36 @@ X.onEnd=function(){
   box.innerHTML=`<div class="podium">${col(ids[1],2)}${col(ids[0],1)}${col(ids[2],3)}</div><div class="awards">
     ${best?`<div>👁️ <b>${esc(tx('Sharpest eye','أحدّ عين'))}</b> · ${esc(D.nameOf(best[0]))} (${best[1]})</div>`:''}
     ${stats.fast.id?`<div>⚡ <b>${esc(tx('Fastest guess','أسرع تخمين'))}</b> · ${esc(D.nameOf(stats.fast.id))} (+${stats.fast.pts})</div>`:''}</div>`;
+  // Best artist = most likes on their drawings this game
+  get(r(`rooms/${D.code}/likes`)).then(sn=>{const L=sn.val()||{},tot={};
+    for(const [n,v] of Object.entries(L)){const d=stats.dr[n];if(!d||!v)continue;for(const x of Object.values(v))if(x===1)tot[d]=(tot[d]||0)+1}
+    const ba=Object.entries(tot).sort((a,b)=>b[1]-a[1])[0];const aw=box.querySelector('.awards');
+    if(ba&&aw&&!aw.querySelector('[data-bestart]'))aw.insertAdjacentHTML('beforeend',`<div data-bestart>🎨 <b>${esc(tx('Best artist','أفضل رسّام'))}</b> · ${esc(D.nameOf(ba[0]))} (${ba[1]} ❤️)</div>`)}).catch(()=>{});
   D.avRefresh&&ids.slice(0,3).forEach(id=>D.avRefresh(id,true));
 };
 export function init(){}
+
+/* ---------- live emoji reactions: float along the side, never over the drawing ---------- */
+const LIVE_EMO=['🔥','😂','😮','👏','🤔'];let rxLast=0;
+const rxCss=document.createElement('style');rxCss.textContent=`
+#rxbar{display:flex;justify-content:center;gap:8px;padding:4px 0}
+#rxbar button{font-size:22px;min-height:0;padding:4px 10px;border-radius:14px;background:var(--panel,#f1f3f7);border:0}
+#rxbar button:active{transform:scale(1.2)}
+.sideemo{position:fixed;font-size:30px;pointer-events:none;z-index:110;animation:sidefly 2.2s ease-out forwards}
+@keyframes sidefly{0%{opacity:0;transform:translateY(0) scale(.6)}15%{opacity:1;transform:translateY(-20px) scale(1.1)}100%{opacity:0;transform:translateY(-220px) scale(1)}}`;
+document.head.appendChild(rxCss);
+function rxBar(M,t){
+  let bar=$('rxbar');const pops=$('pops');
+  if(!bar&&pops){bar=document.createElement('div');bar.id='rxbar';bar.innerHTML=LIVE_EMO.map(e=>`<button data-rx="${e}" aria-label="${e}">${e}</button>`).join('');pops.after(bar);
+    bar.addEventListener('click',ev=>{const b=ev.target.closest('[data-rx]');if(!b)return;const M2=D.M,t2=M2&&M2.turn;if(!t2||!D.code)return;
+      const nw=Date.now();if(nw-rxLast<1200)return;rxLast=nw;
+      try{const pr=D.push(r(`rooms/${D.code}/emo/${t2.n}`),{u:D.me,e:b.dataset.rx});if(pr&&pr.catch)pr.catch(()=>{})}catch(e){}})}
+  if(bar)bar.hidden=!(M.phase==='play'&&t&&!t.choosing);
+}
+X.flySide=function(e){
+  if(!LIVE_EMO.includes(e))return;const bw=$('bw');if(!bw)return;const b=bw.getBoundingClientRect();
+  const el=document.createElement('span');el.className='sideemo';el.textContent=e;
+  const right=Math.random()<.5;el.style.left=(right?Math.min(innerWidth-40,b.right+2):Math.max(2,b.left-36))+'px';
+  if(b.left<40&&innerWidth-b.right<40)el.style.left=(right?b.right-34:b.left+4)+'px'; // narrow phone: hug the edge
+  el.style.top=(b.bottom-40)+'px';document.body.appendChild(el);setTimeout(()=>el.remove(),2300);
+};

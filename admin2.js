@@ -13,7 +13,7 @@ const css=document.createElement('style');css.textContent=`
 .atiles .nb{position:absolute;top:6px;inset-inline-end:8px;background:#e03131;color:#fff;border-radius:10px;padding:0 7px;font-size:12px}
 .ecorow{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line);padding:6px 0}
 .ecorow .grow{flex:1;min-width:0;font-size:13px}.ecorow input{width:90px;text-align:center;min-height:36px;border-radius:10px;border:1px solid var(--line)}
-.ecorow.chg{background:#fff8e1}
+.ecorow.chg{color:#1b1d24;background:#fff8e1}
 .logrow{font-size:13px;border-bottom:1px solid var(--line);padding:6px 0}
 .wordbox{width:100%;min-height:120px;font-family:inherit;font-size:14px;border-radius:12px;border:1px solid var(--line);padding:8px}
 .modtag{border-radius:8px;padding:1px 7px;font-size:11px;font-weight:800;color:#fff}
