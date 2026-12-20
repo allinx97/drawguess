@@ -27,7 +27,7 @@ const css=document.createElement('style');css.textContent=`
 .adminb{background:#7c3aed;color:#fff;border-radius:8px;padding:2px 9px;font-size:12px;font-weight:900}
 .mjstats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center}
 .mjstats div{background:var(--panel);border-radius:12px;padding:8px 2px}.mjstats b{display:block;font-size:18px}.mjstats small{font-size:11px;opacity:.8}
-.prbtns{display:grid;grid-template-columns:1fr auto;gap:8px}
+.prbtns{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}.prbtns button{white-space:nowrap;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 8px}
 .prbtns .big{min-height:50px;font-size:17px}
 .wsbar{display:flex;justify-content:space-between;align-items:center;border-radius:14px;padding:12px;background:linear-gradient(90deg,#fff3d6,#ffe2b0);font-weight:800;cursor:pointer;color:#3a2600}
 .prlight{color:#16171b}.prlight .mjtabs button:not(.on){background:#f1f2f5;color:#16171b;border-color:#e3e5ea}.prlight .mjsub{color:#6b6e76}.prlight .mjstats div{background:#f1f2f5;color:#16171b}.prlight .mjstats small{color:#6b6e76}
@@ -47,7 +47,9 @@ const css=document.createElement('style');css.textContent=`
 `;document.head.appendChild(css);
 
 /* ---------- follows ---------- */
-function watchFollows(){if(folOff)folOff();FOL={};if(!D.me)return;folOff=onValue(r('follows/'+D.me),s=>{FOL=s.val()||{};X.refreshOpen()},()=>{})}
+function watchFollows(){if(folOff)folOff();FOL={};if(!D.me)return;folOff=onValue(r('follows/'+D.me),s=>{FOL=s.val()||{};X.refreshOpen();liveFriends();X.followBtns&&X.followBtns()},()=>{})}
+// the Friends page redraws itself when your follows or followers change
+let lfT=0;function liveFriends(){clearTimeout(lfT);lfT=setTimeout(()=>{const p=$('folPg');if(p&&!p.hidden&&lastFl.own){const q=p.querySelector('[data-fsq]'),v=q?q.value:'';Promise.resolve(openFollows(flTab)).then(()=>{const q2=p.querySelector('[data-fsq]');if(q2&&v){q2.value=v;q2.oninput&&q2.oninput()}})}},200)}
 async function follow(id,name){
   if(!D.okId(id)||id===D.me)return;if((D.myBlocks||{})[id]){D.toast(tx('You blocked this player.','إنت حاظر هذا اللاعب.'),true);return}
   const k=push(r('notifs/'+id)).key;
@@ -71,7 +73,7 @@ async function openProfile(id,name){
   const bg=X.BGS.find(b=>b.id===prof.bg)||X.BGS[0],dark=bg.id==='starry'||bg.id==='night';
   const glow=lv>=100&&!adm;
   let h=`<div class="prban" data-ban><div class="bntop"><button data-back2>‹ ${esc(tx('Back','رجوع'))}</button>${me?`<button data-edit>✏️ ${esc(tx('Edit profile','تعديل الملف'))}</button>`:adm?'':`<button data-menu>⋯</button>`}</div><span class="bncr" data-bncr hidden></span></div>
-   <div class="mjptop"><span class="avwrap">${D.avTag(id,name,'big')}${!me&&!iFollow&&!adm?`<button class="plus" data-follow>+</button>`:''}</span>
+   <div class="mjptop"><span class="avwrap">${D.avTag(id,name,'big')}</span>
    <div class="mjpname ${glow?'glowname':''}">${esc(name)}</div>
    ${adm?`<div><span class="adminb">ADMIN</span></div><div class="mjsub">${esc(tx("The game's maker 🎨","صانع اللعبة 🎨"))}</div>`:`<div><b>${esc(tx('Level','مستوى'))} ${lv}</b> · ${esc(D.titleOf?D.titleOf(lv):'')}</div>`}
    ${prof.bio?`<div class="mjsub" style="max-width:340px">${esc(D.maskBad(prof.bio))}</div>`:''}</div>
@@ -81,7 +83,8 @@ async function openProfile(id,name){
   else if(me&&D.isAdmin)h+=`<div class="wsbar" data-ws><span>🔨 ${esc(tx('Workshop','الورشة'))} · ∞</span><span>›</span></div>`;
   if(!me){
     const giftOn=lvl()>=20||D.isAdmin;
-    h+=`<div class="prbtns"><button class="pri big" data-msg>💬 ${esc(tx('Message','رسالة'))}</button>${adm?(iFollow?'':`<button data-follow class="big">+ ${esc(tx('Follow','تابع'))}</button>`):`<button class="big" data-gift style="${giftOn?'':'opacity:.55'}">${giftOn?'🎁':'🔒'} ${esc(tx('Gift','هدية'))}</button>`}</div>`;
+    const fb=iFollow?`<button class="big" data-unfollow>✓ ${esc(tx('Following','أتابعه'))}</button>`:`<button class="pri big" data-follow>+ ${esc(tx('Follow','تابع'))}</button>`;
+    h+=`<div class="prbtns">${fb}<button class="big" data-msg>💬 ${esc(tx('Message','رسالة'))}</button>${adm?'':`<button class="big" data-gift style="${giftOn?'':'opacity:.55'}">${giftOn?'🎁':'🔒'} ${esc(tx('Gift','هدية'))}</button>`}</div>`;
   }
   // tabs: Favorites | Showroom
   const favs=Object.keys(me?S.favs||{}:(u.favs||{})).filter(D.okPid).slice(0,6);
@@ -125,6 +128,7 @@ async function openProfile(id,name){
   on('[data-edit]',()=>openEdit());
   on('[data-ws]',()=>X.openWorkshop());
   on('[data-follow]',async()=>{await follow(id,name);openProfile(id,name)});
+  on('[data-unfollow]',()=>popup(`<h2>${esc(tx('Unfollow','إلغاء المتابعة'))} ${esc(D.n15(name))}?</h2>`,[{t:tx('Unfollow','إلغاء المتابعة'),danger:1,fn:async()=>{await unfollow(id);openProfile(id,name)}},{t:tx('Cancel','إلغاء')}]));
   on('[data-msg]',()=>{if(adm)adminMsg();else{closeMj('prPg2');D.openDm(id,name)}});
   on('[data-gift]',()=>{if(lvl()>=20||D.isAdmin)X.openGift(id,name);else popup(`<div class="mjpop-ic">🔒</div><h2>${esc(tx('Gifting unlocks at Sketcher (level 20). Keep playing!','الإهداء ينفتح بلقب رسّام مشهور (مستوى ٢٠). كمّل لعب!'))}</h2>`,[{t:tx('OK','تمام'),pri:1}])});
   on('[data-menu]',()=>profMenu(id,name,iFollow,!!fr&&!!(fo&&fo[D.me])));
@@ -155,7 +159,6 @@ function watchProfile(id){
 function profMenu(id,name,iFollow){
   get(r(`follows/${id}/${D.me}`)).then(s=>{const theyFollow=!!s.val();
     const btns=[];
-    if(iFollow)btns.push({t:tx('Unfollow','إلغاء المتابعة'),fn:async()=>{await unfollow(id);openProfile(id,name)}});
     if(theyFollow)btns.push({t:tx('Remove follower','شيله من متابعيني'),fn:async()=>{await removeFollower(id);openProfile(id,name)}});
     btns.push({t:'🚩 '+tx('Report','بلّغ'),fn:()=>{closeMj('prPg2');D.openReport(id,name)}});
     const bl=(D.myBlocks||{})[id];
@@ -172,9 +175,10 @@ function bannerView(bgi,credit){
 
 /* ---------- Following / Followers page ---------- */
 let flTab='following';
+const lastFl={own:false};
 async function openFollows(tab,id,name){
   id=id||D.me;name=name||D.acct.name;if(tab)flTab=tab;
-  const own=id===D.me;
+  const own=id===D.me;lastFl.own=own;
   const h=`<div class="mjtabs" style="justify-content:center"><button data-ft="following" class="${flTab==='following'?'on':''}">${esc(tx('Following','أتابعهم'))}</button><button data-ft="followers" class="${flTab==='followers'?'on':''}">${esc(tx('Followers','المتابعين'))}</button></div>
     ${own?`<input class="mjinput" data-fsq placeholder="🔍 ${esc(tx('Find players by name','دوّر لاعبين بالاسم'))}"><div class="grid1" data-fsr></div>`:''}<div class="grid1" data-fl>…</div>`;
   const el=page('folPg',own?'👥 '+tx('Friends','الأصدقاء'):D.n15(name),h);
@@ -208,7 +212,7 @@ X.redBadges=function(){
     if(!sl&&lv){try{localStorage.setItem(seenKey('shoplv'),String(lv))}catch(e){}}
     let d=sb.querySelector('.dotn.rb');if(!d){d=document.createElement('span');d.className='dotn rb';sb.appendChild(d)}d.hidden=D.isAdmin||!(sl&&lv>sl);d.textContent=tx('NEW','جديد')}
 };
-function watchFollowers(){if(frsOff)frsOff();FRS={};if(!D.me)return;frsOff=onValue(r('followers/'+D.me),s=>{FRS=s.val()||{};X.redBadges()},()=>{})}
+function watchFollowers(){if(frsOff)frsOff();FRS={};if(!D.me)return;frsOff=onValue(r('followers/'+D.me),s=>{FRS=s.val()||{};X.redBadges();liveFriends()},()=>{})}
 X.watchFollowers=watchFollowers;
 /* friends from before the follow system become follows (both ways), once, with no notifications */
 async function migrateFriends(){

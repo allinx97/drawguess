@@ -2362,4 +2362,4 @@ else{
   onValue(r('.info/connected'),s=>{connected=!!s.val();if(connected){armPresence();armOnline()}});
 }
 // load the Major update features (kept in their own file)
-import('./major.js?v=17').then(m=>m.start&&m.start()).catch(e=>console.error('major.js',e));
+import('./major.js?v=18').then(m=>m.start&&m.start()).catch(e=>console.error('major.js',e));

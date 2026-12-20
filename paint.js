@@ -736,7 +736,14 @@ const nCss=document.createElement('style');nCss.textContent=`#nlist li .nm{displ
 const GO={follow:['See profile','شوف الملف'],bid:['Go to My bids & sales','روح لمزايداتي ومبيعاتي'],outbid:['Go to My bids & sales','روح لمزايداتي ومبيعاتي'],sold:['Go to My bids & sales','روح لمزايداتي ومبيعاتي'],won:['Go to My bids & sales','روح لمزايداتي ومبيعاتي'],reply:['Open My suggestions','افتح اقتراحاتي'],coll:['Open my Showroom','افتح معرضي']};
 function markLong(){const ul=$('nlist');if(!ul)return;ul.querySelectorAll('li').forEach(li=>{const nm=li.querySelector('.nm');if(!nm||li.querySelector('.rall'))return;
   if((nm.clientHeight&&nm.scrollHeight>nm.clientHeight+2)||nm.textContent.length>70){li.dataset.long=1;nm.insertAdjacentHTML('afterend',`<span class="rall">${esc(tx('Tap to read all','اضغط عشان تقرا الكل'))}</span>`)}})}
-{const ul=$('nlist');if(ul){new MutationObserver(()=>requestAnimationFrame(markLong)).observe(ul,{childList:true});
+/* follow notifications get a small Follow back button (or ✓ Following if you already do) */
+function followBtns(){const ul=$('nlist');if(!ul||!D.notifs)return;const F=X.following?X.following():{};
+  ul.querySelectorAll('li[data-nk]').forEach(li=>{const x=D.notifs[li.dataset.nk];if(!x||x.type!=='follow'||!D.okId(x.from))return;
+    let b=li.querySelector('[data-fb]');if(!b){b=document.createElement('button');b.className='mini';b.dataset.fb=x.from;b.dataset.n=x.fromName||'';b.style.cssText='flex:none;min-height:32px;padding:0 10px;font-size:13px';const tm=li.querySelector('.tm');li.insertBefore(b,tm||null)}
+    const on=!!F[x.from];b.textContent=on?'✓ '+tx('Following','أتابعه'):'+ '+tx('Follow back','تابعه');b.classList.toggle('pri',!on);b.disabled=on})}
+X.followBtns=followBtns;
+{const ul=$('nlist');if(ul){new MutationObserver(()=>requestAnimationFrame(()=>{markLong();followBtns()})).observe(ul,{childList:true});
+  ul.addEventListener('click',async e=>{const b=e.target.closest('[data-fb]');if(!b)return;e.stopImmediatePropagation();e.preventDefault();if(b.disabled)return;b.disabled=true;await X.follow(b.dataset.fb,b.dataset.n);followBtns()},true);
   ul.addEventListener('click',e=>{ // tapping the name or picture in a notification opens that player's profile
     const hit=e.target.closest('.av,.nm b');const li=e.target.closest('li');if(!hit||!li||X._nAll)return;
     const x=li.dataset.nk&&D.notifs?D.notifs[li.dataset.nk]:null;const id=x?x.from:li.dataset.dm||li.dataset.nreq;const n=x?x.fromName:li.dataset.n;
