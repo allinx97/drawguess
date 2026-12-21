@@ -954,6 +954,7 @@ new ResizeObserver(layout).observe($('bw'));
 const okColor=c=>/^#[0-9a-f]{6}$/i.test(c)?c:'#16171b';
 function cleanStroke(v){
   if(v.t==='f')return {t:'f',c:okColor(v.c),x:Math.max(0,Math.min(1000,+v.x||0)),y:Math.max(0,Math.min(1000,+v.y||0))};
+  if(v.t==='g'){const p=[];for(const ch of arr(v.p))for(const x of (Array.isArray(ch)||typeof ch==='object'?arr(ch):[ch]))if(typeof x==='number')p.push(Math.max(0,Math.min(1000,x|0)));return {t:'g',c:okColor(v.c),p}} // solid shape fill
   const w=Math.min(120,Math.max(1,+v.w||8));
   const p=[];for(const ch of arr(v.p))for(const x of arr(ch))if(typeof x==='number')p.push(Math.max(0,Math.min(1000,x|0)));
   return {t:'s',c:okColor(v.c),w,p};
@@ -1020,7 +1021,7 @@ function floodFill(c,x,y,hexc){
   const fr=parseInt(hexc.slice(1,3),16),fg=parseInt(hexc.slice(3,5),16),fb2=parseInt(hexc.slice(5,7),16);
   const i0=(y*OFF+x)*4,tr=d[i0],tg=d[i0+1],tb=d[i0+2];
   if(Math.abs(tr-fr)+Math.abs(tg-fg)+Math.abs(tb-fb2)<8)return;
-  const TOL=110,seen=new Uint8Array(OFF*OFF);
+  const TOL=30,seen=new Uint8Array(OFF*OFF); // only colours that really look the same (so a slightly different outline stops the fill)
   const match=p=>{const i=p*4;return Math.abs(d[i]-tr)+Math.abs(d[i+1]-tg)+Math.abs(d[i+2]-tb)<=TOL};
   const stack=[y*OFF+x];
   while(stack.length){
@@ -1036,10 +1037,11 @@ function floodFill(c,x,y,hexc){
   // soften the edge: also paint the 1px ring of anti-aliased pixels around the filled area
   for(let q=0;q<OFF*OFF;q++){if(seen[q])continue;const row=(q/OFF)|0,col=q-row*OFF;
     if((col>0&&seen[q-1]===1)||(col<OFF-1&&seen[q+1]===1)||(row>0&&seen[q-OFF]===1)||(row<OFF-1&&seen[q+OFF]===1)){
-      const i=q*4;if(Math.abs(d[i]-tr)+Math.abs(d[i+1]-tg)+Math.abs(d[i+2]-tb)<=TOL*2.4){d[i]=fr;d[i+1]=fg;d[i+2]=fb2;seen[q]=2}}}
+      const i=q*4;if(Math.abs(d[i]-tr)+Math.abs(d[i+1]-tg)+Math.abs(d[i+2]-tb)<=120){d[i]=fr;d[i+1]=fg;d[i+2]=fb2;seen[q]=2}}}
   c.putImageData(img,0,0);
 }
-function paintOp(c,s){if(s.t==='f')floodFill(c,s.x*SC,s.y*SC,s.c);else paintStroke(c,s,SC)}
+function paintOp(c,s){if(s.t==='f')floodFill(c,s.x*SC,s.y*SC,s.c);else if(s.t==='g')paintPoly(c,s,SC);else paintStroke(c,s,SC)}
+function paintPoly(c,s,k){const p=s.p||[];if(p.length<6)return;c.save();c.globalAlpha=1;c.globalCompositeOperation='source-over';c.fillStyle=s.c;c.beginPath();c.moveTo(p[0]*k,p[1]*k);for(let i=2;i<p.length;i+=2)c.lineTo(p[i]*k,p[i+1]*k);c.closePath();c.fill();c.restore()} // covers everything under it, whatever was drawn there
 function compose(){
   if(composedVer===strokeVer+'/'+baseVer)return;composedVer=strokeVer+'/'+baseVer;
   const keys=[...strokes.keys()].sort(),last=keys[keys.length-1],sig=keys.slice(0,-1).join(',');
@@ -1807,7 +1809,8 @@ function makeShapeTool(o){ // o: {wrap, canvas, can(), commit(ops), btn}
   const mirror=(P,it)=>{if(!it.fx&&!it.fy)return P;const Q=P.slice();for(let i=0;i<Q.length;i+=2){if(it.fx)Q[i]=2*it.cx-Q[i];if(it.fy)Q[i+1]=2*it.cy-Q[i+1]}return Q}; // flipped like a mirror
   const ptsOf=it=>{if(it.k==='line'){const e=ends(it);return shapePts('line',e[0],e[1],it.s,e[2],e[3])}return rotPts(mirror(shapePts(it.k,it.cx,it.cy,it.s),it),it.cx,it.cy,it.a)};
   const segsOf=it=>it.k==='line'?[ptsOf(it)]:shapeSegs(it.k,it.cx,it.cy,it.s).map(P=>rotPts(mirror(P,it),it.cx,it.cy,it.a));
-  const opsOf=q=>{const col=o.color(),ops=segsOf(q).map(P=>({t:'s',c:col,w:o.width(),p:P}));if(q.fill){const dy=q.k==='cone'?.05*q.s:(q.k==='triangle'||q.k==='rtri')?.2*q.s:0;ops.push({t:'f',x:Math.round(q.cx-dy*Math.sin(q.a)),y:Math.round(q.cy+dy*Math.cos(q.a)),c:col});ops.push({t:'s',c:col,w:o.width()+4,p:ptsOf(q)})}return ops}; // filled: the fill, then the outline again a bit thicker so no pale ring is left
+  const wOf=q=>Math.max(1,Math.min(60,q.w||o.width()));
+  const opsOf=q=>{const col=o.color(),S=segsOf(q),ops=[];if(q.fill&&!noFill(q.k))ops.push({t:'g',c:col,p:S[0]});for(const P of S)ops.push({t:'s',c:col,w:wOf(q),p:P});return ops}; // filled = a solid shape (not the bucket), so spray or marker underneath can't leave holes
   const snapA=a=>{const st=Math.PI/4,n=Math.round(a/st);return Math.abs(a-n*st)<4*Math.PI/180?n*st:a};
   const clampIt=it=>{it.cx=Math.max(0,Math.min(1000,it.cx));it.cy=Math.max(0,Math.min(1000,it.cy));it.s=Math.max(15,Math.min(480,it.s))};
   const cur=()=>items[sel];
@@ -1815,7 +1818,7 @@ function makeShapeTool(o){ // o: {wrap, canvas, can(), commit(ops), btn}
   function place(){
     if(pick){pick.remove();pick=null}
     const v=o.view?o.view():null,zz=v&&v.z>1?v.z:1; // zoomed in: put the shape where you're looking, at the same size on screen
-    pl={k:sh,cx:v?v.cx:500,cy:v?v.cy:500,s:(sh==='line'?size*3:size*4)/zz,a:0,fill:fill&&!noFill(sh)};clampIt(pl);items=[pl];sel=0;
+    pl={k:sh,cx:v?v.cx:500,cy:v?v.cy:500,s:(sh==='line'?size*3:size*4)/zz,a:0,fill:fill&&!noFill(sh),w:o.width()};clampIt(pl);items=[pl];sel=0;
     ov=document.createElement('div');ov.className='shov';o.wrap.appendChild(ov);
     panel=document.createElement('div');panel.className='shpanel';document.body.appendChild(panel);
     renderPanel();render();
@@ -1844,13 +1847,14 @@ function makeShapeTool(o){ // o: {wrap, canvas, can(), commit(ops), btn}
   }
   const deg=a=>{let d=Math.round(a*180/Math.PI)%360;if(d>180)d-=360;if(d<-180)d+=360;return d};
   function syncPanel(){if(!panel||!cur())return;const it=cur();const z=panel.querySelector('[data-pz]'),t=panel.querySelector('[data-pt]');
-    z.value=Math.round((it.s-15)/465*100);t.value=deg(it.a);panel.querySelector('[data-pzv]').textContent=z.value;panel.querySelector('[data-ptv]').textContent=t.value+'°';
+    z.value=Math.round((it.s-15)/465*100);{const pw=panel.querySelector('[data-pw]');if(pw){pw.value=wOf(it);panel.querySelector('[data-pwv]').textContent=wOf(it)}}t.value=deg(it.a);panel.querySelector('[data-pzv]').textContent=z.value;panel.querySelector('[data-ptv]').textContent=t.value+'°';
     panel.querySelectorAll('[data-pf]').forEach(b=>{b.classList.toggle('on',(b.dataset.pf==='1')===!!it.fill);b.disabled=noFill(it.k)})}
   function renderPanel(){if(!panel)return;
     const hold=(b,fn)=>{let t=null,iv=null,n=0;const stop=()=>{clearTimeout(t);clearInterval(iv);t=iv=null};
       b.addEventListener('pointerdown',e=>{e.preventDefault();n=0;fn(1);t=setTimeout(()=>{iv=setInterval(()=>{n++;fn(Math.min(6,1+n/12))},60)},400)}); // tap = one small step; hold = starts slow and speeds up gently
       ['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,stop));b.onclick=e=>e.preventDefault()};
     panel.innerHTML=`<div class="shprow"><span class="nm">${AR()?'الحجم':'Size'}</span><button type="button" class="sb" data-pzs="-1">−</button><input type="range" min="0" max="100" step="1" data-pz><button type="button" class="sb" data-pzs="1">+</button><b data-pzv></b></div>
+      <div class="shprow"><span class="nm">${AR()?'السماكة':'Thickness'}</span><button type="button" class="sb" data-pws="-1">−</button><input type="range" min="1" max="60" step="1" data-pw><button type="button" class="sb" data-pws="1">+</button><b data-pwv></b></div>
       <div class="shprow"><span class="nm">${AR()?'الدوران':'Turn'}</span><button type="button" class="sb" data-pts="-1">↺</button><input type="range" min="-180" max="180" step="1" data-pt><button type="button" class="sb" data-pts="1">↻</button><b data-ptv></b></div>
       <div class="shprow"><span class="nm">${AR()?'تحريك':'Move'}</span><button type="button" class="mvtog${mvOpen?' on':''}" data-pmv>✥ ${AR()?'تحريك دقيق':'Move exactly'}</button></div>
       ${mvOpen?`<div class="dpad"><button type="button" data-mvd="-1,0">◀</button><button type="button" data-mvd="0,-1">▲</button><button type="button" data-mvd="0,1">▼</button><button type="button" data-mvd="1,0">▶</button><button type="button" class="dpc" data-mvx aria-label="Close">✕</button></div>`:''}
@@ -1859,6 +1863,8 @@ function makeShapeTool(o){ // o: {wrap, canvas, can(), commit(ops), btn}
       <div class="shpacts"><button type="button" class="dup" data-pdup>⧉ ${AR()?'نسخ':'Duplicate'}</button><button type="button" class="newsh" data-pnew>⭐ ${AR()?'شكل ثاني':'New shape'}</button><button type="button" class="no" data-shno>✕</button><button type="button" class="ok" data-shok>✓</button></div>`;
     const it=()=>cur();
     panel.querySelector('[data-pz]').oninput=e=>{if(!it())return;it().s=15+465*(+e.target.value/100);clampIt(it());render();syncPanel()};
+    panel.querySelector('[data-pw]').oninput=e=>{if(!it())return;it().w=+e.target.value;render();syncPanel()};
+    panel.querySelectorAll('[data-pws]').forEach(b=>hold(b,m=>{if(!it())return;it().w=Math.max(1,Math.min(60,Math.round(wOf(it())+(+b.dataset.pws)*Math.max(1,Math.round(m)))));render();syncPanel()}));
     panel.querySelector('[data-pt]').oninput=e=>{if(!it())return;it().a=snapA(+e.target.value*Math.PI/180);render();syncPanel()};
     panel.querySelectorAll('[data-pzs]').forEach(b=>hold(b,m=>{if(!it())return;it().s+=+b.dataset.pzs*2*m;clampIt(it());render();syncPanel()})); // 2 at a time, faster if held
     panel.querySelectorAll('[data-pts]').forEach(b=>hold(b,m=>{if(!it())return;it().a+=(+b.dataset.pts)*m*Math.PI/180;render();syncPanel()})); // 1 degree at a time, faster if held
@@ -1871,16 +1877,13 @@ function makeShapeTool(o){ // o: {wrap, canvas, can(), commit(ops), btn}
     panel.querySelector('[data-pnew]').onclick=()=>openPick(); // sticks this shape, then opens the list
     panel.querySelector('[data-pdup]').onclick=()=>{if(!it())return;const c={...it()};o.commit(opsOf(it()));items=[];const off=Math.max(50,c.s*1.4);c.cx+=off;c.cy+=off*.3;if(c.cx>970){c.cx-=off*2}if(c.cy>970)c.cy-=off*.6;clampIt(c);items=[c];sel=0;pl=c;renderPanel();render()}; // the old one is stuck on now, only the copy moves
     panel.querySelector('[data-shno]').onclick=()=>{items.splice(sel,1);if(!items.length){closeAll();return}sel=items.length-1;pl=cur();renderPanel();render()};
-    panel.querySelector('[data-shok]').onclick=()=>{const col=o.color(),ops=[];
-      for(const q of items){for(const P of segsOf(q))ops.push({t:'s',c:col,w:o.width(),p:P});
-        if(q.fill){const dy=q.k==='cone'?.05*q.s:(q.k==='triangle'||q.k==='rtri')?.2*q.s:0;ops.push({t:'f',x:Math.round(q.cx-dy*Math.sin(q.a)),y:Math.round(q.cy+dy*Math.cos(q.a)),c:col})}}
-      closeAll();o.commit(ops)};
+    panel.querySelector('[data-shok]').onclick=()=>{const ops=items.map(opsOf).flat();closeAll();o.commit(ops)};
     syncPanel()}
   function loc(e){const b=o.canvas.getBoundingClientRect();return [(e.clientX-b.left)/b.width*1000,(e.clientY-b.top)/b.height*1000]}
   function render(){if(!ov)return;const b=o.canvas.getBoundingClientRect(),w=o.wrap.getBoundingClientRect(),k=b.width/1000,X=x=>b.left-w.left+x*k,Y=y=>b.top-w.top+y*k;
     const col=o.color(),sw=Math.max(2,o.width()*k);let paths='',hs='',box='';
     items.forEach((it,n)=>{let d='';for(const P of segsOf(it))for(let i=0;i<P.length;i+=2)d+=(i?'L':'M')+X(P[i]).toFixed(1)+' '+Y(P[i+1]).toFixed(1);
-      paths+=`<path d="${d}" fill="${it.fill?col:'none'}" stroke="${col}" stroke-width="${sw}" stroke-linejoin="round" stroke-linecap="round" opacity="${n===sel?1:.85}"/>`});
+      paths+=`<path d="${d}" fill="${it.fill?col:'none'}" stroke="${col}" stroke-width="${Math.max(1.5,wOf(it)*k)}" stroke-linejoin="round" stroke-linecap="round" opacity="${n===sel?1:.85}"/>`});
     const it=cur();
     // no circles or handles: drag to move, hold it + a second finger to resize/turn, or use the panel
     ov.innerHTML=`<svg width="${w.width}" height="${w.height}">${box}${paths}${hs}</svg>
@@ -1893,7 +1896,7 @@ function makeShapeTool(o){ // o: {wrap, canvas, can(), commit(ops), btn}
 }
 // game board (only the drawer, during the turn)
 const gameShapes=makeShapeTool({wrap:$('bw'),canvas:cv,btn:document.querySelector('#drawDock [data-shape]'),can:()=>canDraw(),color:()=>color,width:()=>curW(),
-  commit:ops=>{if(!canDraw())return;for(const op of ops){const k=push(r(base()+'/board')).key;const v=op.t==='f'?{t:'f',x:op.x,y:op.y,c:op.c,n:M.turn.n}:{t:'s',c:op.c,w:op.w,n:M.turn.n,p:{0:op.p}};set(r(base()+'/board/'+k),v).catch(()=>{});putStroke(k,v)}}});
+  commit:ops=>{if(!canDraw())return;for(const op of ops){const k=push(r(base()+'/board')).key;const v=op.t==='f'?{t:'f',x:op.x,y:op.y,c:op.c,n:M.turn.n}:op.t==='g'?{t:'g',c:op.c,n:M.turn.n,p:{0:op.p}}:{t:'s',c:op.c,w:op.w,n:M.turn.n,p:{0:op.p}};set(r(base()+'/board/'+k),v).catch(()=>{});putStroke(k,v)}}});
 setInterval(()=>{if(gameShapes.isOpen()&&!canDraw())gameShapes.close()},1000);
 // drawing studio
 let shZ=null;
@@ -2000,7 +2003,7 @@ captureRecap=function(n){
   if(!recap||!M||!M.gid||!M.last||M.last.kind==='block')return;
   const l=M.last;(turnPics[M.gid]=turnPics[M.gid]||{})[n]={img:recap.img,word:l.word,drawer:l.drawer};
   if(l.drawer===me){
-    const st=[...strokes.keys()].sort().map(k=>{const s=strokes.get(k);return s.t==='f'?s:{t:'s',c:s.c,w:s.w,p:[s.p]}});
+    const st=[...strokes.keys()].sort().map(k=>{const s=strokes.get(k);return (s.t==='f'||s.t==='g')?s:{t:'s',c:s.c,w:s.w,p:[s.p]}});
     (myDraws[M.gid]=myDraws[M.gid]||[]).push({n,word:String(l.word||'').slice(0,40),img:smallImg(offC,320,0.72),strokes:st,pid:'',posted:false,draft:false});
   }
 };
@@ -2138,13 +2141,13 @@ async function replayPost(pid){
   cv.style.width=cv.style.height=sz+'px';cv.width=cv.height=Math.round(sz*d);const c=cv.getContext('2d');c.setTransform(d,0,0,d,0,0);
   img.hidden=true;cv.hidden=false;
   const off=document.createElement('canvas');off.width=off.height=OFF;const oc=off.getContext('2d',{willReadFrequently:true});oc.fillStyle='#fff';oc.fillRect(0,0,OFF,OFF);
-  const total=st.reduce((a,s)=>a+(s.t==='f'?6:Math.max(1,s.p.length/2)),0),per=Math.max(1,Math.ceil(total/(4000/16)));
+  const total=st.reduce((a,s)=>a+((s.t==='f'||s.t==='g')?6:Math.max(1,s.p.length/2)),0),per=Math.max(1,Math.ceil(total/(4000/16)));
   let i=0,j=0;
   (function step(){
     if(run!==rpRun)return;
     let budget=per;
     while(budget>0&&i<st.length){const s=st[i];
-      if(s.t==='f'){paintOp(oc,s);i++;budget-=6;continue}
+      if(s.t==='f'||s.t==='g'){paintOp(oc,s);i++;budget-=6;continue}
       const n=s.p.length/2;j=Math.min(n,j+budget);budget-=n;if(j>=n){paintOp(oc,s);i++;j=0}else break}
     c.drawImage(off,0,0,sz,sz);
     if(i<st.length&&j>0){const s=st[i];paintStroke(c,{...s,p:s.p.slice(0,j*2)},sz/1000)}
