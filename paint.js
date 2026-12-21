@@ -59,7 +59,7 @@ async function loadP(pid,fresh){
   if(!D.okPid(pid))return null;
   if(!fresh&&PC[pid])return PC[pid];
   let v=await once('posts/'+pid);if(v&&!(v.uid&&v.img))v=null; // half-saved / leftover entries are treated as gone
-  if(v){PC[pid]=v;D.postCache[pid]=v}else{delete PC[pid];if(D.me&&!fresh)get(r(`drafts/${D.me}/${pid}`)).then(x=>{if(x.exists())remove(r(`drafts/${D.me}/${pid}`)).catch(()=>{})}).catch(()=>{})}return v;
+  if(v){PC[pid]=v;D.postCache[pid]=v}else delete PC[pid]; // never removes anything from a Showroom: a failed read is not a missing paintingreturn v;
 }
 async function artistGlow(uid){
   if(ART[uid]!=null)return ART[uid];
@@ -80,6 +80,12 @@ function watchWall(){if(wallOff){try{wallOff()}catch(e){}}WALL={};if(!D.me)retur
   let sig='';wallOff=onValue(r('wall'),sn=>{const w=sn.val()||{},n={};for(const v of Object.values(w))if(v&&!v.arch&&D.okPid(v.pid))n[v.pid]=1;
     const ns=JSON.stringify(w),ch=ns!==sig;sig=ns;WALL=n;if(!first&&ch)ccRedraw();first=false},()=>{})} // new, removed or re-ordered wall paintings show live
 X.watchWall=watchWall;
+// put back any painting you own that is missing from your Showroom (1.14 could drop some when a read failed)
+async function restoreShowroom(){if(!D.me||D.isAdmin)return;
+  try{const [a,b,dr]=await Promise.all([get(query(r('posts'),orderByChild('own'),equalTo(D.me))),get(query(r('posts'),orderByChild('uid'),equalTo(D.me))),get(r('drafts/'+D.me))]);
+    const have=dr.val()||{},all={...(b.val()||{}),...(a.val()||{})},o={};
+    for(const [pid,p] of Object.entries(all)){if(!p||!D.okPid(pid)||have[pid]||p.st==='x')continue;const own=p.own||p.uid;if(own!==D.me)continue;o[`drafts/${D.me}/${pid}`]=+p.at||D.now()}
+    if(Object.keys(o).length)await update(r(),o)}catch(e){console.warn('restore',e)}}
 // tapping the badge explains it (and doesn't open the card underneath)
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('.wallb');if(!b)return;e.stopPropagation();e.preventDefault();
   popup(`<div class="mjpop-ic">⭐</div><h2>${esc(tx('On the Admin\'s wall','على جدار الأدمن'))}</h2><p class="mjsub">${esc(tx('The admin admired this painting so much that he hung it on his own wall. A true honour for the artist! 🎨','الأدمن عجبته هاللوحة جدًا، وعلّقها على جداره الخاص. شرف كبير للرسّام! 🎨'))}</p>`,[{t:tx('Nice!','حلو!'),pri:1}])},true);
@@ -823,7 +829,7 @@ X.openHof=openHof;
 /* ---------- My bids & sales ---------- */
 let mbTab='bids';
 async function openMyBids(tab){
-  if(tab)mbTab=tab;localStorage.setItem('dg_mbseen_'+D.me,String(D.now()));badge();
+  if(tab)mbTab=tab;markBidsSeen();
   const tabs=[['bids',tx('My bids','مزايداتي')],['offers',tx('Offers','العروض')],['selling',tx('Selling','أبيع')],['hist',tx('History','السجل')]];
   const el=page('myBidsPg','🔨 '+tx('My bids & sales','مزايداتي ومبيعاتي'),`<div class="mjtabs">${tabs.map(([k,n])=>`<button data-bt="${k}" class="${mbTab===k?'on':''}">${esc(n)}</button>`).join('')}</div><div class="grid1" data-bl>…</div>`);
   el.querySelectorAll('[data-bt]').forEach(b=>b.onclick=()=>openMyBids(b.dataset.bt));
@@ -885,10 +891,32 @@ function followBtns(){const ul=$('nlist');if(!ul||!D.notifs)return;const F=X.fol
     let b=li.querySelector('[data-fb]');if(!b){b=document.createElement('button');b.className='mini';b.dataset.fb=x.from;b.dataset.n=x.fromName||'';b.style.cssText='flex:none;min-height:32px;padding:0 10px;font-size:13px';const tm=li.querySelector('.tm');li.insertBefore(b,tm||null)}
     const on=!!F[x.from];b.textContent=on?'✓ '+tx('Following','أتابعه'):'+ '+tx('Follow back','تابعه');b.classList.toggle('pri',!on);b.disabled=on})}
 X.followBtns=followBtns;
+// live state of each bid notification: buttons only while the bid can still be answered
+const BST={},BW={};
+function bidWatch(nk,x){if(BW[nk])return;const st=BST[nk]={own:undefined,rd:undefined,b:undefined},offs=[];BW[nk]=offs;
+  const re=()=>requestAnimationFrame(bidBtns);
+  offs.push(onValue(r(`posts/${x.pid}/own`),s=>{st.own=s.val();re()},()=>{}));
+  offs.push(onValue(r(`posts/${x.pid}/uid`),s=>{st.uid=s.val();re()},()=>{}));
+  offs.push(onValue(r(`posts/${x.pid}/rd`),s=>{st.rd=s.val()|0;re()},()=>{}));
+  if(x.from)offs.push(onValue(r(`bids/${x.pid}/${x.from}`),s=>{st.b=s.val();re()},()=>{}))}
+function bidState(nk,x){const st=BST[nk];if(!st||st.own===undefined||st.rd===undefined||(x.from&&st.b===undefined))return 'wait';
+  const owner=st.own||st.uid;if(!owner)return 'gone';
+  if(owner!==D.me)return owner===x.from?'soldThem':'sold';
+  if(!x.from||!st.b||(st.b.rd|0)!==st.rd)return 'ended';
+  return 'live'}
 function bidBtns(){const ul=$('nlist');if(!ul||!D.notifs)return;let done={};try{done=JSON.parse(localStorage.getItem('dg_bidh')||'{}')}catch(e){}
-  ul.querySelectorAll('li[data-nk]').forEach(li=>{const nk=li.dataset.nk,x=D.notifs[nk];if(!x||x.type!=='bid'||!D.okPid(x.pid)||li.querySelector('[data-bk]'))return;
-    const w=document.createElement('span');w.style.cssText='display:flex;gap:6px;flex:none';const tm=li.querySelector('.tm');
-    if(done[nk]){w.innerHTML=`<span class="ltag">${esc(done[nk]==='k'?tx('✓ Kept','✓ أبقيتها'):tx('✕ Declined','✕ رفضتها'))}</span>`;w.dataset.bk=1}
+  ul.querySelectorAll('li[data-nk]').forEach(li=>{const nk=li.dataset.nk,x=D.notifs[nk];if(!x||x.type!=='bid'||!D.okPid(x.pid))return;
+    bidWatch(nk,x);const stt=bidState(nk,x);
+    const key=stt==='live'?(done[nk]==='k'?'kept':'live'):stt;
+    let w=li.querySelector('.bkw');if(w&&w.dataset.st===key)return;if(w)w.remove();
+    w=document.createElement('span');w.className='bkw';w.dataset.st=key;w.dataset.bk=1;w.style.cssText='display:flex;gap:6px;flex:none';const tm=li.querySelector('.tm');
+    const tag=t=>`<span class="ltag">${esc(t)}</span>`;
+    if(key==='wait')w.innerHTML='';
+    else if(key==='soldThem')w.innerHTML=tag(tx('✓ Sold to them','✓ انباعت له'));
+    else if(key==='sold')w.innerHTML=tag(tx('✓ Sold','✓ انباعت'));
+    else if(key==='gone')w.innerHTML=tag(tx('Painting gone','اللوحة راحت'));
+    else if(key==='ended')w.innerHTML=tag(done[nk]==='d'?tx('✕ Declined','✕ رفضتها'):tx('Bid ended','المزايدة خلصت'));
+    else if(key==='kept')w.innerHTML=tag(tx('✓ Kept','✓ أبقيتها'))+`<button class="mini pri" data-bk="a" data-nk="${esc(nk)}" style="min-height:32px;padding:0 10px;font-size:13px">✅ ${esc(tx('Accept','اقبل'))}</button>`;
     else w.innerHTML=`<button class="mini pri" data-bk="a" data-nk="${esc(nk)}" style="min-height:32px;padding:0 10px;font-size:13px">✅ ${esc(tx('Accept','اقبل'))}</button><button class="mini" data-bk="k" data-nk="${esc(nk)}" style="min-height:32px;padding:0 10px;font-size:13px">👍 ${esc(tx('Keep','خلّها'))}</button><button class="mini" data-bk="d" data-nk="${esc(nk)}" style="min-height:32px;padding:0 10px;font-size:13px">✕ ${esc(tx('Decline','ارفض'))}</button>`;
     li.insertBefore(w,tm||null)})}
 X.bidBtns=bidBtns;
@@ -900,7 +928,7 @@ X.bidBtns=bidBtns;
     if(b.dataset.bk==='d'){b.disabled=true;if(!await declineBid(x.pid,x.from)){b.disabled=false;return}}
     else D.toast('👍 '+tx('The bid stays and the painting shows in the Museum with it. You can accept it any time.','المزايدة باقية واللوحة تطلع بالمتحف معها. تقدر تقبلها بأي وقت.'));
     done[b.dataset.nk]=b.dataset.bk;try{localStorage.setItem('dg_bidh',JSON.stringify(done))}catch(_){}
-    const w=b.parentNode;w.innerHTML=`<span class="ltag">${esc(b.dataset.bk==='k'?tx('✓ Kept','✓ أبقيتها'):tx('✕ Declined','✕ رفضتها'))}</span>`},true)}}
+    const w=b.closest('.bkw');if(w)w.dataset.st='';bidBtns()},true)}}
 {const ul=$('nlist');if(ul){new MutationObserver(()=>requestAnimationFrame(()=>{markLong();followBtns()})).observe(ul,{childList:true});
   ul.addEventListener('click',async e=>{const b=e.target.closest('[data-fb]');if(!b)return;e.stopImmediatePropagation();e.preventDefault();if(b.disabled)return;b.disabled=true;await X.follow(b.dataset.fb,b.dataset.n);followBtns()},true);
   ul.addEventListener('click',e=>{ // tapping the name or picture in a notification opens that player's profile
@@ -913,11 +941,16 @@ X.bidBtns=bidBtns;
     const gl=x?GO[x.type]||(x.pid?['Open the painting','افتح اللوحة']:null):li.dataset.dm?['Open chat','افتح المحادثة']:null;
     const btns=[{t:tx('Close','إغلاق')}];if(gl)btns.unshift({t:ar()?gl[1]:gl[0],pri:1,fn:go});
     popup(`<div style="text-align:start;white-space:pre-wrap;line-height:1.5">${nm?nm.innerHTML:''}</div>`,btns)},true)}}
+// seen = the newest notification time too, so a phone clock running behind never keeps the badge on
+function markBidsSeen(){const m=Math.max(D.now(),...Object.values(NOT).map(x=>+(x&&x.at)||0));localStorage.setItem('dg_mbseen_'+D.me,String(m));badge()}
+X.markBidsSeen=markBidsSeen;
 function myNews(){const t=+localStorage.getItem('dg_mbseen_'+D.me)||0;return Object.values(NOT).filter(x=>x&&x.at>t&&['bid','outbid','sold','won','coll'].includes(x.type)).length}
 function badge(){
   const b=$('museBtn');if(!b)return;let el=b.querySelector('.mjb');if(!el){el=document.createElement('span');el.className='mjb dotn';el.style.cssText='position:absolute;top:6px;inset-inline-end:8px';b.style.position='relative';b.appendChild(el)}
   const n=myNews()+newInMuseum();el.hidden=!n;el.textContent=n>9?'9+':n;
   X.redBadges&&X.redBadges();
+  // keep the "My bids & sales" bar in the Museum up to date too
+  const nb=myNews();document.querySelectorAll('[data-mybids] > span:first-child').forEach(sp=>{let q=sp.querySelector('.mjbadge');if(!nb){q&&q.remove();return}if(!q){q=document.createElement('span');q.className='mjbadge';sp.appendChild(q)}q.textContent=nb})
 }
 let notOff=null;
 /* new paintings and new listings in the Museum since you last opened it (live) */
@@ -939,7 +972,7 @@ export function init(){
   setInterval(()=>{
     if(!D.acct){pFor='';return}
     if(pFor===D.me)return;pFor=D.me;
-    watchBids();watchNot();watchWall();X.adminBadge&&X.adminBadge();watchMuseumNew();ccWatch(D.me);
+    restoreShowroom();    watchBids();watchNot();watchWall();X.adminBadge&&X.adminBadge();watchMuseumNew();ccWatch(D.me);
     const cleanFavs=()=>{for(const pid of Object.keys(S.favs||{})){if(!D.okPid(pid))continue;get(r(`posts/${pid}/own`)).then(x=>{const o=x.val();if(x.exists()&&o!==D.me)remove(r(`users/${D.me}/favs/${pid}`)).catch(()=>{})}).catch(()=>{})}};
     onValue(r(`users/${D.me}/favs`),s=>{S.favs=s.val()||{};cleanFavs()},()=>{});
     onValue(r(`drafts/${D.me}`),()=>cleanFavs(),()=>{}); // a painting sold away -> out of my Favorites at once

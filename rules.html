@@ -345,7 +345,8 @@ textarea{width:100%;height:50vh;font:13px/1.4 ui-monospace,monospace;background:
         "spot",
         "real/u",
         "at",
-        "listedAt"
+        "listedAt",
+        "own"
       ],
       "$pid": {
         ".write": "auth != null &amp;&amp; (auth.token.email === 'u61646d696e@drawguess.app' || (!data.exists() &amp;&amp; newData.child('uid').val() === auth.uid) || (data.exists() &amp;&amp; (data.child('own').val() === auth.uid || (!data.child('own').exists() &amp;&amp; data.child('uid').val() === auth.uid))) || (data.exists() &amp;&amp; newData.exists() &amp;&amp; newData.child('own').val() === auth.uid &amp;&amp; (data.child('price').val() &gt; 0 || data.child('st').val() === 'c')))",
