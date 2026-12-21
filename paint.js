@@ -59,7 +59,8 @@ async function loadP(pid,fresh){
   if(!D.okPid(pid))return null;
   if(!fresh&&PC[pid])return PC[pid];
   let v=await once('posts/'+pid);if(v&&!(v.uid&&v.img))v=null; // half-saved / leftover entries are treated as gone
-  if(v){PC[pid]=v;D.postCache[pid]=v}else delete PC[pid]; // never removes anything from a Showroom: a failed read is not a missing paintingreturn v;
+  if(v){PC[pid]=v;D.postCache[pid]=v}else delete PC[pid]; // never removes anything from a Showroom: a failed read is not a missing painting
+  return v;
 }
 async function artistGlow(uid){
   if(ART[uid]!=null)return ART[uid];
