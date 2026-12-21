@@ -1727,8 +1727,10 @@ document.querySelectorAll('#artPg [data-at]').forEach(b=>b.addEventListener('cli
    board (drawer) and in the drawing studio. Uses the picked colour and brush size.
    ===================================================================== */
 const SHAPES=['circle','square','rsquare','rectangle','rrect','triangle','rtri','star','egg','cone','line'];
-const DIGITS=['d0','d1','d2','d3','d4','d5','d6','d7','d8','d9'];const isDigit=k=>/^d\d$/.test(k),noFill=k=>k==='line'||isDigit(k);
-const SH_NAME={en:{rsquare:'Round square',rrect:'Round rectangle',rtri:'Round triangle',d0:'0',d1:'1',d2:'2',d3:'3',d4:'4',d5:'5',d6:'6',d7:'7',d8:'8',d9:'9',circle:'Circle',square:'Square',rectangle:'Rectangle',triangle:'Triangle',star:'Star',egg:'Egg',cone:'Cone',line:'Line'},ar:{rsquare:'مربع مدوّر',rrect:'مستطيل مدوّر',rtri:'مثلث مدوّر',d0:'٠',d1:'١',d2:'٢',d3:'٣',d4:'٤',d5:'٥',d6:'٦',d7:'٧',d8:'٨',d9:'٩',circle:'دائرة',square:'مربع',rectangle:'مستطيل',triangle:'مثلث',star:'نجمة',egg:'بيضة',cone:'مخروط',line:'خط'}};
+const DIGITS=['d0','d1','d2','d3','d4','d5','d6','d7','d8','d9'];
+const LAT='ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map(c=>'g'+c),ARB='ابتثجحخدذرزسشصضطظعغفقكلمنهوي'.split('').map(c=>'g'+c);
+const isDigit=k=>/^d\d$/.test(k),isGlyph=k=>isDigit(k)||(typeof k==='string'&&k[0]==='g'&&k.length===2),noFill=k=>k==='line'||isGlyph(k);
+const SH_NAME={en:{...Object.fromEntries([...LAT,...ARB].map(k=>[k,k.slice(1)])),rsquare:'Round square',rrect:'Round rectangle',rtri:'Round triangle',d0:'0',d1:'1',d2:'2',d3:'3',d4:'4',d5:'5',d6:'6',d7:'7',d8:'8',d9:'9',circle:'Circle',square:'Square',rectangle:'Rectangle',triangle:'Triangle',star:'Star',egg:'Egg',cone:'Cone',line:'Line'},ar:{...Object.fromEntries([...LAT,...ARB].map(k=>[k,k.slice(1)])),rsquare:'مربع مدوّر',rrect:'مستطيل مدوّر',rtri:'مثلث مدوّر',d0:'٠',d1:'١',d2:'٢',d3:'٣',d4:'٤',d5:'٥',d6:'٦',d7:'٧',d8:'٨',d9:'٩',circle:'دائرة',square:'مربع',rectangle:'مستطيل',triangle:'مثلث',star:'نجمة',egg:'بيضة',cone:'مخروط',line:'خط'}};
 // numbers drawn as one smooth line each, in a box of -0.6..0.6 wide and -1..1 tall
 const DIGIT_PTS=(()=>{const arc=(cx,cy,rx,ry,a0,a1,n=14)=>{const o=[];for(let i=0;i<=n;i++){const a=a0+(a1-a0)*i/n;o.push(cx+rx*Math.cos(a),cy+ry*Math.sin(a))}return o},P=Math.PI;
   const six=[.42,-.88,.1,-1,...arc(0,.38,.5,.6,-P*.95,P*1.0,18).slice(0,0),-.3,-.85,-.5,-.45,-.55,.2,...arc(0,.45,.55,.55,P,P*3,20)];
@@ -1740,6 +1742,26 @@ const DIGIT_PTS=(()=>{const arc=(cx,cy,rx,ry,a0,a1,n=14)=>{const o=[];for(let i=
     d6:six,d7:[-.55,-1,.55,-1,-.12,1],
     d8:[...arc(0,-.52,.42,.48,P/2,P*2.5,18),...arc(0,.45,.52,.55,-P/2,P*1.5,20)],
     d9:six.map(v=>-v)}})();
+const GLYPHS=(()=>{const P=Math.PI,arc=(cx,cy,rx,ry,a0,a1,n=16)=>{const o=[];for(let i=0;i<=n;i++){const a=a0+(a1-a0)*i/n;o.push(cx+rx*Math.cos(a),cy+ry*Math.sin(a))}return o},dot=(x,y)=>arc(x,y,.07,.07,0,P*2,8);
+  const G={A:[[-.55,1,0,-1,.55,1,.36,.35,-.36,.35]],B:[[-.5,1,-.5,-1,.15,-1,...arc(.15,-.52,.33,.48,-P/2,P/2,10),-.5,-.04,.18,-.04,...arc(.18,.48,.37,.52,-P/2,P/2,10),-.5,1]],
+   C:[arc(0,0,.55,1,-P*.22,-P*1.78,22)],D:[[-.5,1,-.5,-1,-.1,-1,...arc(-.1,0,.6,1,-P/2,P/2,16),-.5,1]],E:[[.5,-1,-.5,-1,-.5,0,.3,0,-.5,0,-.5,1,.5,1]],F:[[.5,-1,-.5,-1,-.5,0,.3,0,-.5,0,-.5,1]],
+   G:[[...arc(0,0,.55,1,-P*.22,-P*2,22),.12,0]],H:[[-.5,-1,-.5,1,-.5,0,.5,0,.5,-1,.5,1]],I:[[-.3,-1,.3,-1,0,-1,0,1,-.3,1,.3,1]],J:[[.4,-1,.4,.45,...arc(0,.45,.4,.55,0,P,10)]],
+   K:[[-.5,-1,-.5,1,-.5,.15,.5,-1,-.1,-.3,.5,1]],L:[[-.5,-1,-.5,1,.5,1]],M:[[-.55,1,-.55,-1,0,.25,.55,-1,.55,1]],N:[[-.5,1,-.5,-1,.5,1,.5,-1]],O:[arc(0,0,.55,1,-P/2,P*1.5,28)],
+   P:[[-.5,1,-.5,-1,.15,-1,...arc(.15,-.5,.38,.5,-P/2,P/2,12),-.5,0]],Q:[[...arc(0,0,.55,1,P*.3,P*2.3,28),.6,1.05]],R:[[-.5,1,-.5,-1,.15,-1,...arc(.15,-.5,.38,.5,-P/2,P/2,12),-.5,0,.05,0,.5,1]],
+   S:[[...arc(0,-.5,.48,.5,-P*.15,-P*1.5,12),...arc(0,.5,.5,.5,-P/2,P*.85,12)]],T:[[-.55,-1,.55,-1,0,-1,0,1]],U:[[-.5,-1,-.5,.45,...arc(0,.45,.5,.55,P,0,12),.5,-1]],V:[[-.55,-1,0,1,.55,-1]],
+   W:[[-.6,-1,-.3,1,0,-.2,.3,1,.6,-1]],X:[[-.5,-1,.5,1,0,0,-.5,1,.5,-1]],Y:[[-.5,-1,0,0,.5,-1,0,0,0,1]],Z:[[-.5,-1,.5,-1,-.5,1,.5,1]]};
+  const boat=[.55,-.15,.5,.25,.3,.4,-.3,.4,-.5,.25,-.55,-.15],hah=[-.4,-.55,.4,-.7,-.35,-.1,-.5,.3,-.35,.8,0,.98,.4,.88],dal=[-.25,-.6,.3,.25,.35,.45,-.35,.45],ra=[.25,-.4,.2,.2,0,.6,-.4,.95],
+   sin=[.6,-.3,.6,0,.45,.1,.3,0,.3,-.2,.3,0,.15,.1,0,0,0,-.2,0,.05,-.05,.25,-.2,.55,-.45,.55,-.6,.3],sad=[-.05,.1,.2,-.25,.55,-.2,.55,.1,-.05,.1,-.1,.3,-.35,.5,-.55,.3],
+   tah=[-.5,.2,.45,.2,.5,-.05,.2,-.2,-.15,-.05,-.15,-1],ain=[.35,-.75,.05,-.95,-.25,-.75,-.15,-.45,.35,-.35,-.1,-.2,-.35,.2,-.3,.7,0,.95,.4,.9],
+   fa=[...arc(.3,-.2,.2,.2,0,P*2,12),.5,.15,.3,.3,-.4,.3,-.55,.05],qaf=[...arc(.25,-.25,.2,.2,0,P*2,12),.45,.3,.2,.75,-.25,.75,-.5,.45,-.5,.2],
+   waw=[...arc(.15,-.25,.22,.22,0,P*2,12),.37,.2,.1,.6,-.35,.85];
+  const A={'ا':[[.05,-1,0,1]],'ب':[boat,dot(0,.75)],'ت':[boat,dot(-.15,-.25),dot(.15,-.25)],'ث':[boat,dot(-.18,-.2),dot(.18,-.2),dot(0,-.5)],'ج':[hah,dot(0,.35)],'ح':[hah],'خ':[hah,dot(0,-.98)],
+   'د':[dal],'ذ':[dal,dot(-.2,-.88)],'ر':[ra],'ز':[ra,dot(.25,-.75)],'س':[sin],'ش':[sin,dot(.15,-.55),dot(.45,-.55),dot(.3,-.85)],'ص':[sad],'ض':[sad,dot(.25,-.55)],'ط':[tah],'ظ':[tah,dot(.25,-.55)],
+   'ع':[ain],'غ':[ain,dot(.05,-1.15)],'ف':[fa,dot(.3,-.65)],'ق':[qaf,dot(.12,-.72),dot(.38,-.72)],'ك':[[.35,-1,.35,.4,.2,.55,-.45,.55,-.55,.3],[-.1,-.2,.12,-.32,-.1,-.44]],
+   'ل':[[.3,-1,.3,.45,.1,.75,-.25,.75,-.45,.5,-.45,.25]],'م':[[...arc(.15,-.1,.22,.22,P,P*3,12),-.1,.95]],'ن':[[.5,-.25,.5,.25,.25,.6,-.25,.6,-.5,.25,-.5,-.25],dot(0,-.25)],
+   'ه':[arc(0,.1,.45,.5,0,P*2,20),arc(.05,.05,.12,.12,0,P*2,8)],'و':[waw],'ي':[[.45,-.45,.1,-.3,.25,0,.45,.2,.3,.45,-.15,.45,-.45,.2,-.45,0],dot(-.1,.8),dot(.2,.8)]};
+  const out={};for(const [c,v] of Object.entries(G))out['g'+c]=v;for(const [c,v] of Object.entries(A))out['g'+c]=v;return out})();
+function shapeSegs(k,cx,cy,s){if(isGlyph(k)&&!isDigit(k)){const S=GLYPHS[k]||[[0,-1,0,1]];return S.map(seg=>{const o=[];for(let i=0;i<seg.length;i+=2)o.push(Math.round(Math.max(0,Math.min(1000,cx+seg[i]*s))),Math.round(Math.max(0,Math.min(1000,cy+seg[i+1]*s))));return o})}return [shapePts(k,cx,cy,s)]}
 function shapePts(k,cx,cy,s,ex,ey){ // points in board units (0..1000)
   const P=[],add=(x,y)=>P.push(Math.round(Math.max(0,Math.min(1000,x))),Math.round(Math.max(0,Math.min(1000,y))));
   if(k==='line'){add(cx,cy);add(ex,ey);return P}
@@ -1760,7 +1782,7 @@ function shapePts(k,cx,cy,s,ex,ey){ // points in board units (0..1000)
   else if(k==='cone'){const by=cy+.75*s,rx=.65*s,ry=.2*s;add(cx-rx,by);for(let i=0;i<=40;i++){const a=Math.PI+i/40*Math.PI*2;add(cx+rx*Math.cos(a),by+ry*Math.sin(a))}add(cx,cy-s);add(cx+rx,by)}
   return P;
 }
-function shapeIcon(k){const P=k==='line'?[6,26,26,6]:shapePts(k,16,16,11);let d='';for(let i=0;i<P.length;i+=2)d+=(i?'L':'M')+P[i]+' '+P[i+1];
+function shapeIcon(k){const SG=k==='line'?[[6,26,26,6]]:shapeSegs(k,16,16,11);let d='';for(const P of SG)for(let i=0;i<P.length;i+=2)d+=(i?'L':'M')+P[i]+' '+P[i+1];
   return `<svg viewBox="0 0 32 32"><path d="${d}" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/></svg>`}
 function rotPts(P,cx,cy,a){if(!a)return P;const c=Math.cos(a),s=Math.sin(a),Q=[];for(let i=0;i<P.length;i+=2){const x=P[i]-cx,y=P[i+1]-cy;Q.push(Math.round(Math.max(0,Math.min(1000,cx+x*c-y*s))),Math.round(Math.max(0,Math.min(1000,cy+x*s+y*c))))}return Q}
 function makeShapeTool(o){ // o: {wrap, canvas, can(), commit(ops), btn}
@@ -1769,10 +1791,10 @@ function makeShapeTool(o){ // o: {wrap, canvas, can(), commit(ops), btn}
   let close=()=>{if(pick){pick.remove();pick=null}if(ov){ov.remove();ov=null}pl=null;o.btn&&o.btn.classList.remove('on')};
   function openPick(){if(!o.can())return;if(pick){close();return}if(ov){if(items.length){const keep=items.map(opsOf).flat();close();o.commit(keep)}else close()}o.btn&&o.btn.classList.add('on');
     pick=document.createElement('div');pick.className='shpick';
-    pick.innerHTML=`<div class="shtop"><span>⭐ ${esc(T('shapesT'))}</span><button type="button" data-shx>✕</button></div><div class="shscroll"><div class="shrow">${SHAPES.map(k=>`<button type="button" data-sh="${k}" class="${k===sh?'on':''}">${shapeIcon(k)}${esc(L()[k])}</button>`).join('')}</div><div class="shrow shnum">${DIGITS.map(k=>`<button type="button" data-sh="${k}" class="${k===sh?'on':''}">${shapeIcon(k)}${esc(L()[k])}</button>`).join('')}</div></div>
+    pick.innerHTML=`<div class="shtop"><span>⭐ ${esc(T('shapesT'))}</span><button type="button" data-shx>✕</button></div><div class="shscroll"><div class="shrow">${SHAPES.map(k=>`<button type="button" data-sh="${k}" class="${k===sh?'on':''}">${shapeIcon(k)}${esc(L()[k])}</button>`).join('')}</div><div class="shrow shnum">${DIGITS.map(k=>`<button type="button" data-sh="${k}" class="${k===sh?'on':''}">${shapeIcon(k)}${esc(L()[k])}</button>`).join('')}</div><div class="shrow shnum shlat">${LAT.map(k=>`<button type="button" data-sh="${k}" class="${k===sh?'on':''}">${shapeIcon(k)}${esc(L()[k])}</button>`).join('')}</div><div class="shrow shnum shar">${ARB.map(k=>`<button type="button" data-sh="${k}" class="${k===sh?'on':''}">${shapeIcon(k)}${esc(L()[k])}</button>`).join('')}</div></div>
       <div class="two"><button type="button" data-sf="0" class="${fill?'':'on'}">◯ ${esc(ui==='ar'?'إطار':'Outline')}</button><button type="button" data-sf="1" class="${fill?'on':''}">● ${esc(ui==='ar'?'معبّى':'Filled')}</button></div>
       <div class="shsz">${esc(ui==='ar'?'الحجم':'Size')}<input type="range" min="10" max="100" value="${size}" data-ss><span>${size}</span></div>`;
-    o.wrap.appendChild(pick);requestAnimationFrame(()=>{try{pick.scrollIntoView({block:'center'})}catch(e){}});
+    document.body.appendChild(pick); // a sheet at the bottom of the screen; its list scrolls inside it
     pick.querySelector('[data-shx]').onclick=close;
     pick.querySelectorAll('[data-sf]').forEach(b=>b.onclick=()=>{fill=b.dataset.sf==='1';pick.querySelectorAll('[data-sf]').forEach(x=>x.classList.toggle('on',x===b))});
     const ss=pick.querySelector('[data-ss]');ss.oninput=()=>{size=+ss.value;ss.nextElementSibling.textContent=size};
@@ -1784,7 +1806,8 @@ function makeShapeTool(o){ // o: {wrap, canvas, can(), commit(ops), btn}
   const ends=it=>[it.cx-it.s*Math.cos(it.a),it.cy-it.s*Math.sin(it.a),it.cx+it.s*Math.cos(it.a),it.cy+it.s*Math.sin(it.a)];
   const mirror=(P,it)=>{if(!it.fx&&!it.fy)return P;const Q=P.slice();for(let i=0;i<Q.length;i+=2){if(it.fx)Q[i]=2*it.cx-Q[i];if(it.fy)Q[i+1]=2*it.cy-Q[i+1]}return Q}; // flipped like a mirror
   const ptsOf=it=>{if(it.k==='line'){const e=ends(it);return shapePts('line',e[0],e[1],it.s,e[2],e[3])}return rotPts(mirror(shapePts(it.k,it.cx,it.cy,it.s),it),it.cx,it.cy,it.a)};
-  const opsOf=q=>{const col=o.color(),ops=[{t:'s',c:col,w:o.width(),p:ptsOf(q)}];if(q.fill){const dy=q.k==='cone'?.05*q.s:(q.k==='triangle'||q.k==='rtri')?.2*q.s:0;ops.push({t:'f',x:Math.round(q.cx-dy*Math.sin(q.a)),y:Math.round(q.cy+dy*Math.cos(q.a)),c:col});ops.push({t:'s',c:col,w:o.width()+4,p:ptsOf(q)})}return ops}; // filled: the fill, then the outline again a bit thicker so no pale ring is left
+  const segsOf=it=>it.k==='line'?[ptsOf(it)]:shapeSegs(it.k,it.cx,it.cy,it.s).map(P=>rotPts(mirror(P,it),it.cx,it.cy,it.a));
+  const opsOf=q=>{const col=o.color(),ops=segsOf(q).map(P=>({t:'s',c:col,w:o.width(),p:P}));if(q.fill){const dy=q.k==='cone'?.05*q.s:(q.k==='triangle'||q.k==='rtri')?.2*q.s:0;ops.push({t:'f',x:Math.round(q.cx-dy*Math.sin(q.a)),y:Math.round(q.cy+dy*Math.cos(q.a)),c:col});ops.push({t:'s',c:col,w:o.width()+4,p:ptsOf(q)})}return ops}; // filled: the fill, then the outline again a bit thicker so no pale ring is left
   const snapA=a=>{const st=Math.PI/4,n=Math.round(a/st);return Math.abs(a-n*st)<4*Math.PI/180?n*st:a};
   const clampIt=it=>{it.cx=Math.max(0,Math.min(1000,it.cx));it.cy=Math.max(0,Math.min(1000,it.cy));it.s=Math.max(15,Math.min(480,it.s))};
   const cur=()=>items[sel];
@@ -1815,7 +1838,9 @@ function makeShapeTool(o){ // o: {wrap, canvas, can(), commit(ops), btn}
       else if(drag.h==='r'){it.a=snapA(Math.atan2(y-it.cy,x-it.cx)+Math.PI/2)}
       else{const c=Math.cos(-it.a),sn=Math.sin(-it.a),u=(x-it.cx)*c-(y-it.cy)*sn,v=(x-it.cx)*sn+(y-it.cy)*c;it.s=Math.max(Math.abs(u),Math.abs(v))}
       clampIt(it);render();syncPanel()});
-    const up=e=>{ptr.delete(e.pointerId);scr.delete(e.pointerId);if(!ptr.size)firstOn=false;if(ptr.size<2){two=null;if(zm){zm=false;o.zoom.end&&o.zoom.end();render()}}if(!ptr.size)drag=null};ov.addEventListener('pointerup',up);ov.addEventListener('pointercancel',up);
+    const up=e=>{ptr.delete(e.pointerId);scr.delete(e.pointerId);if(!ptr.size)firstOn=false;
+      if(ptr.size===1&&two&&cur()){const [p]=[...ptr.values()],it=cur();drag={h:'move',x:p[0],y:p[1],cx:it.cx,cy:it.cy}} // one finger left after a pinch: it keeps moving the shape
+      if(ptr.size<2){two=null;if(zm){zm=false;o.zoom.end&&o.zoom.end();render()}}if(!ptr.size)drag=null};ov.addEventListener('pointerup',up);ov.addEventListener('pointercancel',up);
   }
   const deg=a=>{let d=Math.round(a*180/Math.PI)%360;if(d>180)d-=360;if(d<-180)d+=360;return d};
   function syncPanel(){if(!panel||!cur())return;const it=cur();const z=panel.querySelector('[data-pz]'),t=panel.querySelector('[data-pt]');
@@ -1847,14 +1872,14 @@ function makeShapeTool(o){ // o: {wrap, canvas, can(), commit(ops), btn}
     panel.querySelector('[data-pdup]').onclick=()=>{if(!it())return;const c={...it()};o.commit(opsOf(it()));items=[];const off=Math.max(50,c.s*1.4);c.cx+=off;c.cy+=off*.3;if(c.cx>970){c.cx-=off*2}if(c.cy>970)c.cy-=off*.6;clampIt(c);items=[c];sel=0;pl=c;renderPanel();render()}; // the old one is stuck on now, only the copy moves
     panel.querySelector('[data-shno]').onclick=()=>{items.splice(sel,1);if(!items.length){closeAll();return}sel=items.length-1;pl=cur();renderPanel();render()};
     panel.querySelector('[data-shok]').onclick=()=>{const col=o.color(),ops=[];
-      for(const q of items){ops.push({t:'s',c:col,w:o.width(),p:ptsOf(q)});
+      for(const q of items){for(const P of segsOf(q))ops.push({t:'s',c:col,w:o.width(),p:P});
         if(q.fill){const dy=q.k==='cone'?.05*q.s:(q.k==='triangle'||q.k==='rtri')?.2*q.s:0;ops.push({t:'f',x:Math.round(q.cx-dy*Math.sin(q.a)),y:Math.round(q.cy+dy*Math.cos(q.a)),c:col})}}
       closeAll();o.commit(ops)};
     syncPanel()}
   function loc(e){const b=o.canvas.getBoundingClientRect();return [(e.clientX-b.left)/b.width*1000,(e.clientY-b.top)/b.height*1000]}
   function render(){if(!ov)return;const b=o.canvas.getBoundingClientRect(),w=o.wrap.getBoundingClientRect(),k=b.width/1000,X=x=>b.left-w.left+x*k,Y=y=>b.top-w.top+y*k;
     const col=o.color(),sw=Math.max(2,o.width()*k);let paths='',hs='',box='';
-    items.forEach((it,n)=>{const P=ptsOf(it);let d='';for(let i=0;i<P.length;i+=2)d+=(i?'L':'M')+X(P[i]).toFixed(1)+' '+Y(P[i+1]).toFixed(1);
+    items.forEach((it,n)=>{let d='';for(const P of segsOf(it))for(let i=0;i<P.length;i+=2)d+=(i?'L':'M')+X(P[i]).toFixed(1)+' '+Y(P[i+1]).toFixed(1);
       paths+=`<path d="${d}" fill="${it.fill?col:'none'}" stroke="${col}" stroke-width="${sw}" stroke-linejoin="round" stroke-linecap="round" opacity="${n===sel?1:.85}"/>`});
     const it=cur();
     // no circles or handles: drag to move, hold it + a second finger to resize/turn, or use the panel
