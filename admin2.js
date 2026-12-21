@@ -37,10 +37,20 @@ async function openAdmin(){
     ({ov:()=>D.adminOpenOld('ov'),in:openInbox,pl:()=>openPlayers(),mod:openMod,eco:openEco,ann:openAnn,gift:openGiftAll,muse:openMuseTools,wall:openWall,words:openWords,events:openEvents,log:openLog})[k]()});
 }
 X.openAdmin=openAdmin;
+// live red badge on the Admin button: new reports and suggestions (direct messages already badge the Messages tile)
+let admOff=[],ADM={rp:{},sg:{}};
+function admCount(){const seen=+localStorage.getItem('dg_adm_seen')||0;
+  return Object.values(ADM.rp).filter(x=>x&&(+x.at||0)>seen).length+Object.values(ADM.sg).filter(x=>x&&(+x.at||0)>seen&&!x.reply).length}
+function admPaint(){const n=admCount(),b=document.getElementById('adminBtn');if(b){const d=b.querySelector('.dotn');if(d){d.hidden=!n;d.textContent=n>99?'99+':n}}
+  const t=document.querySelector('#admPg2 [data-at="in"]');if(t){let i=t.querySelector('.nb');if(n&&!i){i=document.createElement('i');i.className='nb';t.appendChild(i)}if(i){i.hidden=!n;i.textContent=n>99?'99+':n}}}
+X.adminBadge=function(){admOff.forEach(f=>{try{f()}catch(e){}});admOff=[];ADM={rp:{},sg:{}};admPaint();if(!D.isAdmin)return;
+  admOff.push(onValue(r('reports'),x=>{ADM.rp=x.val()||{};admPaint()},()=>{}));
+  admOff.push(onValue(r('suggestions'),x=>{ADM.sg=x.val()||{};admPaint()},()=>{}))};
+X.adminBadgePaint=admPaint;
 
 /* ---------- reports & suggestions (with types and replies) ---------- */
 async function openInbox(){
-  localStorage.setItem('dg_adm_seen',String(D.now()));
+  localStorage.setItem('dg_adm_seen',String(D.now()));setTimeout(admPaint,0);
   const [rs,ss]=await Promise.all([get(r('reports')),get(r('suggestions'))]);
   const R=Object.entries(rs.val()||{}).sort((a,b)=>(+b[1].at||0)-(+a[1].at||0)),SG=Object.entries(ss.val()||{}).sort((a,b)=>(+b[1].at||0)-(+a[1].at||0));
   const ty={idea:'💡 '+tx('Idea','فكرة'),cat:'🗂️ '+tx('New category','فئة جديدة'),bug:'🐞 '+tx('Bug','مشكلة'),other:'💬 '+tx('Other','شي ثاني')};

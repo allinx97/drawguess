@@ -939,7 +939,7 @@ export function init(){
   setInterval(()=>{
     if(!D.acct){pFor='';return}
     if(pFor===D.me)return;pFor=D.me;
-    watchBids();watchNot();watchWall();watchMuseumNew();ccWatch(D.me);
+    watchBids();watchNot();watchWall();X.adminBadge&&X.adminBadge();watchMuseumNew();ccWatch(D.me);
     const cleanFavs=()=>{for(const pid of Object.keys(S.favs||{})){if(!D.okPid(pid))continue;get(r(`posts/${pid}/own`)).then(x=>{const o=x.val();if(x.exists()&&o!==D.me)remove(r(`users/${D.me}/favs/${pid}`)).catch(()=>{})}).catch(()=>{})}};
     onValue(r(`users/${D.me}/favs`),s=>{S.favs=s.val()||{};cleanFavs()},()=>{});
     onValue(r(`drafts/${D.me}`),()=>cleanFavs(),()=>{}); // a painting sold away -> out of my Favorites at once

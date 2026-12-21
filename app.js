@@ -1,8 +1,8 @@
 // Draw & Guess / ارسم وخمّن — Firebase version (part 2: friends, messages, levels, leaderboard, admin)
 // Firebase project settings live in config.js. Word lists live in words.js.
 import config from './config.js?v=11';
-import {GROUPS,CATEGORIES,ROOM_SETTINGS,WORDS as RAW} from './words.js?v=24';
-import * as W from './words.js?v=24';
+import {GROUPS,CATEGORIES,ROOM_SETTINGS,WORDS as RAW} from './words.js?v=25';
+import * as W from './words.js?v=25';
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
 import {getAuth,initializeAuth,indexedDBLocalPersistence,browserLocalPersistence,browserSessionPersistence,inMemoryPersistence,onAuthStateChanged,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut,deleteUser} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
 import {getDatabase,ref,get,set,update,remove,push,onValue,onChildAdded,onChildChanged,onChildRemoved,onDisconnect,serverTimestamp,query,orderByChild,startAt,endAt,equalTo,limitToFirst,limitToLast,runTransaction,increment,orderByValue,goOffline,goOnline} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js';
@@ -111,7 +111,7 @@ const blockedBy={},blUnsub={},appliedVotes=new Set(),popShown=new Set();
 const clean=o=>JSON.parse(JSON.stringify(o));
 const arr=v=>Array.isArray(v)?v.filter(x=>x!=null):v&&typeof v==='object'?Object.keys(v).sort((a,b)=>a-b).map(k=>v[k]):[];
 
-function applyLang(){
+function applyLang(){try{window.DGX&&DGX.homeVer&&setTimeout(DGX.homeVer,0)}catch(e){}
   const h=document.documentElement;h.lang=ui;h.dir=ui==='ar'?'rtl':'ltr';
   document.querySelectorAll('[data-t]').forEach(e=>e.textContent=T(e.dataset.t));
   document.querySelectorAll('[data-ph]').forEach(e=>e.placeholder=T(e.dataset.ph));
@@ -1673,14 +1673,15 @@ function artDraw(){actx.imageSmoothingEnabled=true;actx.drawImage(artBase,0,0,aS
 function apt(e){const b=acv.getBoundingClientRect();return [Math.max(0,Math.min(1000,Math.round((e.clientX-b.left)/b.width*1000))),Math.max(0,Math.min(1000,Math.round((e.clientY-b.top)/b.height*1000)))]}
 /* zoom: pinch with two fingers (or the + / − buttons) to draw small details; one finger draws */
 let aZ=1,aTx=0,aTy=0,aPts=new Map(),aPinch=null;
-function aZoomApply(){if(aZ<=1.001){aZ=1;aTx=0;aTy=0}const s0=aS;aTx=Math.min(0,Math.max(s0*(1-aZ),aTx));aTy=Math.min(0,Math.max(s0*(1-aZ),aTy));
+const ZMIN=.5,ZMAX=6;
+function aZoomApply(){aZ=Math.max(ZMIN,Math.min(ZMAX,aZ));if(Math.abs(aZ-1)<.03){aZ=1;aTx=0;aTy=0}const s0=aS;if(aZ<1){aTx=aTy=s0*(1-aZ)/2}else{aTx=Math.min(0,Math.max(s0*(1-aZ),aTx));aTy=Math.min(0,Math.max(s0*(1-aZ),aTy))}
   acv.style.transformOrigin='0 0';acv.style.transform=aZ===1?'':`translate(${aTx}px,${aTy}px) scale(${aZ})`;
-  const zl=$('azlvl');if(zl)zl.textContent=Math.round(aZ*100)+'%';const fb=$('abw').querySelector('.azfit');if(fb){fb.hidden=aZ===1;const ft=fb.querySelector('.azft');if(ft)ft.textContent=ui==='ar'?'اللوحة كاملة':'Full view'}const pv=$('abw').querySelector('.exprev');if(pv)pv.style.visibility=aZ>1?'hidden':''}
+  const zl=$('azlvl');if(zl)zl.textContent=Math.round(aZ*100)+'%';const fb=document.querySelector('.azbar .azfit');if(fb){fb.hidden=aZ===1;const ft=fb.querySelector('.azft');if(ft)ft.textContent=ui==='ar'?'اللوحة كاملة':'Full view'}const pv=$('abw').querySelector('.exprev');if(pv)pv.style.visibility=aZ>1?'hidden':''}
 function aZoomBy(f,cx,cy){const b=acv.getBoundingClientRect(),L=b.left-aTx,T=b.top-aTy;if(cx==null){cx=L+aS/2;cy=T+aS/2}
-  const ux=(cx-L-aTx)/aZ,uy=(cy-T-aTy)/aZ;aZ=Math.max(1,Math.min(3,aZ*f));aTx=cx-L-aZ*ux;aTy=cy-T-aZ*uy;aZoomApply()}
+  const ux=(cx-L-aTx)/aZ,uy=(cy-T-aTy)/aZ;aZ=Math.max(ZMIN,Math.min(ZMAX,aZ*f));aTx=cx-L-aZ*ux;aTy=cy-T-aZ*uy;aZoomApply()}
 function aZoomReset(){aZ=1;aTx=0;aTy=0;aZoomApply()}
 {const zb=document.createElement('div');zb.className='azbar';zb.innerHTML='<button type="button" data-az="out" aria-label="Zoom out">−</button><span id="azlvl">100%</span><button type="button" data-az="in" aria-label="Zoom in">+</button><button type="button" class="azfit" data-az="fit" hidden>⤢ <b class="azft">Full view</b></button>';
-  $('abw').appendChild(zb);zb.addEventListener('click',e=>{const b=e.target.closest('[data-az]');if(!b)return;const k=b.dataset.az;if(k==='in')aZoomBy(1.5);else if(k==='out')aZoomBy(1/1.5);else aZoomReset()});}
+  $('abw').after(zb);zb.addEventListener('click',e=>{const b=e.target.closest('[data-az]');if(!b)return;const k=b.dataset.az;if(k==='in')aZoomBy(1.5);else if(k==='out')aZoomBy(1/1.5);else aZoomReset()});}
 acv.addEventListener('pointerdown',e=>{aPts.set(e.pointerId,[e.clientX,e.clientY]);
   if(aPts.size>=2){ // second finger: stop drawing, start pinch
     e.preventDefault();aCur=null;artDraw();const [a,b]=[...aPts.values()];const r=acv.getBoundingClientRect();
@@ -1689,7 +1690,7 @@ acv.addEventListener('pointerdown',e=>{aPts.set(e.pointerId,[e.clientX,e.clientY
 },true);
 acv.addEventListener('pointermove',e=>{if(!aPts.has(e.pointerId))return;aPts.set(e.pointerId,[e.clientX,e.clientY]);
   if(aPinch&&aPts.size>=2){e.preventDefault();e.stopImmediatePropagation();const [a,b]=[...aPts.values()];const d=Math.hypot(a[0]-b[0],a[1]-b[1])||1,mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2;
-    aZ=Math.max(1,Math.min(3,aPinch.z*d/aPinch.d));aTx=mx-aPinch.L-aZ*aPinch.ux;aTy=my-aPinch.T-aZ*aPinch.uy;aZoomApply()}
+    aZ=Math.max(ZMIN,Math.min(ZMAX,aPinch.z*d/aPinch.d));aTx=mx-aPinch.L-aZ*aPinch.ux;aTy=my-aPinch.T-aZ*aPinch.uy;aZoomApply()}
 },true);
 const aUp=e=>{aPts.delete(e.pointerId);if(aPts.size<2&&aPinch){aPinch=null;aCur=null;if(!aPts.size)aWaitAll=false;else aWaitAll=true}if(!aPts.size)aWaitAll=false};
 let aWaitAll=false;
@@ -1725,8 +1726,20 @@ document.querySelectorAll('#artPg [data-at]').forEach(b=>b.addEventListener('cli
    (a line: pull either end), then ✓ to stick it on the painting. Works on the game
    board (drawer) and in the drawing studio. Uses the picked colour and brush size.
    ===================================================================== */
-const SHAPES=['circle','square','rectangle','triangle','star','egg','cone','line'];
-const SH_NAME={en:{circle:'Circle',square:'Square',rectangle:'Rectangle',triangle:'Triangle',star:'Star',egg:'Egg',cone:'Cone',line:'Line'},ar:{circle:'دائرة',square:'مربع',rectangle:'مستطيل',triangle:'مثلث',star:'نجمة',egg:'بيضة',cone:'مخروط',line:'خط'}};
+const SHAPES=['circle','square','rsquare','rectangle','rrect','triangle','rtri','star','egg','cone','line'];
+const DIGITS=['d0','d1','d2','d3','d4','d5','d6','d7','d8','d9'];const isDigit=k=>/^d\d$/.test(k),noFill=k=>k==='line'||isDigit(k);
+const SH_NAME={en:{rsquare:'Round square',rrect:'Round rectangle',rtri:'Round triangle',d0:'0',d1:'1',d2:'2',d3:'3',d4:'4',d5:'5',d6:'6',d7:'7',d8:'8',d9:'9',circle:'Circle',square:'Square',rectangle:'Rectangle',triangle:'Triangle',star:'Star',egg:'Egg',cone:'Cone',line:'Line'},ar:{rsquare:'مربع مدوّر',rrect:'مستطيل مدوّر',rtri:'مثلث مدوّر',d0:'٠',d1:'١',d2:'٢',d3:'٣',d4:'٤',d5:'٥',d6:'٦',d7:'٧',d8:'٨',d9:'٩',circle:'دائرة',square:'مربع',rectangle:'مستطيل',triangle:'مثلث',star:'نجمة',egg:'بيضة',cone:'مخروط',line:'خط'}};
+// numbers drawn as one smooth line each, in a box of -0.6..0.6 wide and -1..1 tall
+const DIGIT_PTS=(()=>{const arc=(cx,cy,rx,ry,a0,a1,n=14)=>{const o=[];for(let i=0;i<=n;i++){const a=a0+(a1-a0)*i/n;o.push(cx+rx*Math.cos(a),cy+ry*Math.sin(a))}return o},P=Math.PI;
+  const six=[.42,-.88,.1,-1,...arc(0,.38,.5,.6,-P*.95,P*1.0,18).slice(0,0),-.3,-.85,-.5,-.45,-.55,.2,...arc(0,.45,.55,.55,P,P*3,20)];
+  return {d0:arc(0,0,.52,1,-P/2,P*1.5,32),d1:[-.3,-.6,.08,-1,.08,1],
+    d2:[...arc(0,-.45,.5,.55,P*1.05,P*2.15,12),-.5,1,.55,1],
+    d3:[...arc(0,-.5,.45,.5,P*1.15,P*2.5,12),...arc(0,.48,.52,.52,-P/2,P*.85,12)],
+    d4:[.3,1,.3,-1,-.58,.38,.6,.38],
+    d5:[.5,-1,-.38,-1,-.48,-.1,...arc(0,.42,.55,.58,-P*.8,P*.85,14)],
+    d6:six,d7:[-.55,-1,.55,-1,-.12,1],
+    d8:[...arc(0,-.52,.42,.48,P/2,P*2.5,18),...arc(0,.45,.52,.55,-P/2,P*1.5,20)],
+    d9:six.map(v=>-v)}})();
 function shapePts(k,cx,cy,s,ex,ey){ // points in board units (0..1000)
   const P=[],add=(x,y)=>P.push(Math.round(Math.max(0,Math.min(1000,x))),Math.round(Math.max(0,Math.min(1000,y))));
   if(k==='line'){add(cx,cy);add(ex,ey);return P}
@@ -1736,6 +1749,14 @@ function shapePts(k,cx,cy,s,ex,ey){ // points in board units (0..1000)
   else if(k==='triangle'){[[0,-1],[1,.8],[-1,.8],[0,-1]].forEach(([a,b])=>add(cx+a*s,cy+b*s))}
   else if(k==='star'){for(let i=0;i<=10;i++){const r=i%2?s*.45:s,a=-Math.PI/2+i*Math.PI/5;add(cx+r*Math.cos(a),cy+r*Math.sin(a))}}
   else if(k==='egg'){for(let i=0;i<=48;i++){const t=i/48*Math.PI*2;add(cx+.74*s*Math.sin(t)*(1-.16*Math.cos(t)),cy-s*Math.cos(t))}}
+  else if(k==='rsquare'||k==='rrect'||k==='rtri'){ // soft corners: each corner is a small arc
+    const C=k==='rsquare'?[[-1,-1],[1,-1],[1,1],[-1,1]]:k==='rrect'?[[-1,-.6],[1,-.6],[1,.6],[-1,.6]]:[[0,-1],[1,.8],[-1,.8]];
+    const r=(k==='rtri'?.28:.3)*s,V=C.map(([a,b])=>[cx+a*s,cy+b*s]),n=V.length,out=[];
+    for(let i=0;i<n;i++){const p=V[i],a=V[(i+n-1)%n],b=V[(i+1)%n];const ua=[a[0]-p[0],a[1]-p[1]],ub=[b[0]-p[0],b[1]-p[1]],la=Math.hypot(...ua),lb=Math.hypot(...ub);
+      const p1=[p[0]+ua[0]/la*r,p[1]+ua[1]/la*r],p2=[p[0]+ub[0]/lb*r,p[1]+ub[1]/lb*r];
+      for(let t=0;t<=8;t++){const u=t/8,x=(1-u)*(1-u)*p1[0]+2*(1-u)*u*p[0]+u*u*p2[0],y=(1-u)*(1-u)*p1[1]+2*(1-u)*u*p[1]+u*u*p2[1];out.push([x,y])}}
+    out.push(out[0]);out.forEach(([x,y])=>add(x,y))}
+  else if(isDigit(k)){const D=DIGIT_PTS[k];for(let i=0;i<D.length;i+=2)add(cx+D[i]*s,cy+D[i+1]*s)}
   else if(k==='cone'){const by=cy+.75*s,rx=.65*s,ry=.2*s;add(cx-rx,by);for(let i=0;i<=40;i++){const a=Math.PI+i/40*Math.PI*2;add(cx+rx*Math.cos(a),by+ry*Math.sin(a))}add(cx,cy-s);add(cx+rx,by)}
   return P;
 }
@@ -1746,68 +1767,88 @@ function makeShapeTool(o){ // o: {wrap, canvas, can(), commit(ops), btn}
   let sh='star',fill=false,size=45,pl=null,pick=null,ov=null;
   const L=()=>SH_NAME[ui==='ar'?'ar':'en'];
   let close=()=>{if(pick){pick.remove();pick=null}if(ov){ov.remove();ov=null}pl=null;o.btn&&o.btn.classList.remove('on')};
-  function openPick(){if(!o.can())return;if(pick||ov){close();return}o.btn&&o.btn.classList.add('on');
+  function openPick(){if(!o.can())return;if(pick){close();return}if(ov){if(items.length){const keep=items.map(opsOf).flat();close();o.commit(keep)}else close()}o.btn&&o.btn.classList.add('on');
     pick=document.createElement('div');pick.className='shpick';
-    pick.innerHTML=`<div class="shtop"><span>⭐ ${esc(T('shapesT'))}</span><button type="button" data-shx>✕</button></div><div class="shrow">${SHAPES.map(k=>`<button type="button" data-sh="${k}" class="${k===sh?'on':''}">${shapeIcon(k)}${esc(L()[k])}</button>`).join('')}</div>
+    pick.innerHTML=`<div class="shtop"><span>⭐ ${esc(T('shapesT'))}</span><button type="button" data-shx>✕</button></div><div class="shscroll"><div class="shrow">${SHAPES.map(k=>`<button type="button" data-sh="${k}" class="${k===sh?'on':''}">${shapeIcon(k)}${esc(L()[k])}</button>`).join('')}</div><div class="shrow shnum">${DIGITS.map(k=>`<button type="button" data-sh="${k}" class="${k===sh?'on':''}">${shapeIcon(k)}${esc(L()[k])}</button>`).join('')}</div></div>
       <div class="two"><button type="button" data-sf="0" class="${fill?'':'on'}">◯ ${esc(ui==='ar'?'إطار':'Outline')}</button><button type="button" data-sf="1" class="${fill?'on':''}">● ${esc(ui==='ar'?'معبّى':'Filled')}</button></div>
       <div class="shsz">${esc(ui==='ar'?'الحجم':'Size')}<input type="range" min="10" max="100" value="${size}" data-ss><span>${size}</span></div>`;
-    o.wrap.appendChild(pick);
+    o.wrap.appendChild(pick);requestAnimationFrame(()=>{try{pick.scrollIntoView({block:'center'})}catch(e){}});
     pick.querySelector('[data-shx]').onclick=close;
     pick.querySelectorAll('[data-sf]').forEach(b=>b.onclick=()=>{fill=b.dataset.sf==='1';pick.querySelectorAll('[data-sf]').forEach(x=>x.classList.toggle('on',x===b))});
     const ss=pick.querySelector('[data-ss]');ss.oninput=()=>{size=+ss.value;ss.nextElementSibling.textContent=size};
     pick.querySelectorAll('[data-sh]').forEach(b=>b.onclick=()=>{sh=b.dataset.sh;place()});
   }
   // ---- placing: several shapes (Duplicate), one picked at a time ----
-  let items=[],sel=-1,panel=null;
+  let items=[],sel=-1,panel=null,mvOpen=false;
   const AR=()=>ui==='ar';
   const ends=it=>[it.cx-it.s*Math.cos(it.a),it.cy-it.s*Math.sin(it.a),it.cx+it.s*Math.cos(it.a),it.cy+it.s*Math.sin(it.a)];
-  const ptsOf=it=>{if(it.k==='line'){const e=ends(it);return shapePts('line',e[0],e[1],it.s,e[2],e[3])}return rotPts(shapePts(it.k,it.cx,it.cy,it.s),it.cx,it.cy,it.a)};
+  const mirror=(P,it)=>{if(!it.fx&&!it.fy)return P;const Q=P.slice();for(let i=0;i<Q.length;i+=2){if(it.fx)Q[i]=2*it.cx-Q[i];if(it.fy)Q[i+1]=2*it.cy-Q[i+1]}return Q}; // flipped like a mirror
+  const ptsOf=it=>{if(it.k==='line'){const e=ends(it);return shapePts('line',e[0],e[1],it.s,e[2],e[3])}return rotPts(mirror(shapePts(it.k,it.cx,it.cy,it.s),it),it.cx,it.cy,it.a)};
+  const opsOf=q=>{const col=o.color(),ops=[{t:'s',c:col,w:o.width(),p:ptsOf(q)}];if(q.fill){const dy=q.k==='cone'?.05*q.s:(q.k==='triangle'||q.k==='rtri')?.2*q.s:0;ops.push({t:'f',x:Math.round(q.cx-dy*Math.sin(q.a)),y:Math.round(q.cy+dy*Math.cos(q.a)),c:col});ops.push({t:'s',c:col,w:o.width()+4,p:ptsOf(q)})}return ops}; // filled: the fill, then the outline again a bit thicker so no pale ring is left
+  const snapA=a=>{const st=Math.PI/4,n=Math.round(a/st);return Math.abs(a-n*st)<4*Math.PI/180?n*st:a};
   const clampIt=it=>{it.cx=Math.max(0,Math.min(1000,it.cx));it.cy=Math.max(0,Math.min(1000,it.cy));it.s=Math.max(15,Math.min(480,it.s))};
   const cur=()=>items[sel];
-  const closeAll=()=>{items=[];sel=-1;if(panel){panel.remove();panel=null}close()};
+  const closeAll=()=>{items=[];sel=-1;mvOpen=false;if(panel){panel.remove();panel=null}close()};
   function place(){
     if(pick){pick.remove();pick=null}
-    pl={k:sh,cx:500,cy:500,s:sh==='line'?size*3:size*4,a:0,fill:fill&&sh!=='line'};items=[pl];sel=0;
+    const v=o.view?o.view():null,zz=v&&v.z>1?v.z:1; // zoomed in: put the shape where you're looking, at the same size on screen
+    pl={k:sh,cx:v?v.cx:500,cy:v?v.cy:500,s:(sh==='line'?size*3:size*4)/zz,a:0,fill:fill&&!noFill(sh)};clampIt(pl);items=[pl];sel=0;
     ov=document.createElement('div');ov.className='shov';o.wrap.appendChild(ov);
     panel=document.createElement('div');panel.className='shpanel';document.body.appendChild(panel);
     renderPanel();render();
-    const ptr=new Map();let drag=null,two=null;
+    const ptr=new Map(),scr=new Map();let drag=null,two=null,zm=false,firstOn=false;
     const hit=(x,y)=>{let best=-1,bd=1e9;items.forEach((it,n)=>{let d;if(it.k==='line'){const e=ends(it),vx=e[2]-e[0],vy=e[3]-e[1],t=Math.max(0,Math.min(1,((x-e[0])*vx+(y-e[1])*vy)/(vx*vx+vy*vy||1)));d=Math.hypot(x-e[0]-vx*t,y-e[1]-vy*t)-40}else d=Math.hypot(x-it.cx,y-it.cy)-it.s*1.1;if(n===sel)d-=30;if(d<0&&d<bd){bd=d;best=n}});return best};
     ov.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;e.preventDefault();ptr.set(e.pointerId,loc(e));try{ov.setPointerCapture(e.pointerId)}catch(_){}
+      scr.set(e.pointerId,[e.clientX,e.clientY]);
+      if(ptr.size===2&&o.zoom){const [p1,p2]=[...ptr.values()],h1=hit(p1[0],p1[1]),h2=hit(p2[0],p2[1]);
+        if(!(cur()&&(firstOn||h1===sel||h2===sel))){zm=true;drag=null;two=null;o.zoom.start([...scr.values()]);return}} // two fingers off the shape = zoom the board
       if(ptr.size===2&&cur()){const [p1,p2]=[...ptr.values()];two={d:Math.hypot(p2[0]-p1[0],p2[1]-p1[1])||1,ang:Math.atan2(p2[1]-p1[1],p2[0]-p1[0]),s:cur().s,a:cur().a};drag=null;return}
       const [x,y]=loc(e),h=e.target.dataset&&e.target.dataset.h;
+      if(ptr.size===1){firstOn=!!h||hit(x,y)>=0} // first finger on a shape: a second finger anywhere resizes and turns it
       if(!h){const n=hit(x,y);if(n>=0&&n!==sel){sel=n;pl=cur();renderPanel()}}
       if(!cur())return;const it=cur();drag={h:h||'move',x,y,cx:it.cx,cy:it.cy}});
-    ov.addEventListener('pointermove',e=>{if(!ptr.has(e.pointerId))return;e.preventDefault();ptr.set(e.pointerId,loc(e));const it=cur();if(!it)return;
-      if(two&&ptr.size>=2){const [p1,p2]=[...ptr.values()],d=Math.hypot(p2[0]-p1[0],p2[1]-p1[1])||1,ang=Math.atan2(p2[1]-p1[1],p2[0]-p1[0]);it.s=two.s*d/two.d;it.a=two.a+(ang-two.ang);clampIt(it);render();syncPanel();return}
+    ov.addEventListener('pointermove',e=>{if(!ptr.has(e.pointerId))return;e.preventDefault();scr.set(e.pointerId,[e.clientX,e.clientY]);if(zm){if(scr.size>=2){o.zoom.move([...scr.values()]);render()}return}ptr.set(e.pointerId,loc(e));const it=cur();if(!it)return;
+      if(two&&ptr.size>=2){const [p1,p2]=[...ptr.values()],d=Math.hypot(p2[0]-p1[0],p2[1]-p1[1])||1,ang=Math.atan2(p2[1]-p1[1],p2[0]-p1[0]);it.s=two.s*d/two.d;it.a=snapA(two.a+(ang-two.ang));clampIt(it);render();syncPanel();return}
       if(!drag)return;const [x,y]=loc(e),dx=x-drag.x,dy=y-drag.y;
       if(drag.h==='move'){it.cx=drag.cx+dx;it.cy=drag.cy+dy}
       else if(drag.h==='a'||drag.h==='b'){const E=ends(it),fx=drag.h==='a'?E[2]:E[0],fy=drag.h==='a'?E[3]:E[1],ax=drag.h==='a'?x:fx,ay=drag.h==='a'?y:fy,bx=drag.h==='a'?fx:x,by=drag.h==='a'?fy:y;it.cx=(ax+bx)/2;it.cy=(ay+by)/2;it.s=Math.max(8,Math.hypot(bx-ax,by-ay)/2);it.a=Math.atan2(by-ay,bx-ax)}
-      else if(drag.h==='r'){it.a=Math.atan2(y-it.cy,x-it.cx)+Math.PI/2;const st=Math.PI/12;if(Math.abs(it.a/st-Math.round(it.a/st))<.12)it.a=Math.round(it.a/st)*st}
+      else if(drag.h==='r'){it.a=snapA(Math.atan2(y-it.cy,x-it.cx)+Math.PI/2)}
       else{const c=Math.cos(-it.a),sn=Math.sin(-it.a),u=(x-it.cx)*c-(y-it.cy)*sn,v=(x-it.cx)*sn+(y-it.cy)*c;it.s=Math.max(Math.abs(u),Math.abs(v))}
       clampIt(it);render();syncPanel()});
-    const up=e=>{ptr.delete(e.pointerId);if(ptr.size<2)two=null;if(!ptr.size)drag=null};ov.addEventListener('pointerup',up);ov.addEventListener('pointercancel',up);
+    const up=e=>{ptr.delete(e.pointerId);scr.delete(e.pointerId);if(!ptr.size)firstOn=false;if(ptr.size<2){two=null;if(zm){zm=false;o.zoom.end&&o.zoom.end();render()}}if(!ptr.size)drag=null};ov.addEventListener('pointerup',up);ov.addEventListener('pointercancel',up);
   }
   const deg=a=>{let d=Math.round(a*180/Math.PI)%360;if(d>180)d-=360;if(d<-180)d+=360;return d};
   function syncPanel(){if(!panel||!cur())return;const it=cur();const z=panel.querySelector('[data-pz]'),t=panel.querySelector('[data-pt]');
     z.value=Math.round((it.s-15)/465*100);t.value=deg(it.a);panel.querySelector('[data-pzv]').textContent=z.value;panel.querySelector('[data-ptv]').textContent=t.value+'°';
-    panel.querySelectorAll('[data-pf]').forEach(b=>{b.classList.toggle('on',(b.dataset.pf==='1')===!!it.fill);b.disabled=it.k==='line'})}
+    panel.querySelectorAll('[data-pf]').forEach(b=>{b.classList.toggle('on',(b.dataset.pf==='1')===!!it.fill);b.disabled=noFill(it.k)})}
   function renderPanel(){if(!panel)return;
+    const hold=(b,fn)=>{let t=null,iv=null,n=0;const stop=()=>{clearTimeout(t);clearInterval(iv);t=iv=null};
+      b.addEventListener('pointerdown',e=>{e.preventDefault();n=0;fn(1);t=setTimeout(()=>{iv=setInterval(()=>{n++;fn(Math.min(6,1+n/12))},60)},400)}); // tap = one small step; hold = starts slow and speeds up gently
+      ['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,stop));b.onclick=e=>e.preventDefault()};
     panel.innerHTML=`<div class="shprow"><span class="nm">${AR()?'الحجم':'Size'}</span><button type="button" class="sb" data-pzs="-1">−</button><input type="range" min="0" max="100" step="1" data-pz><button type="button" class="sb" data-pzs="1">+</button><b data-pzv></b></div>
       <div class="shprow"><span class="nm">${AR()?'الدوران':'Turn'}</span><button type="button" class="sb" data-pts="-1">↺</button><input type="range" min="-180" max="180" step="1" data-pt><button type="button" class="sb" data-pts="1">↻</button><b data-ptv></b></div>
+      <div class="shprow"><span class="nm">${AR()?'تحريك':'Move'}</span><button type="button" class="mvtog${mvOpen?' on':''}" data-pmv>✥ ${AR()?'تحريك دقيق':'Move exactly'}</button></div>
+      ${mvOpen?`<div class="dpad"><button type="button" data-mvd="-1,0">◀</button><button type="button" data-mvd="0,-1">▲</button><button type="button" data-mvd="0,1">▼</button><button type="button" data-mvd="1,0">▶</button><button type="button" class="dpc" data-mvx aria-label="Close">✕</button></div>`:''}
+      <div class="shprow"><span class="nm">${AR()?'اقلب':'Flip'}</span><span class="two"><button type="button" data-flip="x">⇋ ${AR()?'يمين ويسار':'Left–right'}</button><button type="button" data-flip="y">⇅ ${AR()?'فوق وتحت':'Up–down'}</button></span></div>
       <div class="shprow"><span class="nm">${AR()?'الشكل':'Style'}</span><span class="two"><button type="button" data-pf="0">◯ ${AR()?'إطار':'Outline'}</button><button type="button" data-pf="1">● ${AR()?'معبّى':'Filled'}</button></span></div>
-      <div class="shpacts"><button type="button" class="dup" data-pdup>⧉ ${AR()?'نسخ':'Duplicate'}</button><button type="button" class="no" data-shno>✕</button><button type="button" class="ok" data-shok>✓${items.length>1?' '+items.length:''}</button></div>`;
+      <div class="shpacts"><button type="button" class="dup" data-pdup>⧉ ${AR()?'نسخ':'Duplicate'}</button><button type="button" class="newsh" data-pnew>⭐ ${AR()?'شكل ثاني':'New shape'}</button><button type="button" class="no" data-shno>✕</button><button type="button" class="ok" data-shok>✓</button></div>`;
     const it=()=>cur();
     panel.querySelector('[data-pz]').oninput=e=>{if(!it())return;it().s=15+465*(+e.target.value/100);clampIt(it());render();syncPanel()};
-    panel.querySelector('[data-pt]').oninput=e=>{if(!it())return;it().a=+e.target.value*Math.PI/180;render();syncPanel()};
-    panel.querySelectorAll('[data-pzs]').forEach(b=>b.onclick=()=>{if(!it())return;it().s+=+b.dataset.pzs*10;clampIt(it());render();syncPanel()});
-    panel.querySelectorAll('[data-pts]').forEach(b=>b.onclick=()=>{if(!it())return;const st=Math.PI/12,n=Math.round(it().a/st)+(+b.dataset.pts);it().a=n*st;render();syncPanel()});
-    panel.querySelectorAll('[data-pf]').forEach(b=>b.onclick=()=>{if(!it()||it().k==='line')return;it().fill=b.dataset.pf==='1';render();syncPanel()});
-    panel.querySelector('[data-pdup]').onclick=()=>{if(!it())return;const c={...it()};const off=Math.max(50,c.s*1.4);c.cx+=off;c.cy+=off*.3;if(c.cx>970){c.cx-=off*2}if(c.cy>970)c.cy-=off*.6;clampIt(c);items.push(c);sel=items.length-1;pl=c;renderPanel();render()};
+    panel.querySelector('[data-pt]').oninput=e=>{if(!it())return;it().a=snapA(+e.target.value*Math.PI/180);render();syncPanel()};
+    panel.querySelectorAll('[data-pzs]').forEach(b=>hold(b,m=>{if(!it())return;it().s+=+b.dataset.pzs*2*m;clampIt(it());render();syncPanel()})); // 2 at a time, faster if held
+    panel.querySelectorAll('[data-pts]').forEach(b=>hold(b,m=>{if(!it())return;it().a+=(+b.dataset.pts)*m*Math.PI/180;render();syncPanel()})); // 1 degree at a time, faster if held
+    panel.querySelectorAll('[data-pf]').forEach(b=>b.onclick=()=>{if(!it()||noFill(it().k))return;it().fill=b.dataset.pf==='1';render();syncPanel()});
+    panel.querySelector('[data-pmv]').onclick=()=>{mvOpen=!mvOpen;renderPanel()};
+    {const x=panel.querySelector('[data-mvx]');if(x)x.onclick=()=>{mvOpen=false;renderPanel()}}
+    panel.querySelectorAll('[data-mvd]').forEach(b=>hold(b,m=>{if(!it())return;const [dx,dy]=b.dataset.mvd.split(',').map(Number);it().cx+=dx*1.5*m;it().cy+=dy*1.5*m;clampIt(it());render()})); // tap = tiny step, hold = keeps going (faster)
+    panel.querySelectorAll('[data-flip]').forEach(b=>b.onclick=()=>{const q=it();if(!q)return;
+      if(q.k==='line'){q.a=b.dataset.flip==='x'?Math.PI-q.a:-q.a}else if(b.dataset.flip==='x'){q.fx=!q.fx;q.a=-q.a}else{q.fy=!q.fy;q.a=-q.a}render();syncPanel()});
+    panel.querySelector('[data-pnew]').onclick=()=>openPick(); // sticks this shape, then opens the list
+    panel.querySelector('[data-pdup]').onclick=()=>{if(!it())return;const c={...it()};o.commit(opsOf(it()));items=[];const off=Math.max(50,c.s*1.4);c.cx+=off;c.cy+=off*.3;if(c.cx>970){c.cx-=off*2}if(c.cy>970)c.cy-=off*.6;clampIt(c);items=[c];sel=0;pl=c;renderPanel();render()}; // the old one is stuck on now, only the copy moves
     panel.querySelector('[data-shno]').onclick=()=>{items.splice(sel,1);if(!items.length){closeAll();return}sel=items.length-1;pl=cur();renderPanel();render()};
     panel.querySelector('[data-shok]').onclick=()=>{const col=o.color(),ops=[];
       for(const q of items){ops.push({t:'s',c:col,w:o.width(),p:ptsOf(q)});
-        if(q.fill){const dy=q.k==='cone'?.05*q.s:q.k==='triangle'?.2*q.s:0;ops.push({t:'f',x:Math.round(q.cx-dy*Math.sin(q.a)),y:Math.round(q.cy+dy*Math.cos(q.a)),c:col})}}
+        if(q.fill){const dy=q.k==='cone'?.05*q.s:(q.k==='triangle'||q.k==='rtri')?.2*q.s:0;ops.push({t:'f',x:Math.round(q.cx-dy*Math.sin(q.a)),y:Math.round(q.cy+dy*Math.cos(q.a)),c:col})}}
       closeAll();o.commit(ops)};
     syncPanel()}
   function loc(e){const b=o.canvas.getBoundingClientRect();return [(e.clientX-b.left)/b.width*1000,(e.clientY-b.top)/b.height*1000]}
@@ -1816,16 +1857,11 @@ function makeShapeTool(o){ // o: {wrap, canvas, can(), commit(ops), btn}
     items.forEach((it,n)=>{const P=ptsOf(it);let d='';for(let i=0;i<P.length;i+=2)d+=(i?'L':'M')+X(P[i]).toFixed(1)+' '+Y(P[i+1]).toFixed(1);
       paths+=`<path d="${d}" fill="${it.fill?col:'none'}" stroke="${col}" stroke-width="${sw}" stroke-linejoin="round" stroke-linecap="round" opacity="${n===sel?1:.85}"/>`});
     const it=cur();
-    if(it){const H=(h,x,y,r)=>`<circle data-h="${h}" cx="${x}" cy="${y}" r="26" fill="transparent"/><circle cx="${x}" cy="${y}" r="${r}" fill="#fff" stroke="#2f5bff" stroke-width="3" style="pointer-events:none"/>`;
-      if(it.k==='line'){const E=ends(it);hs=H('a',X(E[0]),Y(E[1]),15)+H('b',X(E[2]),Y(E[3]),15)}
-      else{const m=it.s+8/k,c=Math.cos(it.a),sn=Math.sin(it.a),R=(u,v)=>[X(it.cx+u*c-v*sn),Y(it.cy+u*sn+v*c)];
-        const cs=[R(-m,-m),R(m,-m),R(m,m),R(-m,m)];box=`<polygon points="${cs.map(q=>q.join(',')).join(' ')}" fill="rgba(47,91,255,.05)" stroke="#2f5bff" stroke-width="2" stroke-dasharray="6 5"/>`;
-        const rt=R(0,-m-46/k),tm=R(0,-m);
-        hs=cs.map(([x,y])=>H('c',x,y,15)).join('')+`<line x1="${tm[0]}" y1="${tm[1]}" x2="${rt[0]}" y2="${rt[1]}" stroke="#2f5bff" stroke-width="2"/><circle data-h="r" cx="${rt[0]}" cy="${rt[1]}" r="26" fill="transparent"/><circle cx="${rt[0]}" cy="${rt[1]}" r="18" fill="#2f5bff" style="pointer-events:none"/><text x="${rt[0]}" y="${rt[1]+6}" text-anchor="middle" font-size="19" font-weight="900" fill="#fff" style="pointer-events:none">↻</text>`}}
+    // no circles or handles: drag to move, hold it + a second finger to resize/turn, or use the panel
     ov.innerHTML=`<svg width="${w.width}" height="${w.height}">${box}${paths}${hs}</svg>
-      <div class="shhint" style="top:6px">${esc(AR()?(items.length>1?'اضغط أي شكل تختاره · اسحب عشان تحرّك · إصبعين للحجم والدوران':'اسحب عشان تحرّك · إصبعين للحجم والدوران'):(items.length>1?'Tap a shape to pick it · drag to move · two fingers to resize and turn':'Drag to move · two fingers to resize and turn'))}</div>`;
+      <div class="shhint" style="top:6px">${esc(AR()?(items.length>1?'اسحب عشان تحرّك · امسك الشكل وكبّر أو لفّ بإصبع ثاني بأي مكان · إصبعين بعيد عنه للتقريب':'اسحب عشان تحرّك · امسك الشكل وكبّر أو لفّ بإصبع ثاني بأي مكان · إصبعين بعيد عنه للتقريب'):(items.length>1?'Drag to move · hold the shape and pinch or twist with a second finger anywhere · two fingers off it zoom':'Drag to move · hold the shape and pinch or twist with a second finger anywhere · two fingers off it zoom'))}</div>`;
   }
-  const _close=close;close=()=>{if(panel){panel.remove();panel=null}items=[];sel=-1;_close()};
+  const _close=close;close=()=>{mvOpen=false;if(panel){panel.remove();panel=null}items=[];sel=-1;_close()};
   if(o.wrap&&getComputedStyle(o.wrap).position==='static')o.wrap.style.position='relative';
   if(o.btn)o.btn.addEventListener('click',openPick);
   return {close:()=>close(),isOpen:()=>!!(pick||ov)};
@@ -1835,7 +1871,13 @@ const gameShapes=makeShapeTool({wrap:$('bw'),canvas:cv,btn:document.querySelecto
   commit:ops=>{if(!canDraw())return;for(const op of ops){const k=push(r(base()+'/board')).key;const v=op.t==='f'?{t:'f',x:op.x,y:op.y,c:op.c,n:M.turn.n}:{t:'s',c:op.c,w:op.w,n:M.turn.n,p:{0:op.p}};set(r(base()+'/board/'+k),v).catch(()=>{});putStroke(k,v)}}});
 setInterval(()=>{if(gameShapes.isOpen()&&!canDraw())gameShapes.close()},1000);
 // drawing studio
-const artShapes=makeShapeTool({wrap:$('abw'),canvas:acv,btn:document.querySelector('#artPg [data-shape]'),can:()=>true,color:()=>color,width:()=>curW(),
+let shZ=null;
+const artShapes=makeShapeTool({wrap:$('abw'),canvas:acv,view:()=>{const w=$('abw').getBoundingClientRect(),c=acv.getBoundingClientRect();
+    const x0=Math.max(w.left,c.left),x1=Math.min(w.right,c.right),y0=Math.max(w.top,c.top),y1=Math.min(w.bottom,c.bottom);
+    return {cx:((x0+x1)/2-c.left)/c.width*1000,cy:((y0+y1)/2-c.top)/c.height*1000,z:aZ}},zoom:{
+  start(P){const [a,b]=P,r=acv.getBoundingClientRect();shZ={d:Math.hypot(a[0]-b[0],a[1]-b[1])||1,z:aZ,L:r.left-aTx,T:r.top-aTy,ux:((a[0]+b[0])/2-r.left)/aZ,uy:((a[1]+b[1])/2-r.top)/aZ}},
+  move(P){if(!shZ)return;const [a,b]=P,d=Math.hypot(a[0]-b[0],a[1]-b[1])||1,mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2;aZ=Math.max(ZMIN,Math.min(ZMAX,shZ.z*d/shZ.d));aTx=mx-shZ.L-aZ*shZ.ux;aTy=my-shZ.T-aZ*shZ.uy;aZoomApply()},
+  end(){shZ=null}},btn:document.querySelector('#artPg [data-shape]'),can:()=>true,color:()=>color,width:()=>curW(),
   commit:ops=>{for(const s of ops){aStrokes.push(s);paintOp(abctx,s)}artDraw();if(window.DGX&&DGX.expressCost)DGX.expressCost()}});
 function openArtStudio(){if(!acct)return;setTimeout(()=>{try{if(!ls.get('dg_zoomTip')){ls.set('dg_zoomTip','1');const w=document.createElement('div');w.className='aztip';w.innerHTML=`<b>🔍 ${esc(ui==='ar'?'تقدر تقرّب!':'You can zoom!')}</b><span>${esc(ui==='ar'?'حط إصبعين على المكان اللي تبيه وبعّدهم عن بعض. حرّك بإصبعين. اضغط ⤢ عشان ترجع للوحة كاملة.':'Put two fingers where you want and spread them apart. Slide two fingers to move. Tap ⤢ to see the whole painting again.')}</span><button type="button">${esc(ui==='ar'?'تمام':'Got it')}</button>`;$('abw').appendChild(w);w.querySelector('button').onclick=()=>w.remove();setTimeout(()=>w.remove(),9000)}}catch(e){}},400);$('card').hidden=true;if(tool==='bucket')tool='brush';artReset();$('anote').textContent='';syncTools();openPage('artPg');setTimeout(artLayout,30)}
 $('cart').addEventListener('click',()=>{if(!acct||cardId!==me)return;if(artMode!=='avatar'&&window.DGX&&DGX.openExpress){DGX.openExpress();return}openArtStudio()});
@@ -2527,4 +2569,4 @@ else{
   onValue(r('.info/connected'),s=>{connected=!!s.val();if(connected){armPresence();armOnline()}});
 }
 // load the Major update features (kept in their own file)
-import('./major.js?v=24').then(m=>m.start&&m.start()).catch(e=>console.error('major.js',e));
+import('./major.js?v=25').then(m=>m.start&&m.start()).catch(e=>console.error('major.js',e));

@@ -71,8 +71,10 @@ h2{font-size:18px;margin:0 0 8px;font-weight:700}
 .shprow{display:flex;align-items:center;gap:8px;margin:4px 0;font-weight:800;font-size:14px}.shprow .nm{width:54px;flex:none}.shprow input{flex:1;accent-color:#2f5bff;min-width:0}.shprow b{min-width:38px;text-align:center;font-size:13px}
 .shprow .sb{width:36px;height:36px;border-radius:50%;border:0;background:#2f5bff1f;color:inherit;font-size:19px;font-weight:900;padding:0;flex:none}
 .shprow .two{flex:1;display:flex;gap:6px}.shprow .two button{flex:1;border:1.5px solid #2f5bff55;background:transparent;color:inherit;border-radius:12px;padding:8px;font-weight:800}.shprow .two button.on{background:#2f5bff;color:#fff;border-color:#2f5bff}.shprow .two button:disabled{opacity:.35}
-.shpacts{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:8px;margin-top:8px}.shpacts button{border:0;border-radius:14px;padding:12px 0;font-size:16px;font-weight:900}
-.shpacts .dup{background:#ffd34d;color:#3a2a00}.shpacts .no{background:#ffe3e3;color:#c92a2a}.shpacts .ok{background:#2f5bff;color:#fff}
+.mvtog{flex:1;border:1.5px solid #2f5bff55;background:transparent;color:inherit;border-radius:12px;padding:8px;font-weight:800}.mvtog.on{background:#2f5bff;color:#fff}
+.dpad{display:grid;grid-template-columns:repeat(4,1fr) .8fr;grid-template-rows:44px;gap:6px;margin:2px 0 6px}.dpad button{border:0;border-radius:12px;background:#2f5bff1f;color:inherit;font-size:18px;font-weight:900;touch-action:none;-webkit-user-select:none;user-select:none}.dpad .dpc{background:#ffe3e3!important;color:#c92a2a;font-size:16px}
+.shpacts{display:grid;grid-template-columns:1.2fr 1.2fr .8fr .8fr;gap:8px;margin-top:8px}.shpacts button{border:0;border-radius:14px;padding:12px 0;font-size:16px;font-weight:900}
+.shpacts .newsh{background:#2f5bff1f;color:inherit;font-size:14px}.shpacts .dup{font-size:14px;background:#ffd34d;color:#3a2a00}.shpacts .no{background:#ffe3e3;color:#c92a2a}.shpacts .ok{background:#2f5bff;color:#fff}
 .szrow{display:flex;align-items:center;gap:10px;padding:2px 4px}
 .szrow input{flex:1;accent-color:#2f5bff}.szrow .szb{width:30px;height:30px;border-radius:50%;border:0;background:#2f5bff1f;color:inherit;font-size:18px;font-weight:900;line-height:1;padding:0;flex:none}.szrow b{min-width:22px;text-align:center;font-size:13px}
 .szdot{width:28px;height:28px;display:flex;align-items:center;justify-content:center}.szdot i{display:block;border-radius:50%;background:currentColor}
@@ -97,6 +99,9 @@ body.in .crrow .joinrow input{flex:1;width:0}
 .tdesc{display:inline-flex;align-items:center;gap:6px;margin-top:4px;max-width:100%;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);border-radius:12px 12px 12px 4px;padding:4px 10px;font-size:12.5px;font-style:italic;line-height:1.35;color:#fff}
 [dir=rtl] .tdesc{border-radius:12px 12px 4px 12px;font-style:normal}.tdesc i{font-style:normal}.tdesc[hidden]{display:none}
 
+.shscroll{max-height:min(46vh,330px);overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:2px 2px 6px;margin:0 -2px;border-radius:12px;background:linear-gradient(#0000 calc(100% - 18px),#0001)}
+.shscroll .shrow:not(.shnum) button{font-size:12px;line-height:1.15;white-space:normal;word-break:break-word}
+.shnum{grid-template-columns:repeat(5,1fr)!important;margin-top:6px}.shnum button{font-size:0!important;padding:4px!important}.shnum svg{width:30px;height:30px}
 .shpick{position:absolute;left:8px;right:8px;bottom:8px;z-index:20;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:10px;display:grid;gap:8px;box-shadow:0 6px 20px #0003}
 .shpick .shrow{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .shpick .shrow button{min-height:56px;display:grid;place-items:center;gap:2px;font-size:12px;font-weight:700;padding:4px 2px;border-radius:12px;white-space:nowrap}
@@ -223,7 +228,7 @@ body.in #home .hero>.art,body.in #home .hero>h1,body.in #home .hero>.tag,body.in
         <button id="sugBtn" class="mt sug"><span class="mi">💡</span><b data-t="suggest">Suggestions</b><small data-t="talkAdmin">Talk to admin</small><span class="hint" id="sugHint" data-t="sugHint" hidden></span></button>
       </div>
       <button id="adminBtn" class="adminbar" hidden><span>🛡️ <b data-t="admin">Admin</b></span><span class="dotn" hidden></span></button>
-      <div class="mfoot"><button class="link" id="rulesBtn" data-t="rulesHow">Rules & how to play</button><button class="link" id="logout" data-t="logout">Log out</button></div>
+      <div class="mfoot"><button class="link" id="rulesBtn" data-t="rulesHow">Rules & how to play</button><button class="link" id="logout" data-t="logout">Log out</button></div><p id="homeVer" style="text-align:center;opacity:.55;font-size:12px;margin:6px 0 0"></p>
     </div>
     <p class="note" id="hmsg"></p>
   </div>
@@ -635,7 +640,7 @@ textarea{min-height:130px;resize:vertical}
 .rimg{color:#1b1d24;width:140px;height:140px;border-radius:10px;background:#fff;box-shadow:0 0 0 1px var(--line)}
 .artwrap{height:100%;max-width:640px;margin:0 auto;display:flex;flex-direction:column;padding:10px 12px 12px;gap:8px}
 #abw{flex:1;min-height:0;display:grid;place-items:center;overflow:hidden;position:relative}
-.azbar{position:absolute;right:8px;bottom:8px;z-index:5;display:flex;align-items:center;gap:4px;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:3px;box-shadow:0 2px 8px #0002}
+.azbar{position:relative;margin:6px auto 0;width:max-content;z-index:5;display:flex;align-items:center;gap:4px;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:3px;box-shadow:0 2px 8px #0002}
 .azbar button{min-height:34px;min-width:34px;padding:0 8px;font-size:18px;font-weight:800;border-radius:10px}
 .azbar span{font-size:12px;font-weight:700;min-width:40px;text-align:center}
 .azbar .azfit{background:var(--blue);color:#fff;border-color:var(--blue);font-size:14px;padding:0 12px}.azbar .azfit b{font-weight:800}
@@ -852,6 +857,6 @@ textarea{min-height:130px;resize:vertical}
 </div></div>
 
 <canvas id="confetti"></canvas>
-<script type="module" src="app.js?v=24"></script>
+<script type="module" src="app.js?v=25"></script>
 </body>
 </html>
