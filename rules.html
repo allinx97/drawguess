@@ -364,24 +364,24 @@ textarea{width:100%;height:50vh;font:13px/1.4 ui-monospace,monospace;background:
           ".validate": "!newData.exists() || (newData.hasChildren(['u','n','a']) &amp;&amp; newData.child('a').isNumber())"
         },
         "likes": {
-          ".write": "auth != null",
+          ".write": "auth != null &amp;&amp; root.child('posts').child($pid).child('uid').exists()",
           ".validate": "newData.isNumber() &amp;&amp; ((!data.exists() &amp;&amp; newData.val() &gt;= 0 &amp;&amp; newData.val() &lt;= 10) || (data.exists() &amp;&amp; newData.val() === data.val()) || (data.exists() &amp;&amp; newData.val() === data.val() + 1 &amp;&amp; newData.parent().child('likers').child(auth.uid).exists() &amp;&amp; !data.parent().child('likers').child(auth.uid).exists()))"
         },
         "likers": {
           "$u": {
-            ".write": "auth != null &amp;&amp; auth.uid === $u &amp;&amp; !data.exists() &amp;&amp; root.child('posts').child($pid).child('uid').val() !== auth.uid",
+            ".write": "auth != null &amp;&amp; root.child('posts').child($pid).child('uid').exists() &amp;&amp; auth.uid === $u &amp;&amp; !data.exists() &amp;&amp; root.child('posts').child($pid).child('uid').val() !== auth.uid",
             ".validate": "newData.val() === true"
           }
         },
         "comments": {
           "$u": {
-            ".write": "auth != null &amp;&amp; auth.uid === $u &amp;&amp; !data.exists() &amp;&amp; (!root.child('mod').child(auth.uid).child('mute').exists() || root.child('mod').child(auth.uid).child('mute').val() &lt; now)",
+            ".write": "auth != null &amp;&amp; root.child('posts').child($pid).child('uid').exists() &amp;&amp; auth.uid === $u &amp;&amp; !data.exists() &amp;&amp; (!root.child('mod').child(auth.uid).child('mute').exists() || root.child('mod').child(auth.uid).child('mute').val() &lt; now)",
             ".validate": "newData.hasChildren(['name','text','at']) &amp;&amp; newData.child('text').isString() &amp;&amp; newData.child('text').val().length &gt;= 1 &amp;&amp; newData.child('text').val().length &lt;= 60 &amp;&amp; !newData.child('text').val().matches(/(https?:|www\\\\.)/i)"
           }
         },
         "react": {
           "$u": {
-            ".write": "auth != null &amp;&amp; auth.uid === $u &amp;&amp; root.child('posts').child($pid).child('uid').val() !== auth.uid",
+            ".write": "auth != null &amp;&amp; root.child('posts').child($pid).child('uid').exists() &amp;&amp; auth.uid === $u &amp;&amp; root.child('posts').child($pid).child('uid').val() !== auth.uid",
             ".validate": "newData.isString() &amp;&amp; newData.val().length &lt;= 4"
           }
         },

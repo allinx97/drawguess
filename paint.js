@@ -40,7 +40,7 @@ function costBox(p){const f=FR(p.fr),u=supUsed(p),row=(a,b)=>`<div style="displa
   h+=`<div style="border-top:1px dashed #8886;margin-top:2px;padding-top:4px">`+row(esc(tx('Added on top automatically','تنضاف تلقائيًا فوق سعرك')),'🪙 '+fmt(extraOf(p)))+`</div></div>`;
   return h}
 const totalOf=p=>(p.price|0)+extraOf(p);
-const gamePrice=p=>E('sellBase')+supVal(FR(p.fr))+(p.mp?E('mpValue'):0);
+const gamePrice=p=>{const u=supUsed(p);return E('sellBase')+u.canvas*E('sellCanvas')+u.paint*E('sellPaint')+supVal(FR(p.fr))+(p.mp?E('mpValue'):0)};
 const breakGives=p=>{const f=FR(p.fr);return {canvas:1,wood:f?Math.floor(f.wood/2):0}};
 const collPrice=p=>{const f=FR(p.fr),b=breakGives(p),bv=b.canvas*E('buyCanvas')+b.wood*E('buyWood');
   return Math.max(Math.ceil(gamePrice(p)*1.5),f?frameVal(f)+10:0,bv+1,E('minPrice'))};
@@ -51,10 +51,15 @@ X.showroomMax=showroomMax;
 const feeLine=a=>`<div class="feeline">🏛️ ${esc(tx(`Museum fee ${E('museumFee')}%`,`عمولة المتحف ${E('museumFee')}٪`))} · ${esc(tx("You'll receive",'بيوصلك'))} 🪙 ${fmt(afterFee(a))}</div>`;
 const sleep=ms=>new Promise(f=>setTimeout(f,ms));
 
+// read a whole painting. (get() can hand back only part of a painting when another screen is listening to a piece of it,
+// e.g. its likes or comments; a one-time listener always waits for the full painting.)
+const once=path=>new Promise(res=>{let done=false;try{const off=onValue(r(path),sn=>{if(done)return;done=true;res(sn.val());try{off()}catch(e){}},()=>{if(!done){done=true;res(null)}},{onlyOnce:true})}catch(e){get(r(path)).then(x=>res(x.val())).catch(()=>res(null))}});
+X.onceVal=once;
 async function loadP(pid,fresh){
   if(!D.okPid(pid))return null;
   if(!fresh&&PC[pid])return PC[pid];
-  const v=(await get(r('posts/'+pid))).val();if(v){PC[pid]=v;D.postCache[pid]=v}return v;
+  let v=await once('posts/'+pid);if(v&&!(v.uid&&v.img))v=null; // half-saved / leftover entries are treated as gone
+  if(v){PC[pid]=v;D.postCache[pid]=v}else{delete PC[pid];if(D.me&&!fresh)get(r(`drafts/${D.me}/${pid}`)).then(x=>{if(x.exists())remove(r(`drafts/${D.me}/${pid}`)).catch(()=>{})}).catch(()=>{})}return v;
 }
 async function artistGlow(uid){
   if(ART[uid]!=null)return ART[uid];
@@ -70,6 +75,15 @@ function ccWatch(uid){if(CCW[uid]||!D.okId(uid))return;let first=true;
   try{CCW[uid]=onValue(r(`users/${uid}/prof/cc`),s=>{const v=s.val()||null;const ch=CC[uid]!==undefined&&CC[uid]!==v;CC[uid]=v;if(uid===D.me&&S.prof)S.prof.cc=v;if(!first&&ch)ccRedraw();first=false},()=>{})}catch(e){}}
 X.ccWatch=ccWatch;
 async function ownerCc(uid){ccWatch(uid);if(CC[uid]!==undefined)return CC[uid];try{CC[uid]=(await get(r(`users/${uid}/prof/cc`))).val()||null}catch(e){CC[uid]=null}return CC[uid]}
+let WALL={},wallOff=null;
+function watchWall(){if(wallOff){try{wallOff()}catch(e){}}WALL={};if(!D.me)return;let first=true;
+  let sig='';wallOff=onValue(r('wall'),sn=>{const w=sn.val()||{},n={};for(const v of Object.values(w))if(v&&!v.arch&&D.okPid(v.pid))n[v.pid]=1;
+    const ns=JSON.stringify(w),ch=ns!==sig;sig=ns;WALL=n;if(!first&&ch)ccRedraw();first=false},()=>{})} // new, removed or re-ordered wall paintings show live
+X.watchWall=watchWall;
+// tapping the badge explains it (and doesn't open the card underneath)
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('.wallb');if(!b)return;e.stopPropagation();e.preventDefault();
+  popup(`<div class="mjpop-ic">⭐</div><h2>${esc(tx('On the Admin\'s wall','على جدار الأدمن'))}</h2><p class="mjsub">${esc(tx('The admin admired this painting so much that he hung it on his own wall. A true honour for the artist! 🎨','الأدمن عجبته هاللوحة جدًا، وعلّقها على جداره الخاص. شرف كبير للرسّام! 🎨'))}</p>`,[{t:tx('Nice!','حلو!'),pri:1}])},true);
+const wallBadge=pid=>pid&&WALL[pid]?`<span class="wallb" title="${esc(tx('On the Admin\'s wall','على جدار الأدمن'))}">⭐ ${esc(tx('Admin\'s wall','جدار الأدمن'))}</span>`:'';
 async function byHtml(p,big){
   const glow=await artistGlow(p.uid),o=own(p);
   let st='';if(!glow&&o&&o!=='museum'){const cc=o===D.me?(S.prof&&S.prof.cc)||null:await ownerCc(o);if(cc)st=X.ccStyle(cc)}
@@ -88,6 +102,7 @@ function payTo(uid,o){const k=push(r('gifts/'+uid)).key;return {[`gifts/${uid}/$
 
 /* ---------- styles ---------- */
 const css=document.createElement('style');css.textContent=`
+.mjcard .wallb{margin-inline-start:0}.wallb{cursor:pointer;display:inline-block;background:linear-gradient(90deg,#ffd34d,#ffb03b);color:#3a2a00;border-radius:8px;padding:1px 6px;font-size:10.5px;font-weight:900;white-space:nowrap;margin-inline-start:6px;vertical-align:middle}
 .pframe{display:block;position:relative;box-sizing:border-box;background:#fff;aspect-ratio:1;overflow:hidden;border-radius:4px}
 .pframe img{display:block;width:100%;height:100%;object-fit:cover;background:#fff}
 .byn{font-weight:700;font-size:12px;cursor:pointer}.byn.big{font-size:15px}
@@ -254,7 +269,7 @@ async function openPainting(pid){
   if(!p||p.st==='x'){D.toast(tx('This painting is gone.','هذي اللوحة مو موجودة.'),true);return}
   p.pid=pid;ppPid=pid;
   const mine=isMine(p),f=FR(p.fr),coll=p.st==='c',adminP=own(p)===adminUid();
-  const by=await byHtml(p,true);
+  const by=(await byHtml(p,true))+wallBadge(pid);
   const oName=coll?tx('the Museum','المتحف'):D.n15(ownName(p));
   const liked=!!(p.likers&&p.likers[D.me]);
   let h=`<div class="pbig">${framed(p)}</div>
@@ -305,7 +320,7 @@ async function priceBox(p,mine,coll,adminP){
     h+=`<div style="display:flex;justify-content:space-between;align-items:center"><b>🔨 ${esc(tx('Top bid','أعلى مزايدة'))} <button class="help" data-help="bid">?</button></b><span class="btag" style="font-size:15px">${t?'🪙 '+fmt(t.a):esc(tx('No bids yet','ما في مزايدات'))}</span></div>
       ${t?`<div class="ltag">${esc(tx('by','من'))} <b data-prof="${esc(t.u)}" data-pn="${esc(t.n)}" style="cursor:pointer">${esc(D.n15(t.n))}</b></div>`:''}${p.minBid?`<div class="ltag">${esc(tx('Bids start at','المزايدة تبدأ من'))} 🪙 ${fmt(p.minBid)}</div>`:''}${last}`;
     if(mine){
-      if(t)h+=feeLine(t.a)+`<button class="pri" data-accept>✅ ${esc(tx('Accept','اقبل'))} 🪙 ${fmt(t.a)}</button>`;
+      if(t)h+=feeLine(t.a)+`<div class="pacts"><button class="pri" data-accept>✅ ${esc(tx('Accept','اقبل'))} 🪙 ${fmt(t.a)}</button><button data-bidno="${esc(t.u)}">✕ ${esc(tx('Decline','ارفض'))}</button></div>`;
       h+=`<div class="pacts"><button data-setprice>🪙 ${esc(tx('Sell for a price','بيع بسعر'))}</button><button data-minbid>${esc(tx('Lowest bid','أقل مزايدة'))}</button></div>`;
     }else if(!D.isAdmin){
       const my=(S.mybids||{})[p.pid];
@@ -357,7 +372,7 @@ function wirePainting(el,p){
   el.querySelectorAll('[data-offacc]').forEach(b=>b.onclick=()=>acceptOffer(p,b.dataset.offacc));
   el.querySelectorAll('[data-offctr]').forEach(b=>b.onclick=()=>counterOffer(p,b.dataset.offctr));
   el.querySelectorAll('[data-offdec]').forEach(b=>b.onclick=()=>declineOffer(p,b.dataset.offdec));
-  on('[data-accept]',()=>acceptBid(p));on('[data-setprice]',()=>setPrice(p));on('[data-stopsell]',()=>stopSell(p));on('[data-minbid]',()=>setMinBid(p));
+  on('[data-accept]',()=>acceptBid(p));on('[data-bidno]',b=>popup(`<h2>${esc(tx('Decline this bid?','ترفض هالمزايدة؟'))}</h2><p class="mjsub">${esc(tx('Their coins go back to them, and the next highest bid (if any) becomes the top bid.','ترجع له كوينزه، وأعلى مزايدة بعدها (إن وجدت) تصير الأعلى.'))}</p>`,[{t:tx('Decline','ارفض'),pri:1,fn:()=>declineBid(p,b.dataset.bidno)},{t:tx('Keep it','خلّها')}]));on('[data-setprice]',()=>setPrice(p));on('[data-stopsell]',()=>stopSell(p));on('[data-minbid]',()=>setMinBid(p));
   on('[data-chframe]',()=>changeFrame(p));on('[data-fav]',()=>toggleFav(p));on('[data-tobanner]',()=>useBanner(p));
   on('[data-sellgame]',()=>sellToGame(p));on('[data-break]',()=>breakIt(p));
   el.querySelectorAll('[data-perk]').forEach(b=>b.onclick=()=>usePerk(b.dataset.perk,p));
@@ -540,6 +555,16 @@ async function unbid(pid,ask){
   }catch(e){D.wErr(e)}};
   if(ask)popup(`<h2>${esc(tx('Remove your bid?','تسحب مزايدتك؟'))}</h2><p>🪙 ${fmt(a)} ${esc(tx('comes back to you.','ترجع لك.'))}</p>`,[{t:tx('Remove','اسحب'),danger:1,fn:go},{t:tx('Cancel','إلغاء')}]);else go();
 }
+async function declineBid(p,u){
+  const pid=typeof p==='string'?p:p.pid;p=await loadP(pid,true);if(p)p={...p,pid};if(!p||!isMine(p)){D.toast(tx('This painting isn\'t yours anymore.','هاللوحة مو لك الحين.'),true);return false}
+  const all=(await get(r('bids/'+p.pid))).val()||{},b=all[u];if(!b||(b.rd|0)!==(p.rd|0)){D.toast(tx('That bid has already ended.','هالمزايدة خلصت.'),true);return false}
+  const dec={...(p.dec||{}),[u]:D.now()};
+  let next=null;for(const [k,v] of Object.entries(all)){if(k===u||!v||v.o||(v.rd|0)!==(p.rd|0)||(+dec[k]||0)>(+v.at||0))continue;if(!next||v.a>next.a)next={u:k,n:v.n,a:v.a}}
+  const k=push(r('notifs/'+u)).key;
+  try{await update(D.ref(D.db),{[`posts/${p.pid}/dec/${u}`]:serverTimestamp(),[`posts/${p.pid}/top`]:next,[`notifs/${u}/${k}`]:{type:'bidno',from:D.me,fromName:D.acct.name,pid:p.pid,word:p.word||'',a:b.a||0,at:serverTimestamp()}});
+    D.toast('✓ '+tx('Bid declined. Their coins go back to them.','رفضت المزايدة. ترجع له كوينزه.'));reopen(p.pid);return true}catch(e){D.wErr(e);return false}
+}
+X.declineBid=declineBid;
 async function acceptBid(p){
   p=await loadP(p.pid,true);if(!p||!isMine(p)||!p.top){reopen(ppPid);return}p.pid=ppPid;const t=p.top;
   const b=(await get(r(`bids/${p.pid}/${t.u}`))).val();if(!b||b.a!==t.a){D.toast(tx('That bid changed. Look again.','المزايدة تغيّرت. شوف مرة ثانية.'),true);reopen(p.pid);return}
@@ -561,7 +586,7 @@ function watchBids(){
     for(const [pid,a] of Object.entries(S.mybids)){
       try{const [p,b]=await Promise.all([loadP(pid,true),get(r(`bids/${pid}/${D.me}`)).then(x=>x.val())]);
         if(p&&own(p)===D.me){await update(r(`users/${D.me}/bids`),{[pid]:null});continue} // I won: coins were paid
-        const declined=b&&p&&b.o&&(+((p.dec||{})[D.me])||0)>(+b.at||0);
+        const declined=b&&p&&(+((p.dec||{})[D.me])||0)>(+b.at||0);
         if(!b||!p||(b.rd|0)!==(p.rd|0)||declined){ // round over, painting gone or offer declined: refund
           await eco({[`users/${D.me}/bids/${pid}`]:null,[`bids/${pid}/${D.me}`]:null,[`users/${D.me}/refundPid`]:pid},{coinsDelta:+a||0,refund:1});
           D.toast('↩️ '+tx(`Your bid on “${p?nameOf(p):'a painting'}” ended. 🪙 ${a} came back.`,`مزايدتك على “${p?nameOf(p):'لوحة'}” خلصت. رجعت لك 🪙 ${a}.`));
@@ -705,12 +730,13 @@ function admUndoSale(p){D.ask(tx('Undo the last sale? The painting goes back to'
    ===================================================================== */
 let mTab='all',mFilt='all';
 async function cardHtml(pid){
-  const p=PC[pid]||await loadP(pid);if(!p||p.st==='x')return '';
+  let p=PC[pid]||await loadP(pid);if(p&&!(p.uid&&p.img&&p.name))p=await loadP(pid,true); // incomplete copy -> read it again
+  if(!p||p.st==='x'||!p.img||!p.uid)return '';
   const spot=p.spot>D.now();
   const glw=await artistGlow(p.uid),ow=own(p);let cst='';if(!glw&&ow&&ow!=='museum'){const cc=ow===D.me?(S.prof&&S.prof.cc)||null:await ownerCc(ow);if(cc)cst=X.ccStyle(cc)}
   const tag=p.st==='c'?`<span class="ptag">🪙 ${fmt(p.cp||collPrice(p))}</span>`:p.price>0?`<span class="ptag">🪙 ${fmt(totalOf(p))}</span>`:p.top?`<span class="btag">🔨 ${fmt(p.top.a)}</span>`:'';
   return `<div class="mjcard" data-open="${esc(pid)}"><div class="pcwrap">${spot?`<span class="spotb">🔦</span>`:''}${framed(p)}</div><span class="t">${esc(nameOf(p))}</span>
-    <div class="row2"><span class="byn${glw?' glowname':''}" data-prof="${esc(p.uid)}" data-pn="${esc(p.name)}" style="${cst}">${esc(D.n15(p.name))}</span><span>❤️ ${p.likes|0}</span></div>
+    <div class="row2"><span style="display:flex;gap:4px;align-items:center;min-width:0;flex-wrap:wrap"><span class="byn${glw?' glowname':''}" data-prof="${esc(p.uid)}" data-pn="${esc(p.name)}" style="${cst}">${esc(D.n15(p.name))}</span>${wallBadge(pid)}</span><span style="white-space:nowrap;flex:none">❤️ ${p.likes|0}</span></div>
     <div class="row2">${tag}${p.lastSold?`<span class="ltag">${esc(tx('last','آخر'))} ${fmt(p.lastSold)}</span>`:''}</div></div>`;
 }
 X.cardHtml=cardHtml;
@@ -830,7 +856,7 @@ X.openMyBids=openMyBids;
 /* ---------- notifications: text, tap, and the Museum tile badge ---------- */
 let NOT={};
 const NT={like:['liked your drawing','عجبته رسمتك'],comment:['commented on your drawing','علّق على رسمتك'],sale:['bought your drawing as a banner','اشترى رسمتك كغلاف'],
-  sold:['bought your painting','اشترى لوحتك'],won:['accepted your bid. The painting is yours!','قبل مزايدتك. اللوحة صارت لك!'],bid:['bid on your painting','زايد على لوحتك'],
+  sold:['bought your painting','اشترى لوحتك'],won:['accepted your bid. The painting is yours!','قبل مزايدتك. اللوحة صارت لك!'],bid:['bid on your painting','زايد على لوحتك'],bidno:['declined your bid. Your coins came back.','رفض مزايدتك. رجعت لك كوينزك.'],
   outbid:['bid higher than you','زايد أعلى منك'],coll:['bought your painting from the Museum Collection (you got a tip)','اشترى لوحتك من مقتنيات المتحف (وصلتك إكرامية)'],
   forged:['forged your painting! Level up to Legend to make your work Unforgeable.','زوّر لوحتك! وصّل لقب أسطورة عشان لوحاتك ما تنزوّر.'],
   follow:['started following you','صار يتابعك'],hang:['👑 admired your painting and hung it on the wall! See it on the admin\'s profile.','👑 عجبته لوحتك وعلّقها على الجدار! شوفها في ملف الأدمن.'],
@@ -850,7 +876,7 @@ X.notifOpen=x=>{
 };
 /* long notifications: 2 lines + "Tap to read all"; tapping shows the whole message with Close and Go */
 const nCss=document.createElement('style');nCss.textContent=`#nlist li .nm{display:-webkit-box!important;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:normal!important}#nlist li .nm small,#nlist li .nm b{display:inline!important;white-space:normal!important}#nlist .rall{display:block;color:var(--blue,#2f5bff);font-size:12px;font-weight:800;margin-top:2px}`;document.head.appendChild(nCss);
-const GO={follow:['See profile','شوف الملف'],bid:['Go to My bids & sales','روح لمزايداتي ومبيعاتي'],outbid:['Go to My bids & sales','روح لمزايداتي ومبيعاتي'],sold:['Go to My bids & sales','روح لمزايداتي ومبيعاتي'],won:['Go to My bids & sales','روح لمزايداتي ومبيعاتي'],reply:['Open My suggestions','افتح اقتراحاتي'],coll:['Open my Showroom','افتح معرضي']};
+const GO={follow:['See profile','شوف الملف'],bidno:['Go to My bids & sales','روح لمزايداتي ومبيعاتي'],bid:['Go to My bids & sales','روح لمزايداتي ومبيعاتي'],outbid:['Go to My bids & sales','روح لمزايداتي ومبيعاتي'],sold:['Go to My bids & sales','روح لمزايداتي ومبيعاتي'],won:['Go to My bids & sales','روح لمزايداتي ومبيعاتي'],reply:['Open My suggestions','افتح اقتراحاتي'],coll:['Open my Showroom','افتح معرضي']};
 function markLong(){const ul=$('nlist');if(!ul)return;ul.querySelectorAll('li').forEach(li=>{const nm=li.querySelector('.nm');if(!nm||li.querySelector('.rall'))return;
   if((nm.clientHeight&&nm.scrollHeight>nm.clientHeight+2)||nm.textContent.length>70){li.dataset.long=1;nm.insertAdjacentHTML('afterend',`<span class="rall">${esc(tx('Tap to read all','اضغط عشان تقرا الكل'))}</span>`)}})}
 /* follow notifications get a small Follow back button (or ✓ Following if you already do) */
@@ -859,6 +885,22 @@ function followBtns(){const ul=$('nlist');if(!ul||!D.notifs)return;const F=X.fol
     let b=li.querySelector('[data-fb]');if(!b){b=document.createElement('button');b.className='mini';b.dataset.fb=x.from;b.dataset.n=x.fromName||'';b.style.cssText='flex:none;min-height:32px;padding:0 10px;font-size:13px';const tm=li.querySelector('.tm');li.insertBefore(b,tm||null)}
     const on=!!F[x.from];b.textContent=on?'✓ '+tx('Following','أتابعه'):'+ '+tx('Follow back','تابعه');b.classList.toggle('pri',!on);b.disabled=on})}
 X.followBtns=followBtns;
+function bidBtns(){const ul=$('nlist');if(!ul||!D.notifs)return;let done={};try{done=JSON.parse(localStorage.getItem('dg_bidh')||'{}')}catch(e){}
+  ul.querySelectorAll('li[data-nk]').forEach(li=>{const nk=li.dataset.nk,x=D.notifs[nk];if(!x||x.type!=='bid'||!D.okPid(x.pid)||li.querySelector('[data-bk]'))return;
+    const w=document.createElement('span');w.style.cssText='display:flex;gap:6px;flex:none';const tm=li.querySelector('.tm');
+    if(done[nk]){w.innerHTML=`<span class="ltag">${esc(done[nk]==='k'?tx('✓ Kept','✓ أبقيتها'):tx('✕ Declined','✕ رفضتها'))}</span>`;w.dataset.bk=1}
+    else w.innerHTML=`<button class="mini pri" data-bk="a" data-nk="${esc(nk)}" style="min-height:32px;padding:0 10px;font-size:13px">✅ ${esc(tx('Accept','اقبل'))}</button><button class="mini" data-bk="k" data-nk="${esc(nk)}" style="min-height:32px;padding:0 10px;font-size:13px">👍 ${esc(tx('Keep','خلّها'))}</button><button class="mini" data-bk="d" data-nk="${esc(nk)}" style="min-height:32px;padding:0 10px;font-size:13px">✕ ${esc(tx('Decline','ارفض'))}</button>`;
+    li.insertBefore(w,tm||null)})}
+X.bidBtns=bidBtns;
+{const ul=$('nlist');if(ul){new MutationObserver(()=>requestAnimationFrame(bidBtns)).observe(ul,{childList:true});
+  ul.addEventListener('click',async e=>{const b=e.target.closest('[data-bk]');if(!b||!b.dataset.nk)return;e.stopImmediatePropagation();e.preventDefault();const x=D.notifs[b.dataset.nk];if(!x)return;
+    let done={};try{done=JSON.parse(localStorage.getItem('dg_bidh')||'{}')}catch(_){}
+    if(b.dataset.bk==='a'){ // agree on the price: open the painting and its Accept question
+      await openPainting(x.pid);setTimeout(()=>{const ab=document.querySelector('#ptPg [data-accept]');if(ab)ab.click();else D.toast(tx('That bid has already ended.','هالمزايدة خلصت.'),true)},400);return}
+    if(b.dataset.bk==='d'){b.disabled=true;if(!await declineBid(x.pid,x.from)){b.disabled=false;return}}
+    else D.toast('👍 '+tx('The bid stays and the painting shows in the Museum with it. You can accept it any time.','المزايدة باقية واللوحة تطلع بالمتحف معها. تقدر تقبلها بأي وقت.'));
+    done[b.dataset.nk]=b.dataset.bk;try{localStorage.setItem('dg_bidh',JSON.stringify(done))}catch(_){}
+    const w=b.parentNode;w.innerHTML=`<span class="ltag">${esc(b.dataset.bk==='k'?tx('✓ Kept','✓ أبقيتها'):tx('✕ Declined','✕ رفضتها'))}</span>`},true)}}
 {const ul=$('nlist');if(ul){new MutationObserver(()=>requestAnimationFrame(()=>{markLong();followBtns()})).observe(ul,{childList:true});
   ul.addEventListener('click',async e=>{const b=e.target.closest('[data-fb]');if(!b)return;e.stopImmediatePropagation();e.preventDefault();if(b.disabled)return;b.disabled=true;await X.follow(b.dataset.fb,b.dataset.n);followBtns()},true);
   ul.addEventListener('click',e=>{ // tapping the name or picture in a notification opens that player's profile
@@ -889,7 +931,7 @@ function watchMuseumNew(){mnOff.forEach(f=>{try{f()}catch(e){}});mnOff=[];MNEW={
   try{mnOff.push(onValue(query(r('posts'),orderByChild('at'),startAt(since),limitToLast(40)),s=>{MNEW.a=s.val()||{};badge()},()=>{}))}catch(e){}
   try{mnOff.push(onValue(query(r('posts'),orderByChild('listedAt'),startAt(since),limitToLast(40)),s=>{MNEW.l=s.val()||{};badge()},()=>{}))}catch(e){}
 }
-function watchNot(){if(notOff)notOff();NOT={};if(!D.me)return;notOff=onValue(query(r('notifs/'+D.me),limitToLast(60)),s=>{const had=Object.keys(NOT).length;NOT=s.val()||{};badge();if(had&&Object.values(NOT).some(x=>x&&x.type==='declined'&&(+x.at||0)>D.now()-120000))watchBids()},()=>{})}
+function watchNot(){if(notOff)notOff();NOT={};if(!D.me)return;notOff=onValue(query(r('notifs/'+D.me),limitToLast(60)),s=>{const had=Object.keys(NOT).length;NOT=s.val()||{};badge();if(had&&Object.values(NOT).some(x=>x&&(x.type==='declined'||x.type==='bidno')&&(+x.at||0)>D.now()-120000))watchBids()},()=>{})}
 
 /* ---------- start (called from major.js) ---------- */
 let pFor='';
@@ -897,7 +939,7 @@ export function init(){
   setInterval(()=>{
     if(!D.acct){pFor='';return}
     if(pFor===D.me)return;pFor=D.me;
-    watchBids();watchNot();watchMuseumNew();ccWatch(D.me);
+    watchBids();watchNot();watchWall();watchMuseumNew();ccWatch(D.me);
     const cleanFavs=()=>{for(const pid of Object.keys(S.favs||{})){if(!D.okPid(pid))continue;get(r(`posts/${pid}/own`)).then(x=>{const o=x.val();if(x.exists()&&o!==D.me)remove(r(`users/${D.me}/favs/${pid}`)).catch(()=>{})}).catch(()=>{})}};
     onValue(r(`users/${D.me}/favs`),s=>{S.favs=s.val()||{};cleanFavs()},()=>{});
     onValue(r(`drafts/${D.me}`),()=>cleanFavs(),()=>{}); // a painting sold away -> out of my Favorites at once

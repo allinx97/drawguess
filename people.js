@@ -36,6 +36,12 @@ const css=document.createElement('style');css.textContent=`
 .prlight{color:#16171b}.prlight .mjtabs button:not(.on){background:#f1f2f5;color:#16171b;border-color:#e3e5ea}.prlight .mjsub{color:#6b6e76}.prlight .mjstats div{background:#f1f2f5;color:#16171b}.prlight .mjstats small{color:#6b6e76}
 .prlight .prbtns button:not(.pri):not(.on):not(.danger),.prlight .mjgrid .mjcard,.prlight .prbody button.qbtn{background:#f1f2f5;color:#16171b;border-color:#e3e5ea}
 .prlight .mjcard{background:#fff;color:#16171b;border-color:#e3e5ea}.prlight .mjcard .t,.prlight .mjcard .row2>span:not([class*="tag"]):not([style*="color"]){color:#16171b}.prlight .mjcard small,.prlight .mjcard .sub{color:#6b6e76}
+.arrbtn{background:#ffd34d;color:#2a2000;border:0;border-radius:14px;padding:9px 18px;font-weight:900;font-size:14px}
+.arrbar{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#2f5bff14;border-radius:14px;padding:8px 12px;margin:0 0 10px;font-size:13px;font-weight:800}.arrbar button{background:#2f5bff;color:#fff;border:0;border-radius:12px;padding:8px 16px;font-weight:900;flex:none}
+.arrc{position:relative;touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:transform .15s}.arrc .mjcard{pointer-events:none}
+.arrc.arrlift{transform:scale(1.06);z-index:5;box-shadow:0 10px 28px #0005;border-radius:16px;touch-action:none}.arrc.arrhl{outline:3px solid #ffd34d;outline-offset:2px;border-radius:16px}
+.arrn{position:absolute;top:-6px;left:-6px;z-index:3;background:#16171b;color:#fff;border-radius:50%;width:26px;height:26px;display:grid;place-items:center;font-weight:900;font-size:13px}
+.arrctl{display:flex;gap:5px;margin-top:6px}.arrctl button{flex:1;border:0;background:#f1f2f5;color:#16171b;border-radius:10px;padding:7px 0;font-weight:900;font-size:15px}.arrctl .f{flex:2;font-size:12px;background:#ffd34d;color:#2a2000}.arrctl button:disabled{opacity:.3}
 .prdark .prbtns button:not(.pri):not(.on):not(.danger){background:#ffffff26;color:#fff;border-color:#ffffff33}
 .prdark .mjcard{background:#ffffff14;color:#fff;border-color:#ffffff33}.prdark .mjcard .t,.prdark .mjcard .row2>span:not([class*="tag"]):not([style*="color"]){color:#fff}.prdark .mjtabs button:not(.on){background:#ffffff26;color:#fff;border-color:#ffffff33}
 .prdark,.prdark .mjsub,.prdark .ltag{color:#fff}.prdark .mjstats div{background:#ffffff22}
@@ -68,9 +74,36 @@ async function removeFollower(id){try{await update(D.ref(D.db),{[`followers/${D.
 X.follow=follow;X.unfollow=unfollow;
 
 /* ---------- profile ---------- */
-let prId=null,prName='',prTab='show',oldPins=[];
+// ---- arrange the Showroom: arrows + hold and drag; order saved as drafts/{me}/{pid} = number (bigger = earlier) ----
+async function saveOrder(order){const base=D.now(),o={};order.forEach((k,i)=>{if(k.startsWith('w:'))o[`wall/${k.slice(2)}/o`]=base-i;else o[`drafts/${D.me}/${k}`]=base-i});try{await update(r(),o)}catch(e){D.wErr&&D.wErr(e)}}
+function wireArrange(grid,show){
+  let order=[...grid.querySelectorAll('.arrc')].map(c=>c.dataset.ak);
+  const renum=()=>{const cs=[...grid.querySelectorAll('.arrc')];order=cs.map(c=>c.dataset.ak);cs.forEach((c,i)=>{c.querySelector('.arrn').textContent=i+1;const b=c.querySelectorAll('[data-mv]');b[0].disabled=!i;b[1].disabled=!i;b[2].disabled=i===cs.length-1})};
+  grid.querySelectorAll('[data-mv]').forEach(b=>b.onclick=e=>{e.stopPropagation();const c=b.closest('.arrc'),v=b.dataset.mv;
+    if(v==='first')grid.insertBefore(c,grid.firstElementChild);else if(v==='-1'&&c.previousElementSibling)grid.insertBefore(c,c.previousElementSibling);else if(v==='1'&&c.nextElementSibling)grid.insertBefore(c.nextElementSibling,c);
+    renum();c.classList.add('arrhl');setTimeout(()=>c.classList.remove('arrhl'),500);saveOrder(order)});
+  // hold and drag
+  let hold=null,drag=null,sc=null;
+  const at=(x,y,skip)=>[...grid.querySelectorAll('.arrc')].find(k=>{if(k===skip)return false;const b=k.getBoundingClientRect();return x>=b.left&&x<=b.right&&y>=b.top&&y<=b.bottom});
+  const scroller=()=>{let n=grid.parentElement;while(n&&n!==document.body){const st=getComputedStyle(n);if(/(auto|scroll)/.test(st.overflowY)&&n.scrollHeight>n.clientHeight)return n;n=n.parentElement}return document.scrollingElement};
+  // moving a card in the page drops the finger "capture", so the drag listens on the whole window
+  const move=e=>{if(!drag)return;e.preventDefault();const c=drag.c;
+    const t=at(e.clientX,e.clientY,c);if(t){const cs=[...grid.children],a=cs.indexOf(c),b=cs.indexOf(t);grid.insertBefore(c,a<b?t.nextElementSibling:t);renum()}
+    if(sc){const h=window.innerHeight;if(e.clientY<90)sc.scrollTop-=14;else if(e.clientY>h-90)sc.scrollTop+=14}};
+  const end=()=>{if(hold){clearTimeout(hold);hold=null}if(drag){drag.c.classList.remove('arrlift');drag=null;window.removeEventListener('pointermove',move);renum();saveOrder(order)}};
+  grid.querySelectorAll('.arrc').forEach(c=>{
+    c.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;const x0=e.clientX,y0=e.clientY;
+      const early=ev=>{if(hold&&Math.hypot(ev.clientX-x0,ev.clientY-y0)>10){clearTimeout(hold);hold=null}};c.addEventListener('pointermove',early);
+      hold=setTimeout(()=>{hold=null;c.removeEventListener('pointermove',early);drag={c};c.classList.add('arrlift');try{navigator.vibrate&&navigator.vibrate(15)}catch(_){}sc=scroller();window.addEventListener('pointermove',move,{passive:false})},280)});
+    c.addEventListener('contextmenu',e=>e.preventDefault());
+  });
+  window.addEventListener('pointerup',end);window.addEventListener('pointercancel',end);
+  // stop the page scrolling while a card is lifted (iPhone)
+  grid.addEventListener('touchmove',e=>{if(drag)e.preventDefault()},{passive:false});
+}
+let prId=null,prName='',prTab='show',oldPins=[],prArr=false;
 async function openProfile(id,name){
-  if(!D.okId(id))return;if(prId!==id)prTab='show';prId=id;prName=name||'';
+  if(!D.okId(id))return;if(prId!==id){prTab='show';prArr=false}prId=id;prName=name||'';
   const me=id===D.me,adm=isAdminId(id)||(me&&D.isAdmin);
   let u={};try{u=(await get(r('users/'+id))).val()||{}}catch(e){}
   name=u.name||name||'?';prName=name;
@@ -98,11 +131,15 @@ async function openProfile(id,name){
   }
   // tabs: Favorites | Showroom
   const favs=Object.keys(me?S.favs||{}:(u.favs||{})).filter(D.okPid).slice(0,6);
-  const show=Object.keys((await get(r('drafts/'+id)).catch(()=>null))?.val()||{}).filter(D.okPid);
+  const dv=(await get(r('drafts/'+id)).catch(()=>null))?.val()||{};
+  const show=Object.keys(dv).filter(D.okPid).sort((a,b)=>(+dv[b]||0)-(+dv[a]||0)); // the owner's chosen order (newest first by default)
   let wall=[];if(adm){try{const w=(await get(r('wall'))).val()||{};wall=Object.entries(w).filter(([k,v])=>v&&!v.arch&&D.okPid(v.pid)).sort((a,b)=>(+b[1].at||0)-(+a[1].at||0))}catch(e){}}
   const max=me?X.showroomMax():null;
   h+=`<div class="mjtabs" style="justify-content:center"><button data-pt="show" class="${prTab==='show'?'on':''}">🖼️ ${esc(tx('Showroom','المعرض'))} ${show.length+wall.length}${max?'/'+max:''}</button><button data-pt="fav" class="${prTab==='fav'?'on':''}">⭐ ${esc(tx('Favorites','المفضّلة'))} ${favs.length}/6</button></div>
-    ${prTab==='show'?`<p class="mjsub" style="text-align:center">${esc(tx('A public gallery of paintings.','معرض عام للوحات.'))} <button class="help" data-help="showroom">?</button></p>`:''}<div class="mjgrid" data-pgrid>…</div>`;
+    ${prTab==='show'&&!prArr?`<p class="mjsub" style="text-align:center">${esc(tx('A public gallery of paintings.','معرض عام للوحات.'))} <button class="help" data-help="showroom">?</button></p>`:''}
+    ${prTab==='show'&&me&&(show.length+(adm?wall.length:0))>1&&!prArr?`<div style="display:flex;justify-content:center;margin:0 0 10px"><button class="arrbtn" data-arr>↕️ ${esc(tx('Arrange','رتّب'))}</button></div>`:''}
+    ${prTab==='show'&&me&&prArr?`<div class="arrbar"><span>↕️ ${esc(tx('Hold and drag, or use the arrows','اضغط مطوّل واسحب، أو استخدم الأسهم'))}</span><button data-arrdone>✓ ${esc(tx('Done','تم'))}</button></div>`:''}
+    <div class="mjgrid" data-pgrid>…</div>`;
   const el=page('prPg2',name,h);
   watchProfile(id);
   { // the top bar stays; once the banner scrolls away it gets a solid background and the player's name
@@ -118,18 +155,23 @@ async function openProfile(id,name){
   ban.onclick=e=>{if(e.target.closest('button'))return;bannerView(ban.style.backgroundImage,cr&&!cr.hidden?cr.textContent:'')};
   // grid
   const grid=el.querySelector('[data-pgrid]');
+  const showList=(adm?wall.map(([k,w])=>({ak:'w:'+k,pid:w.pid,wk:k,v:+w.o||+w.at||0})):[]).concat(show.map(k=>({ak:k,pid:k,v:+dv[k]||0}))).sort((a,b)=>b.v-a.v);
   let ids=prTab==='fav'?favs:show;
   const _lp=await Promise.all([...ids,...wall.map(w=>w[1].pid)].map(k=>X.loadP(k)));
   if(prTab==='fav')ids=ids.filter((k,i)=>{const q=_lp[i];return !q||!q.own||q.own===id}); // sold paintings leave Favorites straight away
   let cards=(await Promise.all(ids.map(k=>X.cardHtml(k)))).join('');
-  if(prTab==='show'&&wall.length)cards=(await Promise.all(wall.map(async([k,w])=>{const c=await X.cardHtml(w.pid);return c.replace('<div class="pcwrap">',`<div class="pcwrap"><span class="featured">⭐ ${esc(tx('Featured','مميّزة'))}</span>`).replace('data-open=',`data-wk="${esc(k)}" data-open=`)}))).join('')+cards;
+  if(prTab==='show'&&adm&&wall.length)cards=(await Promise.all(showList.map(async it=>{const c=await X.cardHtml(it.pid);if(!c||!it.wk)return c;return c.replace('<div class="pcwrap">',`<div class="pcwrap"><span class="featured">⭐ ${esc(tx('Featured','مميّزة'))}</span>`).replace('data-open=',`data-wk="${esc(it.wk)}" data-open=`)}))).join('');
   if(prTab==='fav'&&!favs.length){ // older pinned paintings (before the update)
     try{const a=(await get(r('art/'+id))).val()||{};const old=Object.values(a).filter(x=>x&&D.IMG_RE.test(x.img||'')).slice(0,6);oldPins=old;
       cards+=old.map((x,i)=>`<div class="mjcard" data-oldpin="${i}"><div class="pcwrap">${X.framed({img:x.img,fr:'wood'})}</div><span class="t">${esc(tx('Untitled','بدون اسم'))}</span><div class="row2"><span class="byn">${esc(D.n15(name||''))}</span></div></div>`).join('')}catch(e){}
   }
+  if(prTab==='show'&&me&&prArr){ // arrange mode: numbered cards with arrows, hold-and-drag
+    const L=showList;cards=(await Promise.all(L.map(async(it,i)=>{const c=await X.cardHtml(it.pid);if(!c)return '';return `<div class="arrc" data-ak="${esc(it.ak)}">${it.wk?`<span class="featured" style="position:absolute;top:-6px;right:-4px;z-index:3">⭐</span>`:''}<span class="arrn">${i+1}</span>${c.replace('data-open=','data-noopen=')}<div class="arrctl"><button data-mv="-1" ${i?'':'disabled'}>${D.ui==='ar'?'▶':'◀'}</button><button class="f" data-mv="first" ${i?'':'disabled'}>⭐ ${esc(tx('First','الأول'))}</button><button data-mv="1" ${i<L.length-1?'':'disabled'}>${D.ui==='ar'?'◀':'▶'}</button></div></div>`}))).join('');
+  }
   grid.innerHTML=cards||`<p class="mjsub" style="grid-column:1/-1;text-align:center">${esc(prTab==='fav'?(me?tx('Open a painting in your Showroom and tap “Add to Favorites”.','افتح لوحة من معرضك واضغط “أضف للمفضّلة”.'):tx('No favorites yet.','ما في مفضّلة للحين.')):(me?D.T('noDrafts'):tx('Nothing here yet.','ما في شي هني للحين.')))}</p>`;
   grid.className=prTab==='fav'?'mjgrid':'grid2';
   X.wireCards(grid);
+  if(prTab==='show'&&me&&prArr)wireArrange(grid,show);
   grid.querySelectorAll('[data-oldpin]').forEach(c=>c.onclick=()=>{const x=oldPins[+c.dataset.oldpin];if(x)popup(`<div style="display:flex;justify-content:center">${X.framed({img:x.img,fr:'wood'},260)}</div><p class="mjsub" style="text-align:center">${esc(tx('An older painting, pinned before the update.','لوحة قديمة، مثبّتة قبل التحديث.'))}</p>`,[{t:tx('Close','إغلاق'),pri:1}])});
   if(D.isAdmin&&me)grid.querySelectorAll('[data-wk]').forEach(c=>{c.addEventListener('contextmenu',e=>{e.preventDefault();X.wallMenu&&X.wallMenu(c.dataset.wk)})});
   D.avRefresh(id,true);
@@ -137,6 +179,7 @@ async function openProfile(id,name){
   const on=(s,f)=>el.querySelectorAll(s).forEach(b=>b.onclick=e=>{e.stopPropagation();f(b,e)});
   on('[data-back2]',()=>closeMj('prPg2'));
   on('[data-edit]',()=>openEdit());
+  on('[data-arr]',()=>{prArr=true;openProfile(id,name)});on('[data-arrdone]',()=>{prArr=false;openProfile(id,name)});
   on('[data-ws]',()=>X.openWorkshop());
   on('[data-follow]',async b=>{b.disabled=true;b.classList.remove('pri');b.textContent='✓ '+tx('Following','أتابعه');FOL[id]={name};await follow(id,name);openProfile(id,name)});
   on('[data-unfollow]',()=>popup(`<h2>${esc(tx('Unfollow','إلغاء المتابعة'))} ${esc(D.n15(name))}?</h2>`,[{t:tx('Unfollow','إلغاء المتابعة'),danger:1,fn:async()=>{const b=el.querySelector('[data-unfollow]');if(b){b.disabled=true;b.classList.add('pri');b.textContent='+ '+tx('Follow','تابع')}delete FOL[id];await unfollow(id);openProfile(id,name)}},{t:tx('Cancel','إلغاء')}]));
