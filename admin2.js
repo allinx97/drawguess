@@ -64,7 +64,7 @@ async function openInbox(){
   el.querySelectorAll('[data-dels]').forEach(b=>b.onclick=()=>D.ask(tx('Delete this suggestion?','تحذف هذا الاقتراح؟'),tx('Delete','احذف'),async()=>{await remove(r('suggestions/'+b.dataset.dels)).catch(D.wErr);openInbox()}));
   el.querySelectorAll('[data-rep]').forEach(b=>b.onclick=()=>{
     popup(`<h2>↩️ ${esc(tx('Reply','رد'))}</h2><textarea class="mjinput" data-t maxlength="300" style="min-height:100px"></textarea>`,[{t:tx('Send','أرسل'),pri:1,fn:()=>{}},{t:tx('Cancel','إلغاء')}]);
-    const w=document.querySelector('.mjwrap:last-child');w.querySelector('[data-i="0"]').onclick=async e=>{e.stopPropagation();const v=w.querySelector('[data-t]').value.trim().slice(0,300);if(!v)return;w.remove();
+    const w=[...document.querySelectorAll('.mjwrap')].pop();w.querySelector('[data-i="0"]').onclick=async e=>{e.stopPropagation();const v=w.querySelector('[data-t]').value.trim().slice(0,300);if(!v)return;w.remove();
       const u=b.dataset.u,k=push(r('notifs/'+u)).key;
       try{await update(D.ref(D.db),{[`suggestions/${b.dataset.rep}/reply`]:v,[`suggestions/${b.dataset.rep}/repliedAt`]:serverTimestamp(),[`notifs/${u}/${k}`]:{type:'reply',from:D.me,fromName:'Admin',text:v.slice(0,60),at:serverTimestamp()}});openInbox()}catch(err){D.wErr(err)}};
   });
@@ -106,7 +106,7 @@ async function playerCard(id,name){
     <div class="pacts"><button data-a="prof">👤 ${esc(tx('Profile','الملف'))}</button><button data-a="msg">💬 ${esc(tx('Message','رسالة'))}</button><button data-a="chats">👁️ ${esc(tx('View chats','شوف المحادثات'))}</button>
     <button data-a="gift">🎁 ${esc(tx('Gift','هدية'))}</button><button data-a="take">➖ ${esc(tx('Take back','اسحب'))}</button><button data-a="lv">⬆️ ${esc(tx('Set level','حدد المستوى'))}</button>
     <button data-a="mute">🔇 ${esc(m.mute>now?tx('Unmute','فك الكتم'):tx('Mute','اكتم'))}</button><button data-a="ban" class="danger">⛔ ${esc(m.ban>now?tx('Unban','فك الحظر'):tx('Ban','احظر'))}</button></div>`,[{t:tx('Close','إغلاق')}],{sheet:1});
-  const w=document.querySelector('.mjwrap:last-child');
+  const w=[...document.querySelectorAll('.mjwrap')].pop();
   w.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{w.remove();({
     prof:()=>D.openProfile(id,name),msg:()=>D.openDm(id,name),chats:()=>{adminLog('view chats',{who:name});D.adminOpenPlayer(id,name)},
     gift:()=>X.openGift(id,name),take:()=>takeBack(id,name,v),lv:()=>setLevel(id,name,v),
@@ -115,13 +115,13 @@ async function playerCard(id,name){
 function takeBack(id,name,v){
   const sup=v.sup||{};
   popup(`<h2>➖ ${esc(tx('Take back from','اسحب من'))} ${esc(name)}</h2>${['coins','paint','canvas','wood'].map(k=>`<div class="ecorow"><span class="grow">${{coins:'🪙',paint:'🎨',canvas:'🖼️',wood:'🪵'}[k]} ${k==='coins'?fmt(v.coins|0):fmt(sup[k]|0)}</span><input type="number" min="0" data-k="${k}" value="0"></div>`).join('')}`,[{t:tx('Take','اسحب'),danger:1,fn:()=>{}},{t:tx('Cancel','إلغاء')}]);
-  const w=document.querySelector('.mjwrap:last-child');w.querySelector('[data-i="0"]').onclick=async e=>{e.stopPropagation();const o={},got={};
+  const w=[...document.querySelectorAll('.mjwrap')].pop();w.querySelector('[data-i="0"]').onclick=async e=>{e.stopPropagation();const o={},got={};
     w.querySelectorAll('[data-k]').forEach(i=>{const n=Math.max(0,Math.round(+i.value||0));if(!n)return;const k=i.dataset.k;got[k]=n;if(k==='coins')o[`users/${id}/coins`]=Math.max(0,(v.coins|0)-n);else o[`users/${id}/sup/${k}`]=Math.max(0,((v.sup||{})[k]|0)-n)});
     w.remove();if(!Object.keys(o).length)return;try{await update(D.ref(D.db),o);adminLog('take back',{who:name,...got});D.toast('✓')}catch(err){D.wErr(err)}};
 }
 function setLevel(id,name,v){
   popup(`<h2>⬆️ ${esc(tx('Set level for','حدد مستوى'))} ${esc(name)}</h2><input class="mjinput" type="number" min="1" max="100" data-l value="${D.levelOf(v.xp|0)}">`,[{t:tx('Save','احفظ'),pri:1,fn:()=>{}},{t:tx('Cancel','إلغاء')}]);
-  const w=document.querySelector('.mjwrap:last-child');w.querySelector('[data-i="0"]').onclick=async e=>{e.stopPropagation();const l=Math.max(1,Math.min(100,Math.round(+w.querySelector('[data-l]').value||1)));w.remove();
+  const w=[...document.querySelectorAll('.mjwrap')].pop();w.querySelector('[data-i="0"]').onclick=async e=>{e.stopPropagation();const l=Math.max(1,Math.min(100,Math.round(+w.querySelector('[data-l]').value||1)));w.remove();
     try{await update(r('users/'+id),{xp:D.lvTotal(l)});adminLog('set level',{who:name,level:l});D.toast('✓')}catch(err){D.wErr(err)}};
 }
 function modSet(id,name,kind,undo){
@@ -129,7 +129,7 @@ function modSet(id,name,kind,undo){
   const opts=[[3600000,tx('1 hour','ساعة')],[86400000,tx('1 day','يوم')],[7*86400000,tx('1 week','أسبوع')],[30*86400000,tx('1 month','شهر')],[NEVER,tx('Forever','للأبد')]];
   popup(`<h2>${kind==='ban'?'⛔ '+esc(tx('Ban','احظر')):'🔇 '+esc(tx('Mute','اكتم'))} ${esc(name)}</h2><p class="mjsub">${esc(kind==='ban'?tx('A banned player cannot log in.','المحظور ما يقدر يدخل.'):tx('A muted player cannot chat, message or comment.','المكتوم ما يقدر يكتب بالدردشة ولا يرسل رسائل ولا يعلّق.'))}</p>
     <input class="mjinput" data-why maxlength="80" placeholder="${esc(tx('Reason (optional)','السبب (اختياري)'))}"><div class="pacts" style="margin-top:8px">${opts.map(([ms,n])=>`<button data-ms="${ms}">${esc(n)}</button>`).join('')}</div>`,[{t:tx('Cancel','إلغاء')}]);
-  const w=document.querySelector('.mjwrap:last-child');
+  const w=[...document.querySelectorAll('.mjwrap')].pop();
   w.querySelectorAll('[data-ms]').forEach(b=>b.onclick=async()=>{const ms=+b.dataset.ms,why=w.querySelector('[data-why]').value.trim().slice(0,80);w.remove();
     try{await update(r('mod/'+id),{[kind]:ms>=NEVER?NEVER:D.now()+ms,why:why||null,name:D.n15(name)});adminLog(kind,{who:name,for:b.textContent,why});D.toast('✓')}catch(e){D.wErr(e)}});
 }
@@ -149,7 +149,7 @@ const ECO_LABEL={sellPaint:'Sell paint (coins)',sellCanvas:'Sell canvas',sellWoo
   finishCoins:'Finish a game (coins)',winCoins:'Win bonus (coins)',dailyCoins:'Daily reward (coins)',likeCoins:'Coins per like',paintPerGuess:'Paint per correct guess',canvasPerDraw:'Canvas per turn drawn',
   woodFinish:'Wood for finishing',woodWin:'Extra wood for winning',firstWinXp:'First win of the day XP',firstWinCoins:'First win coins',firstWinPaint:'First win paint',levelUpCoins:'Level-up coins × level',
   titleCoins:'New title coins',museumFee:'Museum fee %',minPrice:'Lowest price',maxPrice:'Highest price',sellBase:'Sell to game base',artistTip:'Collection artist tip',dayLimitSellBreak:'Sell/Break per day',
-  mpValue:'Masterpiece name value',tradeXpSold:'XP painting sold',tradeXpBought:'XP painting bought',tradeXpCraft:'XP frame crafted',tradeXpBreak:'XP painting broken',tradeXpSupplies:'XP supplies sold',tradeXpCap:'Trading XP daily cap',
+  mpValue:'Masterpiece name value',commentWait:'Seconds between comments',tradeXpSold:'XP painting sold',tradeXpBought:'XP painting bought',tradeXpCraft:'XP frame crafted',tradeXpBreak:'XP painting broken',tradeXpSupplies:'XP supplies sold',tradeXpCap:'Trading XP daily cap',
   welcomeCoins:'Welcome coins',welcomePaint:'Welcome paint',welcomeCanvas:'Welcome canvas',welcomeWood:'Welcome wood',marketLevel:'Museum buying unlocks at level',showroomStart:'Showroom start slots',showroomMax:'Showroom max slots',
   perkNameUntitled:'Name untitled per week',perkNameFee:'Name fee',perkRename:'Renames per week',perkRenameFee:'Rename fee',perkGifts:'Gifts per week',perkGiftCoins:'Gift max coins',perkGiftSup:'Gift max of each supply',
   perkClearance:'Clearance per day',perkForge:'Forge per day',perkForgePaint:'Forge paint cost',perkPaintOver:'Paint over per day',perkPaintOverPaint:'Paint over paint cost',perkSpotlight:'Spotlight per day'};
@@ -233,9 +233,11 @@ X.hangOnWall=function(p){
   popup(`<div class="mjpop-ic">🖼️</div><h2>${esc(tx('Hang on my wall','علّقها على جداري'))}</h2><p class="mjsub">${esc(tx('A copy shows in your Showroom with ⭐ Featured. The painting stays with its owner.','نسخة تطلع في معرضك مع ⭐ مميّزة. اللوحة تبقى مع صاحبها.'))}</p>
     <label style="display:flex;gap:8px;align-items:center;justify-content:center"><input type="checkbox" data-g> 🎁 ${esc(tx('Also send the artist a gift','وأرسل للرسّام هدية'))}</label>`,
     [{t:tx('Hang it','علّقها'),pri:1,fn:()=>{}},{t:tx('Cancel','إلغاء')}]);
-  const w=document.querySelector('.mjwrap:last-child');
+  const w=[...document.querySelectorAll('.mjwrap')].pop();
   w.querySelector('[data-i="0"]').onclick=async e=>{e.stopPropagation();gift=w.querySelector('[data-g]').checked;w.remove();
     const done=async(sent)=>{try{const k=push(r('wall')).key,o={[`wall/${k}`]:{pid:p.pid,at:serverTimestamp()}};
+        o[`feed/${push(r('feed')).key}`]={t:'wall',by:D.me,u:p.uid,n:String(p.name||'').slice(0,20),pid:p.pid,w:String(p.word||'').slice(0,40),at:serverTimestamp()}; // Feed
+        o[`posts/${p.pid}/hist/${push(r('posts/'+p.pid+'/hist')).key}`]={t:'wall',back:Object.values(p.hist||{}).some(x=>x&&x.t==='unwall')?1:null,n:String((p.own?p.ownName:p.name)||'').slice(0,20),at:serverTimestamp()}; // Passport stamp
         // always tell the artist in their notifications (with the gift and note, if any)
         const nk=push(r('notifs/'+p.uid)).key,nt={type:'hang',from:D.me,fromName:'Admin',pid:p.pid,word:p.word||'',at:serverTimestamp()};
         if(sent&&typeof sent==='object'){const parts=[];if(sent.coins)parts.push('🪙 '+sent.coins);for(const [s2,e2] of [['paint','🎨'],['canvas','🖼️'],['wood','🪵']])if(sent[s2])parts.push(e2+' '+sent[s2]);if(sent.frame)parts.push('🖼️ '+(X.frameName?X.frameName(sent.frame):sent.frame));
@@ -255,7 +257,7 @@ async function openWall(){
   const el=page('admWall','⭐ '+tx('My wall','جداري'),h);
   el.querySelectorAll('[data-op]').forEach(b=>b.onclick=()=>X.openPainting(b.dataset.op));
   el.querySelectorAll('[data-ar]').forEach(b=>b.onclick=async()=>{await update(r('wall/'+b.dataset.ar),{arch:b.dataset.v==='1'?true:null}).catch(D.wErr);adminLog(b.dataset.v==='1'?'archive featured':'unarchive featured',{});openWall()});
-  el.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>D.ask(tx('Delete it from your wall?','تحذفها من جدارك؟'),tx('Delete','احذف'),async()=>{await remove(r('wall/'+b.dataset.del)).catch(D.wErr);adminLog('delete featured',{});openWall()}));
+  el.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>D.ask(tx('Delete it from your wall?','تحذفها من جدارك؟'),tx('Delete','احذف'),async()=>{const wv=(await get(r('wall/'+b.dataset.del)).catch(()=>null));const wp=wv&&wv.val()&&wv.val().pid;const o={['wall/'+b.dataset.del]:null};if(wp&&D.okPid(wp))o[`posts/${wp}/hist/${push(r('posts/'+wp+'/hist')).key}`]={t:'unwall',at:serverTimestamp()};await update(D.ref(D.db),o).catch(D.wErr);adminLog('delete featured',{});openWall()}));
 }
 X.wallMenu=k=>openWall();
 
@@ -283,7 +285,7 @@ async function openWords(){
     try{await set(r('config/words/'+wCat),{...(x.name?{name:x.name,group:x.group}:{}),add:Object.keys(add).length?add:null,del:Object.keys(nd).length?nd:null});adminLog('words',{cat:wCat});D.toast('✓')}catch(e){D.wErr(e)}};
   el.querySelector('[data-newcat]').onclick=()=>{
     popup(`<h2>+ ${esc(tx('New category','فئة جديدة'))}</h2><input class="mjinput" data-en placeholder="English name"><input class="mjinput" data-ar dir="rtl" placeholder="الاسم بالعربي" style="margin-top:6px">`,[{t:tx('Create','سوّها'),pri:1,fn:()=>{}},{t:tx('Cancel','إلغاء')}]);
-    const w=document.querySelector('.mjwrap:last-child');w.querySelector('[data-i="0"]').onclick=async e=>{e.stopPropagation();const en=w.querySelector('[data-en]').value.trim(),a=w.querySelector('[data-ar]').value.trim();if(!en)return;
+    const w=[...document.querySelectorAll('.mjwrap')].pop();w.querySelector('[data-i="0"]').onclick=async e=>{e.stopPropagation();const en=w.querySelector('[data-en]').value.trim(),a=w.querySelector('[data-ar]').value.trim();if(!en)return;
       const key=('c_'+en.toLowerCase().replace(/[^a-z0-9]+/g,'_')).slice(0,30);w.remove();
       try{await set(r('config/words/'+key),{name:[en,a||en],group:'everyday'});adminLog('new category',{en});wCat=key;D.BASE_WORDS[key]=[[],[],[]];openWords()}catch(err){D.wErr(err)}};
   };
@@ -312,6 +314,7 @@ function watchMod(){
   },()=>{});
 }
 
+X.adm={openInbox,openPlayers,playerCard,setLevel,modSet,takeBack,openMod,openEco,openAnn,openGiftAll,openMuseTools,openWall,openWords,openEvents,openLog};
 export function init(){
   onValue(r('config/words'),s=>{try{D.applyLiveWords(s.val())}catch(e){console.warn('words',e)}},()=>{});
   setInterval(()=>{if(!D.acct){modFor='';return}if(modFor===D.me)return;modFor=D.me;watchMod()},900);

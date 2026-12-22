@@ -1,8 +1,8 @@
 // Draw & Guess — Major update features.
 // This file adds everything new from the "Major update" plan on top of app.js.
 // app.js shares its tools through window.DG (see the end of app.js).
-import {AVATARS2,BANNERS2} from './art.js?v=27';
-import {ico} from './icons.js?v=27';
+import {AVATARS2,BANNERS2} from './art.js?v=50';
+import {ico} from './icons.js?v=50';
 const D=window.DG;
 const {$,esc,r,get,set,update,remove,push,onValue,query,limitToLast,orderByChild,runTransaction,serverTimestamp,increment}=D;const equalTo=(...a)=>D.equalTo(...a),limitToFirst=(...a)=>D.limitToFirst(...a);
 const X=window.DGX={};               // hooks that app.js calls back into
@@ -18,12 +18,12 @@ const fmt=n=>Number(n||0).toLocaleString(ar()?'ar-EG':'en-US');
 Object.assign(D.L.en,{
   dmNote:'Text only, no links. Be kind 🙂',draftMax:'Your Showroom is full. Sell to game, Break or sell a painting to make room.',drafts:'Showroom',saveDraft:'Save to Showroom',savedDraft:'Saved ✓',noDrafts:'Your Showroom is empty. Save drawings after a game, or make one in Express your art.',
   titleL:'Title',myProfile:'My profile ›',levelRoadTag:'🗺️ Level road ›',dailyReady:'Daily reward ready!',claim:'Claim',expressArt:'Express your art',
-  artBarSub:'Draw anything and add it to your Showroom',shop:'Shop',suggest:'Suggestions',talkAdmin:'Talk to admin',rulesHow:'Rules & how to play',
+  artBarSub:'Draw anything and add it to your Showroom',shop:'Shop',suggest:'Ideas',talkAdmin:'Talk to admin',rulesHow:'Rules & how to play',
 });
 Object.assign(D.L.ar,{
   dmNote:'نصوص بس، بدون روابط. خلك طيب 🙂',draftMax:'معرضك مليان. بيعها للعبة أو فكّكها أو بيع لوحة عشان تفضي مكان.',drafts:'المعرض',saveDraft:'احفظ في المعرض',savedDraft:'انحفظت ✓',noDrafts:'معرضك فاضي. احفظ رسمات بعد اللعبة، أو ارسم وحدة في عبّر بفنّك.',
   titleL:'اللقب',myProfile:'ملفي ›',levelRoadTag:'🗺️ طريق المستويات ›',dailyReady:'هديتك اليومية جاهزة!',claim:'استلم',expressArt:'عبّر بفنّك',
-  artBarSub:'ارسم أي شي وحطه في معرضك',shop:'المتجر',suggest:'اقتراحات',talkAdmin:'كلّم الأدمن',rulesHow:'القوانين وطريقة اللعب',
+  artBarSub:'ارسم أي شي وحطه في معرضك',shop:'المتجر',suggest:'أفكار',talkAdmin:'كلّم الأدمن',rulesHow:'القوانين وطريقة اللعب',
 });
 
 /* ---------- economy numbers (plan section 16). The admin can change any of them live (config/eco). ---------- */
@@ -33,7 +33,7 @@ const ECO0={
   paintPerGuess:1,canvasPerDraw:1,woodFinish:2,woodWin:2,
   firstWinXp:100,firstWinCoins:30,firstWinPaint:2,
   levelUpCoins:5,titleCoins:100,museumFee:5,minPrice:25,maxPrice:5000,
-  sellBase:2,artistTip:3,dayLimitSellBreak:3,mpValue:50,
+  sellBase:2,artistTip:3,dayLimitSellBreak:3,mpValue:200,commentWait:5,guessGap:1.5,farmSales:3,
   tradeXpSold:30,tradeXpBought:10,tradeXpCraft:15,tradeXpBreak:5,tradeXpSupplies:5,tradeXpCap:200,
   welcomeCoins:100,welcomePaint:5,welcomeCanvas:5,welcomeWood:10,
   marketLevel:5,showroomStart:3,showroomMax:50,
@@ -430,7 +430,7 @@ function openShop(tab){
     body+=`<p class="mjsub">${esc(tx('Buy supplies with coins. Selling them back is in the Workshop.','اشترِ أدوات بالكوينز. البيع في الورشة.'))}</p>`;
     for(const [k,e,en,a] of [['paint','🎨','Paint','صبغ'],['canvas','🖼️','Canvas','كانفس'],['wood','🪵','Wood','خشب']])
       body+=`<div class="mjrow"><span style="font-size:28px">${e}</span><div class="grow"><b>${esc(tx(en,a))}</b><small>${esc(tx('You have','عندك'))} ${D.isAdmin?'∞':fmt(S.sup[k])}</small></div><button class="pri" data-buysup="${k}">🪙 ${E('buy'+en)}</button></div>`;
-    body+=`<div class="mjrow" style="background:#fff8e1;border-color:#ffd98a"><span style="font-size:28px">📦</span><div class="grow"><b>${esc(tx('Starter pack','باقة البداية'))}</b><small>${esc(tx('10 paint + 5 canvas + 10 wood','١٠ صبغ + ٥ كانفس + ١٠ خشب'))}</small></div><button class="pri" data-pack>🪙 ${E('starterPack')}</button></div>`;
+    body+=`<div class="mjrow spk" style="background:#fff8e1;border-color:#ffd98a"><span style="font-size:28px">📦</span><div class="grow"><b>${esc(tx('Starter pack','باقة البداية'))}</b><small>${esc(tx('10 paint + 5 canvas + 10 wood','١٠ صبغ + ٥ كانفس + ١٠ خشب'))}</small></div><button class="pri" data-pack>🪙 ${E('starterPack')}</button></div>`;
   }
   const el=page('shopPg','🛍️ '+tx('Shop','المتجر'),body);openRefreshers.set('shopPg',()=>openShop());
   el.querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>{shopTab=b.dataset.st;openShop()});
@@ -656,7 +656,7 @@ const gcss=document.createElement('style');gcss.textContent=`
 function guessExplainer(after){
   popup(`<div class="mjpop-ic">👆👆</div>${guessDemo()}<p style="text-align:start;font-size:16px;line-height:1.5">${esc(ar()?GUESS_TXT[1]:GUESS_TXT[0])}</p>`,[{t:tx('Got it!','فهمت!'),pri:1,fn:after}],{modal:true});
 }
-function hookFirstPlay(){
+function hookFirstPlay(){return; // 2.0: replaced by the one-time game hints (tut.js)
   for(const id of ['quick','create','join']){const b=$(id);if(!b||b._mj)continue;b._mj=1;
     b.addEventListener('click',e=>{if(localStorage.getItem('dg_guessHelp'))return;e.stopImmediatePropagation();e.preventDefault();
       localStorage.setItem('dg_guessHelp','1');guessExplainer(()=>b.click())},true)}
@@ -673,7 +673,7 @@ const TOUR=[
  ['shopBtn','The Shop: frames, avatars, banners and more.','المتجر: براويز وأفاتار وبنرات وأكثر.'],
  ['sugBtn','Ideas or problems? Talk to the admin here.','عندك فكرة أو مشكلة؟ كلّم الأدمن من هني.'],
 ];
-function startTour(i=0){
+function startTour(i=0){if(X.tour2)return X.tour2(i);
   const old=document.querySelector('.tour');if(old)old.remove();
   if(i>=TOUR.length){localStorage.setItem('dg_tour','1');return}
   const [id,en,a]=TOUR[i],t=$(id);if(!t||t.offsetParent===null){startTour(i+1);return}
@@ -701,31 +701,49 @@ function welcomeScreen(){
 
 /* ---------- Settings, How to play, Privacy policy, Delete account ---------- */
 X.soundOn=()=>localStorage.getItem('dg_sound')!=='0';
+X.notifOn=()=>localStorage.getItem('eya_notif')!=='0';
 function openSettings(){
-  const body=`<div class="mjrow"><span style="font-size:22px">🔊</span><div class="grow"><b>${esc(tx('Sounds','الأصوات'))}</b><small>${esc(tx('Ticks, confetti and game sounds','صوت المؤقت والاحتفال وأصوات اللعب'))}</small></div><button data-snd class="${X.soundOn()?'pri':''}">${esc(X.soundOn()?tx('On','شغّال'):tx('Off','طافي'))}</button></div>
-  <div class="mjrow"><span style="font-size:22px">🌗</span><div class="grow"><b>${esc(tx('Look','المظهر'))}</b><small>${esc(tx('Auto follows your phone','تلقائي يتبع جهازك'))}</small></div><span style="display:flex;gap:4px">${[['auto',tx('Auto','تلقائي')],['light',tx('Light','فاتح')],['dark',tx('Dark','داكن')]].map(([k,n])=>`<button class="mini ${(localStorage.getItem('dg_theme')||'auto')===k?'pri':''}" data-theme="${k}">${esc(n)}</button>`).join('')}</span></div>
-  <div class="mjrow"><span style="font-size:22px">🌐</span><div class="grow"><b>${esc(tx('Language','اللغة'))}</b></div><button data-lng>${D.ui==='ar'?'English':'العربية'}</button></div>
-  ${D.isAdmin||!D.acct?'':`<div class="mjrow"><span style="font-size:22px">🪪</span><div class="grow"><b>${esc(tx('Username','اسم المستخدم'))}: ${esc(D.acct.name)}</b><small>${esc(renameWait()?tx('You can change it again on ','تقدر تغيّره مرة ثانية يوم ')+new Date(renameWait()).toLocaleDateString(D.ui==='ar'?'ar-KW':'en-GB',{day:'numeric',month:'long'}):tx('You can change it once a month','تقدر تغيّره مرة كل شهر'))}</small></div><button data-ren ${renameWait()?'disabled':''}>${esc(tx('Change','غيّر'))}</button></div>`}
-  <button data-how>📖 ${esc(tx('How to play','طريقة اللعب'))}</button>
-  <button data-guess>✍️ ${esc(tx('How guessing works','كيف التخمين'))}</button>
-  <button data-tour>🧭 ${esc(tx('Replay the tour','عيد الجولة'))}</button>
-  <button data-news>✨ ${esc(tx("What's new",'الجديد'))}</button>
-  <button data-priv>🔐 ${esc(tx('Privacy policy','سياسة الخصوصية'))}</button>
-  <button data-del class="danger">🗑️ ${esc(tx('Delete my account','احذف حسابي'))}</button>
-  <p style="text-align:center;opacity:.6;font-size:13px;margin:14px 0 0">${esc(tx('Version','الإصدار'))} ${X.VERSION}</p>`;
-  const el=page('setPg','⚙️ '+tx('Settings','الإعدادات'),body);
+  const th=localStorage.getItem('dg_theme')||'light',nb=Object.keys(D.myBlocks||{}).length,adm=D.isAdmin||!D.acct;
+  const row=(k,ic,bg,t,sub,right,nw)=>`<div class="strow" ${k?`data-s="${k}"`:''}><span class="sti" style="background:${bg}">${ic}</span><span class="stt"><b>${esc(t)}${nw?` <i class="stnew">${esc(tx('NEW','جديد'))}</i>`:''}</b>${sub?`<small>${esc(sub)}</small>`:''}</span>${right||'<span class="star">›</span>'}</div>`;
+  const tog=(k,on)=>`<button class="sttog${on?' on':''}" data-t="${k}" aria-pressed="${on}"><i></i></button>`;
+  const body=`<div class="stsec">${esc(tx('GAME','اللعب'))}</div><div class="stcard">
+    ${row('','🔊','#e1e6ff',tx('Sounds','الأصوات'),tx('Ticks, confetti and game sounds','صوت المؤقت والاحتفال وأصوات اللعب'),tog('snd',X.soundOn()))}
+    ${row('','🔔','#fff3c4',tx('Notifications','التنبيهات'),tx('Offers, follows, invites','العروض، المتابعات، الدعوات'),tog('ntf',X.notifOn()),1)}
+    ${row('','🌗','#eceaf3',tx('Look','المظهر'),'',`<span class="stseg">${[['auto',tx('Auto','تلقائي')],['light',tx('Light','فاتح')],['dark',tx('Dark','داكن')]].map(([k,n])=>`<button data-theme="${k}" class="${th===k?'on':''}">${esc(n)}</button>`).join('')}</span>`)}
+    ${row('','🌍','#e3f6e8',tx('Language','اللغة'),'',`<span class="stseg"><button data-lng="en" class="${D.ui!=='ar'?'on':''}">English</button><button data-lng="ar" class="${D.ui==='ar'?'on':''}">العربية</button></span>`)}</div>
+    <div class="stsec">${esc(tx('HELP','مساعدة'))}</div><div class="stcard">
+    ${row('how','📖','#e1e6ff',tx('How to play','طريقة اللعب'))}${row('tour','🧭','#ffe1e6',tx('Replay the tour','عيد الجولة'))}${row('news','✨','#ece8ff',tx("What's new",'الجديد'))}</div>
+    <div class="stsec">${esc(tx('ACCOUNT','الحساب'))}</div><div class="stcard">
+    ${adm?'':row('ren','🪪','#e3f6e8',tx('Username','اسم المستخدم')+': '+D.acct.name,renameWait()?tx('You can change it again on ','تقدر تغيّره مرة ثانية يوم ')+new Date(renameWait()).toLocaleDateString(D.ui==='ar'?'ar-KW':'en-GB',{day:'numeric',month:'long'}):tx('You can change it once a month','تقدر تغيّره مرة بالشهر'))}
+    ${row('blk','🚫','#eceaf3',tx('Blocked players','اللاعبين المحظورين'),nb?tx(`${nb} blocked`,`${nb} محظور`):tx('Nobody','ولا أحد'),'',1)}
+    ${row('priv','🔒','#fff3c4',tx('Privacy policy','سياسة الخصوصية'))}${row('out','🚪','#eceaf3',tx('Log out','تسجيل خروج'))}</div>
+    ${D.isAdmin?'':`<button class="stdel" data-del>🗑️ ${esc(tx('Delete my account','احذف حسابي'))}</button>`}
+    <p class="stver">${esc(tx('Version','الإصدار'))} ${esc(X.APP_VER||X.VERSION)}</p>`;
+  const el=page('setPg','⚙️ '+tx('Settings','الإعدادات'),body);el.classList.add('stpg');
   el.querySelectorAll('[data-theme]').forEach(b=>b.onclick=()=>{const t=b.dataset.theme;try{localStorage.setItem('dg_theme',t)}catch(e){}document.documentElement.style.colorScheme=t==='auto'?'':t;if(t==='auto')delete document.documentElement.dataset.th;else document.documentElement.dataset.th=t;openSettings()});
-  el.querySelector('[data-snd]').onclick=()=>{localStorage.setItem('dg_sound',X.soundOn()?'0':'1');openSettings()};
-  el.querySelector('[data-lng]').onclick=()=>{const lb=document.querySelector('[data-lang]');if(lb)lb.click();openSettings()};
-  const rb=el.querySelector('[data-ren]');if(rb)rb.onclick=()=>renameSheet();
-  el.querySelector('[data-how]').onclick=()=>openHowTo();
-  el.querySelector('[data-guess]').onclick=()=>guessExplainer();
-  el.querySelector('[data-tour]').onclick=()=>{closeMj('setPg');D.closePages();setTimeout(()=>startTour(),300)};
-  el.querySelector('[data-priv]').onclick=()=>openPrivacy();
-  el.querySelector('[data-news]').onclick=()=>whatsNew();
-  el.querySelector('[data-del]').onclick=()=>deleteAccount();
+  el.querySelector('[data-t="snd"]').onclick=()=>{localStorage.setItem('dg_sound',X.soundOn()?'0':'1');openSettings()};
+  el.querySelector('[data-t="ntf"]').onclick=()=>{localStorage.setItem('eya_notif',X.notifOn()?'0':'1');openSettings()};
+  el.querySelectorAll('[data-lng]').forEach(b=>b.onclick=()=>{if((D.ui==='ar')===(b.dataset.lng==='ar'))return;const lb=document.querySelector('[data-lang]');if(lb)lb.click();openSettings()});
+  const on=(k,f)=>{const b=el.querySelector(`[data-s="${k}"]`);if(b)b.onclick=f};
+  on('ren',()=>renameSheet());on('how',()=>openHowTo());on('tour',()=>{closeMj('setPg');D.closePages();setTimeout(()=>startTour(),300)});on('news',()=>X.whatsNew());
+  on('blk',()=>openBlocked());on('priv',()=>openPrivacy());on('out',()=>{const b=$('logout');if(b)b.click()});
+  const dl=el.querySelector('[data-del]');if(dl)dl.onclick=()=>deleteAccount();
+}
+function openBlocked(){
+  const L=Object.entries(D.myBlocks||{}).filter(([id])=>D.okId(id));
+  const el=page('blkPg','🚫 '+tx('Blocked players','اللاعبين المحظورين'),`<p class="mjsub">${esc(tx("They can't see your chat or Feed posts, invite you, message you or play Quick play with you. They are not told.","ما يشوفون دردشتك ولا منشوراتك، وما يقدرون يدعونك أو يراسلونك أو يلعبون معك لعب سريع. وما يدرون."))}</p>`+
+    (L.map(([id,v])=>`<div class="strow"><span class="sti">${D.avFor(id,(v&&v.name)||'?')}</span><span class="stt"><b>${esc(D.n15((v&&v.name)||'?'))}</b></span><button class="stub" data-ub="${esc(id)}">${esc(tx('Unblock','فك الحظر'))}</button></div>`).join('')||`<p class="mjsub" style="text-align:center">${esc(tx('You have not blocked anyone.','ما حظرت أحد.'))}</p>`));
+  el.classList.add('stpg');
+  el.querySelectorAll('[data-ub]').forEach(b=>b.onclick=async()=>{try{await remove(r(`blocks/${D.me}/${b.dataset.ub}`));if(D.myBlocks)delete D.myBlocks[b.dataset.ub];D.toast('✓');openBlocked()}catch(e){D.wErr(e)}});
 }
 X.openSettings=openSettings;
+{const c=document.createElement("style");c.textContent=`#setPg .mjhead [data-mjback]{visibility:hidden}.stpg{background:#f4f3fa!important}.stsec{font-size:14px;font-weight:900;color:#6c6889;letter-spacing:.6px;margin:16px 4px 8px}
+.stcard{background:#fff;border-radius:22px;overflow:hidden}.strow{display:flex;align-items:center;gap:12px;padding:12px 14px;cursor:pointer}.stcard .strow+.strow{border-top:1px solid #eceaf3}.stpg>.scr>.strow{background:#fff;border-radius:18px;margin-bottom:8px}
+.sti{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;font-size:22px;flex:none;overflow:hidden}.sti>*{width:42px!important;height:42px!important}.stt{flex:1;min-width:0;display:flex;flex-direction:column}.stt b{font-size:17px;color:#1d1b2e}.stt small{color:#8a86a3;font-weight:700}
+.stnew{font-style:normal;background:#2ecc71;color:#fff;border-radius:9px;padding:1px 7px;font-size:11px;vertical-align:middle}.star{color:#b0acc8;font-size:22px;font-weight:900}
+.sttog{width:58px;height:34px;border-radius:20px;border:0;background:#d8d5e6;position:relative;flex:none}.sttog i{position:absolute;top:4px;left:4px;width:26px;height:26px;border-radius:50%;background:#fff;transition:.2s}.sttog.on{background:#3b5bfd}.sttog.on i{left:28px}
+.stseg{display:flex;gap:4px}.stseg button{border:0;border-radius:12px;background:#efedf7;padding:8px 11px;font-weight:800}.stseg button.on{background:#3b5bfd;color:#fff}
+.stdel{width:100%;margin-top:16px;border:0;border-radius:20px;background:#ffe1e6;color:#e0283c;font-weight:900;font-size:19px;padding:16px}.stver{text-align:center;color:#8a86a3;font-weight:800;margin:14px 0}.stub{border:0;border-radius:12px;background:#efedf7;padding:8px 12px;font-weight:800}`;document.head.appendChild(c)}
 // ---- change username (once every 30 days) ----
 let renamedAt=0;
 function watchRenamed(){renamedAt=0;if(!D.me)return;unsubs.push(onValue(r(`users/${D.me}/renamedAt`),x=>{renamedAt=+x.val()||0},()=>{}))}
@@ -774,19 +792,19 @@ function fixNames(root){if(!D.me||!root||!root.querySelectorAll)return;
     watchName(uid);const nn=NAMES.get(uid);if(nn)applyName(el,nn)}}
 new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes)if(n.nodeType===1)fixNames(n)}).observe(document.body,{childList:true,subtree:true});
 X.fixNames=fixNames;
-function openHowTo(){
-  const P=(en,a)=>`<p>${esc(tx(en,a))}</p>`;
-  const body=`<div style="display:grid;gap:10px;line-height:1.55">
-   <div class="mjsec">🎨 ${esc(tx('A turn','الدور'))}</div>${P('One player gets a secret word and draws it. Everyone else types guesses. Guess right and you get points, more if you are quick. The drawer gets points too.','لاعب ياخذ كلمة سرية ويرسمها. الباقين يكتبون تخمينات. خمّن صح وتاخذ نقاط، وأكثر إذا كنت سريع. والرسّام ياخذ نقاط بعد.')}
-   <div class="mjsec">👆👆 ${esc(tx('Double tap a guess','اضغط مرتين على التخمين'))}</div>${P(GUESS_TXT[0].replace('✍️ How guessing works: ',''),GUESS_TXT[1].replace('✍️ كيف التخمين: ',''))}
-   <div class="mjsec">🚫 ${esc(tx('Impossible word?','كلمة مستحيلة؟'))}</div>${P('The drawer can tap the word to ask everyone to block it. It never shows again for those players.','الرسّام يقدر يضغط على الكلمة ويطلب من الكل يحظرونها. ما تطلع لهم مرة ثانية.')}
-   <div class="mjsec">🎉 ${esc(tx('Party mode (Custom)','وضع الحفلة (كلمات خاصة)'))}</div>${P(HELP.party[0],HELP.party[1])}
-   <div class="mjsec">🪙 ${esc(tx('Coins, supplies and XP','الكوينز والأدوات والخبرة'))}</div>${P('Finishing a game gives coins and wood, winning gives more. Guessing right gives paint, drawing gives canvas. Your first win each day gives a bonus. Use them to craft frames, buy items and paint in Express your art.','إنهاء اللعبة يعطيك كوينز وخشب، والفوز أكثر. التخمين الصح يعطيك صبغ، والرسم يعطيك كانفس. أول فوز باليوم له مكافأة. استخدمها تصنع براويز وتشتري أغراض وترسم في عبّر بفنّك.')}
-   <div class="mjsec">🏛️ ${esc(tx('The Museum','المتحف'))}</div>${P('Every painting is one of a kind. Sell yours, buy others\', or bid. A 5% Museum fee is taken from every sale.','كل لوحة نسخة وحدة بس. بيع لوحاتك، اشترِ من غيرك، أو زايد. عمولة المتحف ٥٪ من كل بيعة.')}
-   <div class="mjsec">🗺️ ${esc(tx('Levels and titles','المستويات والألقاب'))}</div>${P(HELP.road[0],HELP.road[1])}
-   <div class="mjsec">🤝 ${esc(tx('Be kind','خلك طيب'))}</div>${P('No bad words, no cheating, no spam. Report anything bad. The admin may read chats to keep everyone safe.','لا كلام سيئ ولا غش ولا إزعاج. بلّغ عن أي شي سيئ. الأدمن ممكن يقرأ المحادثات عشان سلامة الكل.')}
-  </div>`;
-  page('howPg','📖 '+tx('How to play','طريقة اللعب'),body);
+function openHowTo(){ // 2.0: 7 short cards + Replay the tour
+  const C=[['✏️','#ece8ff',['Draw or guess','ارسم أو خمّن'],['Each turn one player draws a secret word. Everyone else guesses.','كل دور لاعب يرسم كلمة سرية. الباقين يخمّنون.']],
+    ['🏆','#e3f6e8',['Points','النقاط'],['Faster guess = more points (100 → 20). Exact word = +20 bonus. The drawer gets half.','أسرع تخمين = نقاط أكثر (١٠٠ ← ٢٠). الكلمة بالضبط = +٢٠ بونص. الرسّام ياخذ النص.']],
+    ['🤏','#fff3c4',['Close guesses','التخمين القريب'],['The drawer can double-tap a close guess to give the point.','الرسّام يقدر يضغط مرتين على التخمين القريب ويعطيه النقطة.']],
+    ['🎨','#ffe9d6',['Express your art','عبّر بفنّك'],['Draw paintings, add a frame, hang them in your Showroom. Uses canvas + paint.','ارسم لوحات، حط برواز، علّقها في معرضك. ياخذ كانفس + صبغ.']],
+    ['🔥','#ffe1e6',['Daily challenge','التحدي اليومي'],['One theme a day. Enter once, vote for your favorite. Top 3 win prizes.','موضوع كل يوم. ادخل مرة، صوّت للي تحبها. أول ٣ يفوزون بجوائز.']],
+    ['🏛️','#fff6cc',['Museum','المتحف'],[`Sell, buy and make offers on paintings. ${E('museumFee')}% Museum fee.`,`بيع واشترِ وقدّم عروض على اللوحات. رسوم المتحف ${E('museumFee')}٪.`]],
+    ['🪙','#e1e6ff',['Coins & supplies','العملات والأدوات'],["Earn them by playing and leveling up. They're only for the game.",'تكسبها من اللعب ومن رفع المستوى. هي بس داخل اللعبة.']]];
+  const body=`<div class="htlist">${C.map(([i,bg,t,s])=>`<div class="htc"><span class="hti" style="background:${bg}">${i}</span><span><b>${esc(tx(t[0],t[1]))}</b><small>${esc(tx(s[0],s[1]))}</small></span></div>`).join('')}</div>
+    <button class="pri httour" data-tour>🗺️ ${esc(tx('Replay the tour','عيد الجولة'))}</button>`;
+  const el=page('howPg','📖 '+tx('How to play','طريقة اللعب'),body);el.classList.add('stpg');
+  el.querySelector('[data-tour]').onclick=()=>{closeMj('howPg');closeMj('setPg');D.closePages();setTimeout(()=>startTour(),300)};
+  if(!document.getElementById('htcss')){const c=document.createElement('style');c.id='htcss';c.textContent=`.htlist{display:flex;flex-direction:column;gap:10px}.htc{display:flex;gap:12px;align-items:flex-start;background:#fff;border-radius:20px;padding:12px}.hti{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font-size:22px;flex:none}.htc b{display:block;font-size:17px;color:#1d1b2e}.htc small{display:block;color:#5c5878;font-weight:700;font-size:14px;line-height:1.4}.httour{width:100%;margin-top:12px;border-radius:18px!important;padding:15px!important;font-size:18px!important}`;document.head.appendChild(c)}
 }
 X.openHowTo=openHowTo;
 function openPrivacy(){
@@ -795,7 +813,7 @@ function openPrivacy(){
    ${P('What we keep: your username, your game progress (level, coins, supplies, items), your drawings and paintings, your messages, follows, reports and suggestions.','اللي نحفظه: اسمك، تقدّمك في اللعبة (المستوى والكوينز والأدوات والأغراض)، رسوماتك ولوحاتك، رسائلك، المتابعات، البلاغات والاقتراحات.')}
    ${P('Where: on Google Firebase servers, only to run the game.','وين: على سيرفرات Google Firebase، بس عشان تشتغل اللعبة.')}
    ${P('We never sell your data and there are no ads that track you.','ما نبيع بياناتك أبد، وما في إعلانات تتبعك.')}
-   ${P('Safety: the admin may read chats and reports to keep players safe. Swear words are hidden automatically.','السلامة: الأدمن ممكن يقرأ المحادثات والبلاغات عشان سلامة اللاعبين. الكلمات السيئة تنخفى تلقائيًا.')}
+   ${P('Safety: swear words are hidden automatically, and you can report or block anyone.','السلامة: الكلمات السيئة تنخفى تلقائيًا، وتقدر تبلّغ عن أي أحد أو تحظره.')}
    ${P('Coins and items are only for the game. They have no real-money value and can\'t be exchanged for money.','الكوينز والأغراض بس للعبة. ما لها قيمة بفلوس حقيقية وما تنصرف بفلوس.')}
    ${P('Delete: you can delete your account anytime in Settings. Your profile, items and messages list are removed.','الحذف: تقدر تحذف حسابك أي وقت من الإعدادات. ينحذف ملفك وأغراضك وقائمة رسائلك.')}
    ${P('Questions: use Suggestions · Talk to admin on the main menu.','أسئلة؟ استخدم اقتراحات · كلّم الأدمن من القائمة الرئيسية.')}</div>`);
@@ -805,7 +823,7 @@ function deleteAccount(){
   if(D.isAdmin){D.toast(tx('The admin account can\'t be deleted here.','حساب الأدمن ما ينحذف من هني.'),true);return}
   popup(`<div class="mjpop-ic">🗑️</div><h2>${esc(tx('Delete your account?','تحذف حسابك؟'))}</h2><p>${esc(tx('Your level, coins, supplies, items, paintings and profile will be deleted for good. This can\'t be undone.','مستواك وكوينزك وأدواتك وأغراضك ولوحاتك وملفك بينحذفون للأبد. ما تقدر ترجعهم.'))}</p><input class="mjinput" data-c placeholder="${esc(tx('Type DELETE','اكتب حذف'))}">`,
    [{t:tx('Delete forever','احذف للأبد'),danger:1,fn:async function(){}},{t:tx('Cancel','إلغاء'),pri:1}]);
-  const w=document.querySelector('.mjwrap:last-child'),btn=w.querySelector('[data-i="0"]');
+  const w=[...document.querySelectorAll('.mjwrap')].pop(),btn=w.querySelector('[data-i="0"]');
   btn.onclick=async e=>{e.stopPropagation();const v=w.querySelector('[data-c]').value.trim();if(v!=='DELETE'&&v!=='حذف'){D.toast(tx('Type DELETE to confirm.','اكتب حذف للتأكيد.'),true);return}
     w.remove();try{const u=D.me,o={};for(const p of ['users','avatars','art','drafts','friends','friendReq','blocks','userChats','notifs','gifts','follows','followers','online','sales'])o[`${p}/${u}`]=null;
       await update(D.ref(D.db),o);
@@ -883,7 +901,7 @@ function renderAnn(){const b=$('annBar');if(!b)return;const a=ANN;const on=a&&a.
 /* ---------- start ---------- */
 let startedFor='';
 export function start(){
-  for(const f of ['paint','people','admin2','play'])import(`./${f}.js?v=27`).then(m=>m.init&&m.init()).catch(e=>console.warn(f,e));
+  for(const f of ['paint','people','admin2','adm3','tut','play','room','game2','social2','chal','update','home2'])import(`./${f}.js?v=50`).then(m=>m.init&&m.init()).catch(e=>console.warn(f,e));
   try{D.applyLang()}catch(e){}
   onValue(r('config/eco'),s=>{ECO={...ECO0,...(s.val()||{})};refreshOpen()},()=>{});
   onValue(r('config/events'),s=>{EVENTS=s.val()||{};refreshOpen()},()=>{});
@@ -901,7 +919,9 @@ async function onLogin(){
   setTimeout(levelRewards,4000);
   try{const u=(await get(r('users/'+D.me))).val()||{};
     const fresh=u.createdAt&&D.now()-u.createdAt<10*60000;
-    if(fresh){if(!welcomeScreen())startTour();localStorage.setItem('dg_news','major')}else{localStorage.setItem('dg_welcomed_'+D.me,'1');if(localStorage.getItem('dg_news')!=='major')setTimeout(whatsNew,1800)}
+    const toured=!!((u.hints&&u.hints.tour)||localStorage.getItem('dg_tour'));
+    if(fresh&&toured){localStorage.setItem('dg_welcomed_'+D.me,'1')} // the 6-stop tour shows once per account, even after logging in again
+    else if(fresh){if(!welcomeScreen())startTour();localStorage.setItem('dg_news','major');try{localStorage.setItem('eya_seen_ver',X.APP_VER||'2.0')}catch(e){}}else{localStorage.setItem('dg_welcomed_'+D.me,'1');if(X.whatsNewDue?X.whatsNewDue():localStorage.getItem('dg_news')!=='major')setTimeout(()=>X.whatsNew(),1800)}
   }catch(e){}
 }
 X.refreshOpen=refreshOpen;
@@ -919,12 +939,12 @@ function whatsNew(){
     :['🎨 5 new brushes: pen, glow, spray, crayon, marker','🪵 Supplies: paint, canvas and wood you earn by playing','🖼️ Express your art: make paintings for your Showroom, with frames and names','🏛️ The Museum: sell, buy, bid, and the Hall of Fame','🔨 The Workshop: craft 20 frames','🛍️ A new Shop: avatars, banners, backgrounds, colours','🗺️ The Level road, new titles and perks','👥 Follow players instead of friends','🎉 New categories and Party mode','💡 Suggestions & talk to admin'];
   popup(`<div class="mjpop-ic">✨</div><h2>${esc(tx("What's new · Major update",'الجديد · التحديث الكبير'))}</h2><div style="text-align:start;display:grid;gap:6px">${L0.map(x=>`<div>${esc(x)}</div>`).join('')}</div>`,[{t:tx("Let's go!",'يلا!'),pri:1}]);
 }
-X.whatsNew=whatsNew;
+if(!X.whatsNew)X.whatsNew=whatsNew;
 
 /* ---------- drawn icons instead of emojis: see icons.js ---------- */
 X.ICO=(k,size)=>ico(k,size);
-X.VERSION='1.17 (Dec 21)';
-{const v=document.getElementById('homeVer');const put=()=>{if(v)v.textContent=tx('Version','الإصدار')+' '+X.VERSION};put();X.homeVer=put;}
+X.VERSION='2.0';
+{const v=document.getElementById('homeVer'),v2=document.getElementById('loginVer');const put=()=>{const t=tx('Version','الإصدار')+' '+X.VERSION;if(v)v.textContent=t;if(v2)v2.textContent=t};put();X.homeVer=put;}
 
 
 /* ---------- drawn icons on the main menu tiles ---------- */

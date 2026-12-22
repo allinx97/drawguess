@@ -45,7 +45,7 @@ X.onLobby=function(ids){
   hd.innerHTML=`<div class="rmhead">🏠 <span>${esc(rn)}</span>${host?'<button class="mini" data-rn>✏️</button>':''}</div><div class="rmmeta">⏱️ ${esc(tx(`About ${mins} minutes`,`تقريبًا ${mins} دقيقة`))}${(st.cats||[]).includes('custom')?' · 🎉 '+esc(tx('Party mode','وضع الحفلة')):''}</div>`;
   const rb=hd.querySelector('[data-rn]');if(rb)rb.onclick=()=>{
     popup(`<h2>✏️ ${esc(tx('Room name','اسم الغرفة'))}</h2><input class="mjinput" data-v maxlength="24" value="${esc(rn)}">`,[{t:tx('Save','احفظ'),pri:1,fn:()=>{}},{t:tx('Cancel','إلغاء')}]);
-    const w=document.querySelector('.mjwrap:last-child');w.querySelector('[data-i="0"]').onclick=async e=>{e.stopPropagation();const v=w.querySelector('[data-v]').value.trim().replace(/\s+/g,' ').slice(0,24);if(!v||D.hasBad(v))return;w.remove();try{await update(r(`rooms/${D.code}/meta`),{rname:v})}catch(err){D.wErr(err)}}};
+    const w=[...document.querySelectorAll('.mjwrap')].pop();w.querySelector('[data-i="0"]').onclick=async e=>{e.stopPropagation();const v=w.querySelector('[data-v]').value.trim().replace(/\s+/g,' ').slice(0,24);if(!v||D.hasBad(v))return;w.remove();try{await update(r(`rooms/${D.code}/meta`),{rname:v})}catch(err){D.wErr(err)}}};
   // ready marks
   const ready=ids.filter(id=>id!==M.hostId&&P[id]&&P[id].ready);
   $('plist').querySelectorAll('[data-card]').forEach(li=>{const id=li.dataset.card;if(P[id]&&P[id].ready&&id!==M.hostId&&!li.querySelector('.rdy')){const s=document.createElement('span');s.className='rdy';s.textContent='✓ '+tx('Ready','جاهز');li.querySelector('.nm').after(s)}});
@@ -145,7 +145,7 @@ X.onEnd=function(){
 export function init(){}
 
 /* ---------- live emoji reactions: float along the side, never over the drawing ---------- */
-const LIVE_EMO=['🔥','😂','😮','👏','🤔'];let rxLast=0;
+const LIVE_EMO=['😂','🔥','😍','🤔','👏'];let rxLast=0;
 const rxCss=document.createElement('style');rxCss.textContent=`
 #rxbar{display:flex;justify-content:center;gap:8px;padding:4px 0}
 #rxbar button{font-size:22px;min-height:0;padding:4px 10px;border-radius:14px;background:var(--panel,#f1f3f7);border:0}

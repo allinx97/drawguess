@@ -12,6 +12,40 @@ const isAdminId=id=>!!id&&id===adminUid();
 
 const css=document.createElement('style');css.textContent=`
 #prPg2 .scr{padding-top:0}
+.prban{aspect-ratio:16/6.5!important;max-height:26vh!important}
+.bntop2{position:absolute;top:calc(10px + env(safe-area-inset-top));inset-inline-end:10px;z-index:5}
+.bnic{width:38px;height:38px;min-height:0;padding:0;border-radius:50%;background:#0006;color:#fff;border:0;font-size:17px;display:grid;place-items:center;backdrop-filter:blur(4px)}
+.mjstats.thin{display:flex;gap:0;background:var(--panel);border-radius:14px;padding:6px 4px}.mjstats.thin div{flex:1;background:none!important;padding:2px}.mjstats.thin b{font-size:16px}.mjstats.thin .fl{cursor:pointer}.mjstats.thin .fl small,.mjstats.thin .fl b{color:#3b5bff}
+.mywal{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center;font-size:14px;font-weight:800}.mywal span{display:flex;align-items:center;gap:3px}.mywal .lk{opacity:.7}
+.wsmini{white-space:nowrap;display:inline-flex;align-items:center;gap:4px;min-height:0;padding:5px 11px;border-radius:12px;background:#ffd34d;color:#2a2000;border:0;font-weight:900;font-size:13px}
+.prsw{display:flex;justify-content:center;align-items:center;gap:8px}.swi{display:flex;background:var(--panel);border-radius:14px;padding:3px}
+.swi button{min-height:32px;padding:0 14px;border-radius:11px;border:0;background:none;font-weight:900;font-size:14px;color:inherit}.swi button.on{background:var(--blue,#3b5bff);color:#fff}
+.arrround{width:38px;height:38px;min-height:0;padding:0;border-radius:50%;background:#f1f2f5;border:0;font-size:18px;font-weight:900;color:#24203a}
+.swlab{font-weight:900;font-size:15px}
+.soldtag{position:absolute;top:6px;inset-inline-start:6px;z-index:3;background:#24203a;color:#fff;font-weight:800;font-size:11px;border-radius:8px;padding:2px 7px}
+.gonec{opacity:.6;filter:grayscale(1)}.gonebox{aspect-ratio:1;display:grid;place-items:center;font-size:40px;background:var(--panel);border-radius:10px}
+.prlight .mjstats.thin{background:#f1f2f5}.prdark .mjstats.thin{background:#ffffff22}.prlight .swi{background:#f1f2f5}.prdark .swi{background:#ffffff22}
+.mjptop{flex-direction:row!important;align-items:flex-end!important;text-align:start!important;gap:14px!important;margin-top:-46px!important}
+.mjptop .av{width:96px!important;height:96px!important}
+.ptxt{display:flex;flex-direction:column;gap:2px;padding-bottom:4px;min-width:0}.ptxt .mjpname{font-size:26px;line-height:1.1}
+.plvl{opacity:.85;font-weight:600}.tpill{display:inline-block;background:#ece6ff;color:#5b3fd0;border-radius:10px;padding:1px 9px;font-weight:800;margin-inline-start:4px}
+.pbio{font-size:15px;margin-top:4px}
+.ptc .pbio,.ptc .mjstats b,.ptc .mjstats small,.ptc .mjstats .fl b,.ptc .mjstats .fl small{color:var(--ptc)!important}.ptc .mjstats{border-color:color-mix(in srgb,var(--ptc) 45%,transparent)!important}.ptc .mjstats>div+div{border-color:color-mix(in srgb,var(--ptc) 35%,transparent)!important}
+.prdark:not(.ptc) .mjstats .fl b,.prdark:not(.ptc) .mjstats .fl small{color:#a9bcff!important}
+.tcrow{display:flex;flex-wrap:wrap;gap:10px;margin:6px 0 12px}.tcsw{width:40px;height:40px;border-radius:50%;border:2px solid #d8d5e6;background:#fff;font-weight:900;color:#6c6889;display:grid;place-items:center;position:relative;cursor:pointer}.tcsw.on{box-shadow:0 0 0 3px #fff,0 0 0 5px #3b5bfd}
+.tcrb{background:conic-gradient(red,#ff0,lime,cyan,blue,#f0f,red);overflow:hidden}.tcrb input{opacity:0;position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
+.tcprev{border-radius:18px;padding:14px;border:1px solid #e3e0ef}.tcbio{font-size:15px;font-weight:600;margin-bottom:10px}.tcst{display:grid;grid-template-columns:repeat(4,1fr);border:2px solid;border-radius:16px;padding:8px 0;text-align:center}.tcst span{display:flex;flex-direction:column}.tcst b{font-size:18px}.tcst small{font-size:12px;font-weight:700}
+.mjstats.thin{background:none!important;border:1.5px solid var(--line,#e6e7eb);border-radius:16px;padding:8px 0!important}.mjstats.thin>div{border-radius:0!important;border:0!important}.mjstats.thin>div+div{border-inline-start:1.5px solid var(--line,#e6e7eb)!important}
+.mjstats.thin .fl small,.mjstats.thin .fl b{color:#3b5bff}.mjstats.thin .fl small{font-weight:800}
+.prsw{position:relative}.prsw .arrround{position:absolute;inset-inline-end:0;background:var(--panel,#f1f2f5)}
+.swi button.on{background:#24203a!important;color:#fff!important}
+.prbtns .big{min-height:46px!important;font-size:16px!important;font-weight:800;border-radius:16px!important}
+.prbtns [data-msg],.prbtns [data-gift]{background:#eef0fb!important;border:0!important;color:#24203a!important}
+.prbtns [data-follow]{border:0!important}
+.wsmini{background:#ffe3a0!important;color:#5a3b00!important}
+.tile2{border:0!important;box-shadow:0 2px 10px #24203a14;border-radius:18px!important;padding:10px!important}
+.tile2 .likec{color:#e0245e!important}
+.tile2 .t{font-weight:800;font-size:16px}
 .prban{position:relative;margin:0 -16px;aspect-ratio:1/1;max-height:62vh;background:#dfe6ff center/cover no-repeat;overflow:hidden}
 .prban .bntop{position:fixed;top:calc(10px + env(safe-area-inset-top));left:10px;right:10px;max-width:620px;margin:0 auto;display:flex;justify-content:space-between;z-index:40}
 #prPg2[hidden] .bntop{display:none}
@@ -102,44 +136,66 @@ function wireArrange(grid,show){
   grid.addEventListener('touchmove',e=>{if(drag)e.preventDefault()},{passive:false});
 }
 let prId=null,prName='',prTab='show',oldPins=[],prArr=false;
+
+/* ---------- Favorites (2.0): any painting you love, private; slots open as you level ---------- */
+const favMax=()=>Math.min(20,3+Math.floor(Math.max(0,lvl()-1)/5)); // lv 9 → 4, 20 → 6, 50 → 12, 86+ → 20
+X.favMax=()=>D.isAdmin?20:favMax();
+const favAt=v=>v&&typeof v==='object'?(+v.at||0):(+v||0);
+async function favTile(pid){
+  const v=(S.favs||{})[pid];const p=await X.loadP(pid).catch(()=>null);
+  if(!p||p.st==='x'||!p.img)return `<div class="mjcard gonec" data-gone="${esc(pid)}"><div class="gonebox">🕳️</div><span class="t">${esc(tx('Gone','راحت'))}</span><span class="mjsub" style="margin:0">${esc(tx('Tap to take it out','اضغط عشان تشيلها'))}</span></div>`;
+  let c=await X.cardHtml(pid);if(!c)return '';
+  const was=v&&typeof v==='object'?v.own:null,now=p.own||p.uid;
+  if(was&&now&&was!==now){let n='';try{n=(await get(r('users/'+now+'/name'))).val()||''}catch(e){}
+    c=c.replace('<div class="pcwrap">',`<div class="pcwrap"><span class="soldtag">${esc(tx('Sold','انباعت'))}${n?' · '+esc(D.n15(n)):''}</span>`)}
+  return c;
+}
 async function openProfile(id,name){
   if(!D.okId(id))return;if(prId!==id){prTab='show';prArr=false}prId=id;prName=name||'';
   const me=id===D.me,adm=isAdminId(id)||(me&&D.isAdmin);
-  let u={};try{u=(await get(r('users/'+id))).val()||{}}catch(e){}
+  // open the page at once (no waiting on the network), then fill it: everything is fetched together
+  {const pg=$('prPg2');if(!pg||pg.hidden||pg.dataset.pid!==id){const el=page('prPg2',name||'',`<div class="mjptop" style="padding:16px"><span class="avwrap">${D.avTag(id,name||'?','big')}</span><div class="ptxt"><div class="mjpname">${esc(name||'')}</div><div class="plvl" style="opacity:.5">…</div></div></div><div class="prskel"><i></i><i></i><i></i></div>`);el.dataset.pid=id}}
+  const _g=p=>get(r(p)).then(s=>s.val()).catch(()=>null);
+  const [_u,_av,_fr,_fo,_dv]=await Promise.all([_g('users/'+id),_g('avatars/'+id),_g('followers/'+id),_g('follows/'+id),_g('drafts/'+id)]);
+  let u=_u||{};
   name=u.name||name||'?';prName=name;
   const prof=me?{...(u.prof||{}),...S.prof}:(u.prof||{}),st=u.stats||{},lv=D.levelOf(u.xp|0);
-  let exclAv=false;try{const av=(await get(r('avatars/'+id))).val();const aid=av&&typeof av.a==='string'&&av.a.startsWith('d:')?av.a.slice(2):'';exclAv=!!(X.AVATARS2||[]).find(x=>x.id===aid&&x.excl)}catch(e){}
-  const [fr,fo]=await Promise.all([get(r('followers/'+id)).then(s=>s.val()||{}).catch(()=>({})),get(r('follows/'+id)).then(s=>s.val()||{}).catch(()=>({}))]);
+  let exclAv=false;try{const av=_av;const aid=av&&typeof av.a==='string'&&av.a.startsWith('d:')?av.a.slice(2):'';exclAv=!!(X.AVATARS2||[]).find(x=>x.id===aid&&x.excl)}catch(e){}
+  const fr=_fr||{},fo=_fo||{};
   const iFollow=!!FOL[id],followsMe=!!fr[D.me]===false&&!!(fo[D.me]);
   const bg=X.BGS.find(b=>b.id===prof.bg)||X.BGS[0],dark=bg.id==='starry'||bg.id==='night';
   const glow=lv>=100&&!adm;
-  let h=`<div class="prban" data-ban><div class="bntop"><button data-back2>‹ ${esc(tx('Back','رجوع'))}</button>${me?`<button data-edit>✏️ ${esc(tx('Edit profile','تعديل الملف'))}</button>`:adm?'':`<button data-menu>⋯</button>`}</div><span class="bncr" data-bncr hidden></span></div>
-   <div class="mjptop"><span class="avwrap">${D.avTag(id,name,'big')}</span>
+  let h=`<div class="prban" data-ban><div class="bntop2">${me?`<button class="bnic" data-edit aria-label="${esc(tx('Edit profile','تعديل الملف'))}">✏️</button>`:adm?'':`<button class="bnic" data-menu aria-label="${esc(tx('More','المزيد'))}">⋯</button>`}</div><span class="bncr" data-bncr hidden></span></div>
+   <div class="mjptop"><span class="avwrap">${D.avTag(id,name,'big')}</span><div class="ptxt">
    <div class="mjpname ${glow?'glowname':''}">${esc(name)}</div>
-   ${exclAv?`<div><span class="exclb">✨ ${esc(tx('One of a kind avatar','أفاتار ما له مثيل'))}</span></div>`:''}
-   ${adm?`<div><span class="adminb">ADMIN</span></div><div class="mjsub">${esc(tx("The game's maker 🎨","صانع اللعبة 🎨"))}</div>`:`<div><b>${esc(tx('Level','مستوى'))} ${lv}</b> · ${esc(D.titleOf?D.titleOf(lv):'')}</div>`}
-   ${prof.bio?`<div class="mjsub" style="max-width:340px">${esc(D.maskBad(prof.bio))}</div>`:''}</div>
-   ${adm&&!me?'<!--no stats on the admin profile-->':''}<div class="mjstats"${adm&&!me?' hidden':''}><div><b>${fmt(st.games|0)}</b><small>${esc(tx('Games','ألعاب'))}</small></div><div><b>${fmt(st.wins|0)}</b><small>${esc(tx('Wins','فوز'))}</small></div>
-     <div data-fl="followers" style="cursor:pointer"><b>${fmt(Object.keys(fr).length)}</b><small>${esc(tx('Followers','متابعين'))}</small></div><div data-fl="following" style="cursor:pointer"><b>${fmt(Object.keys(fo).length)}</b><small>${esc(tx('Following','يتابع'))}</small></div></div>`;
-  if(me&&!D.isAdmin)h+=X.walletHtml()+`<p class="mjsub" style="text-align:center">🔒 ${esc(tx('Only you can see your coins, supplies and frames','بس إنت تشوف كوينزك وأدواتك وبراويزك'))}</p><div class="wsbar" data-ws><span>🔨 ${esc(tx('Workshop','الورشة'))}</span><span>›</span></div>`;
-  else if(me&&D.isAdmin)h+=`<div class="wsbar" data-ws><span>🔨 ${esc(tx('Workshop','الورشة'))} · ∞</span><span>›</span></div>`;
+   ${adm?`<div><span class="adminb">👑 ADMIN</span></div>`:`<div class="plvl">${esc(tx('Level','مستوى'))} ${lv} <span class="tpill">${esc(D.titleOf?D.titleOf(lv):'')}</span></div>`}
+   </div></div>
+   ${adm?`<div class="pbio">${esc(tx("The game's maker 🎨","صانع اللعبة 🎨"))}</div>`:''}${prof.bio?`<div class="pbio">${esc(D.maskBad(prof.bio))}</div>`:''}
+   <div class="mjstats thin"${adm&&!me?' hidden':''}>${adm?'':`<div><b>${fmt(st.games|0)}</b><small>${esc(tx('Games','ألعاب'))}</small></div><div><b>${fmt(st.wins|0)}</b><small>${esc(tx('Wins','فوز'))}</small></div>`}
+     <div class="fl" data-fl="followers"><b>${fmt(Object.keys(fr).length)}</b><small>${esc(tx('Followers','متابعين'))} ›</small></div><div class="fl" data-fl="following"><b>${fmt(Object.keys(fo).length)}</b><small>${esc(tx('Following','يتابع'))} ›</small></div></div>`;
+  if(me&&!D.isAdmin)h+=`<div class="mywal"><span class="lk" title="${esc(tx('Only you can see this','بس إنت تشوف هذا'))}">🔒</span><span>${D.COIN}<b data-coins>${fmt(D.myCoins)}</b></span><span>🎨<b data-sup="paint">${fmt(+((X.S&&X.S.sup)||{})["paint"]||0)}</b></span><span>🖼️<b data-sup="canvas">${fmt(+((X.S&&X.S.sup)||{})["canvas"]||0)}</b></span><span>🪵<b data-sup="wood">${fmt(+((X.S&&X.S.sup)||{})["wood"]||0)}</b></span><button class="wsmini" data-ws>🔨 ${esc(tx('Workshop','الورشة'))}</button></div>`;
+  if(me&&D.isAdmin)h+=`<div class="prbtns"><button class="big" data-edit>✏️ ${esc(tx('Edit profile','عدّل الملف'))}</button></div>`;
   if(!me){
     const giftOn=lvl()>=20||D.isAdmin;
-    const fb=iFollow?`<button class="big" data-unfollow>✓ ${esc(tx('Following','أتابعه'))}</button>`:`<button class="pri big" data-follow>+ ${esc(tx('Follow','تابع'))}</button>`;
-    if(adm)h+=`<div class="prbtns small">${fb.replace(/ big"/g,'"').replace('class="big"','class=""')}<button data-msg>💬 ${esc(tx('Message','رسالة'))}</button><button data-rep>🚩 ${esc(tx('Report','بلّغ'))}</button></div>`;
-    else h+=`<div class="prbtns">${fb}<button class="big" data-msg>💬 ${esc(tx('Message','رسالة'))}</button>${adm?'':`<button class="big" data-gift style="${giftOn?'':'opacity:.55'}">${giftOn?'🎁':'🔒'} ${esc(tx('Gift','هدية'))}</button>`}</div>`;
+    const fb=iFollow?`<button class="big" data-unfollow>✓ ${esc(tx('Following','أتابعه'))}</button>`:`<button class="pri big" data-follow>➕ ${esc(tx('Follow','تابع'))}</button>`;
+    if(adm)h+=`<div class="prbtns">${fb}<button class="big" data-msg>💬 ${esc(tx('Message Admin','راسل الأدمن'))}</button></div>`;
+    else h+=`<div class="prbtns">${fb}<button class="big" data-msg>💬 ${esc(tx('Message','رسالة'))}</button>${giftOn?`<button class="big" data-gift>🎁 ${esc(tx('Gift','هدية'))}</button>`:''}</div>`;
   }
   // tabs: Favorites | Showroom
-  const favs=Object.keys(me?S.favs||{}:(u.favs||{})).filter(D.okPid).slice(0,6);
-  const dv=(await get(r('drafts/'+id)).catch(()=>null))?.val()||{};
+  const favs=me?Object.keys(S.favs||{}).filter(D.okPid).sort((a,b)=>favAt(S.favs[b])-favAt(S.favs[a])):[]; if(!me&&prTab==='fav')prTab='show';
+  const dv=_dv||{};
   const show=Object.keys(dv).filter(D.okPid).sort((a,b)=>(+dv[b]||0)-(+dv[a]||0)); // the owner's chosen order (newest first by default)
+  if(adm){show.length=0;prTab='show';prArr=false}
   let wall=[];if(adm){try{const w=(await get(r('wall'))).val()||{};wall=Object.entries(w).filter(([k,v])=>v&&!v.arch&&D.okPid(v.pid)).sort((a,b)=>(+b[1].at||0)-(+a[1].at||0))}catch(e){}}
   const max=me?X.showroomMax():null;
-  h+=`<div class="mjtabs" style="justify-content:center"><button data-pt="show" class="${prTab==='show'?'on':''}">🖼️ ${esc(tx('Showroom','المعرض'))} ${show.length+wall.length}${max?'/'+max:''}</button><button data-pt="fav" class="${prTab==='fav'?'on':''}">⭐ ${esc(tx('Favorites','المفضّلة'))} ${favs.length}/6</button></div>
-    ${prTab==='show'&&!prArr?`<p class="mjsub" style="text-align:center">${esc(tx('A public gallery of paintings.','معرض عام للوحات.'))} <button class="help" data-help="showroom">?</button></p>`:''}
-    ${prTab==='show'&&me&&(show.length+(adm?wall.length:0))>1&&!prArr?`<div style="display:flex;justify-content:center;margin:0 0 10px"><button class="arrbtn" data-arr>↕️ ${esc(tx('Arrange','رتّب'))}</button></div>`:''}
+  const fmax=me?favMax():6;
+  if(adm)h+=`<div class="admwh"><b>⭐ ${esc(tx("Admin's wall",'جدار الأدمن'))}</b><small>· ${esc(tx('paintings picked by the Admin','لوحات اختارها الأدمن'))}</small></div>`;
+  else h+=me?`<div class="prsw"><div class="swi"><button data-pt="show" class="${prTab==='show'?'on':''}" aria-label="${esc(tx('Showroom','المعرض'))}">🖼️ ${show.length+wall.length}${max?'/'+max:''}</button><button data-pt="fav" class="${prTab==='fav'?'on':''}" aria-label="${esc(tx('Favorites','المفضّلة'))}">⭐ ${favs.length}/${fmax}</button></div>${prTab==='show'&&(show.length+(adm?wall.length:0))>1&&!prArr?`<button class="arrround" data-arr aria-label="${esc(tx('Arrange','رتّب'))}">⇅</button>`:''}</div>`
+    :`<div class="prsw"><span class="swlab">🖼️ ${esc(tx('Showroom','المعرض'))} · ${show.length+wall.length} ${esc((show.length+wall.length)===1?tx('painting','لوحة'):tx('paintings','لوحات'))}</span></div>`;
+  h+=`${me&&prTab==='fav'&&!prArr?`<p class="mjsub" style="text-align:center">🔒 ${esc(tx('Only you can see your Favorites','بس إنت تشوف مفضّلتك'))}</p>`:''}
     ${prTab==='show'&&me&&prArr?`<div class="arrbar"><span>↕️ ${esc(tx('Hold and drag, or use the arrows','اضغط مطوّل واسحب، أو استخدم الأسهم'))}</span><button data-arrdone>✓ ${esc(tx('Done','تم'))}</button></div>`:''}
     <div class="mjgrid" data-pgrid>…</div>`;
+  if(adm)h+=`<p class="admfoot">${esc(me?tx("No level, no XP, no stats — the Admin doesn't compete.",'لا مستوى ولا نقاط ولا إحصائيات — الأدمن ما ينافس.'):tx('Paintings the Admin picked to show everyone.','لوحات اختارها الأدمن عشان يشوفها الكل.'))}</p>`;
   const el=page('prPg2',name,h);
   watchProfile(id);
   { // the top bar stays; once the banner scrolls away it gets a solid background and the player's name
@@ -147,6 +203,7 @@ async function openProfile(id,name){
     if(bt&&!bt.querySelector('.bnname')){const n=document.createElement('span');n.className='bnname';n.textContent=D.n15(name);bt.firstElementChild.after(n)}
     const onS=()=>{if(!bt||!bn)return;bt.classList.toggle('solid',el.scrollTop>bn.offsetHeight-70)};el.onscroll=onS;onS();}
   el.classList.toggle('prdark',dark);el.classList.toggle('prlight',!dark);el.style.background=bg.css;
+  {const tc=/^#[0-9a-f]{6}$/i.test(u.tcol||'')?u.tcol:'';el.classList.toggle('ptc',!!tc);if(tc)el.style.setProperty('--ptc',tc);else el.style.removeProperty('--ptc')} // the player's own colour for the bio and numbers
   const hd=el.querySelector('.mjhead');if(hd)hd.style.display='none';
   // banner
   const ban=el.querySelector('[data-ban]'),cr=el.querySelector('[data-bncr]');
@@ -158,8 +215,8 @@ async function openProfile(id,name){
   const showList=(adm?wall.map(([k,w])=>({ak:'w:'+k,pid:w.pid,wk:k,v:+w.o||+w.at||0})):[]).concat(show.map(k=>({ak:k,pid:k,v:+dv[k]||0}))).sort((a,b)=>b.v-a.v);
   let ids=prTab==='fav'?favs:show;
   const _lp=await Promise.all([...ids,...wall.map(w=>w[1].pid)].map(k=>X.loadP(k)));
-  if(prTab==='fav')ids=ids.filter((k,i)=>{const q=_lp[i];return !q||!q.own||q.own===id}); // sold paintings leave Favorites straight away
-  let cards=(await Promise.all(ids.map(k=>X.cardHtml(k)))).join('');
+  // Favorites never vanish by surprise: sold ones get a Sold tag, removed ones a grey Gone tile
+  let cards=(await Promise.all(ids.map(k=>prTab==='fav'?favTile(k):X.cardHtml(k)))).join('');
   if(prTab==='show'&&adm&&wall.length)cards=(await Promise.all(showList.map(async it=>{const c=await X.cardHtml(it.pid);if(!c||!it.wk)return c;return c.replace('<div class="pcwrap">',`<div class="pcwrap"><span class="featured">⭐ ${esc(tx('Featured','مميّزة'))}</span>`).replace('data-open=',`data-wk="${esc(it.wk)}" data-open=`)}))).join('');
   if(prTab==='fav'&&!favs.length){ // older pinned paintings (before the update)
     try{const a=(await get(r('art/'+id))).val()||{};const old=Object.values(a).filter(x=>x&&D.IMG_RE.test(x.img||'')).slice(0,6);oldPins=old;
@@ -168,16 +225,17 @@ async function openProfile(id,name){
   if(prTab==='show'&&me&&prArr){ // arrange mode: numbered cards with arrows, hold-and-drag
     const L=showList;cards=(await Promise.all(L.map(async(it,i)=>{const c=await X.cardHtml(it.pid);if(!c)return '';return `<div class="arrc" data-ak="${esc(it.ak)}">${it.wk?`<span class="featured" style="position:absolute;top:-6px;right:-4px;z-index:3">⭐</span>`:''}<span class="arrn">${i+1}</span>${c.replace('data-open=','data-noopen=')}<div class="arrctl"><button data-mv="-1" ${i?'':'disabled'}>${D.ui==='ar'?'▶':'◀'}</button><button class="f" data-mv="first" ${i?'':'disabled'}>⭐ ${esc(tx('First','الأول'))}</button><button data-mv="1" ${i<L.length-1?'':'disabled'}>${D.ui==='ar'?'◀':'▶'}</button></div></div>`}))).join('');
   }
-  grid.innerHTML=cards||`<p class="mjsub" style="grid-column:1/-1;text-align:center">${esc(prTab==='fav'?(me?tx('Open a painting in your Showroom and tap “Add to Favorites”.','افتح لوحة من معرضك واضغط “أضف للمفضّلة”.'):tx('No favorites yet.','ما في مفضّلة للحين.')):(me?D.T('noDrafts'):tx('Nothing here yet.','ما في شي هني للحين.')))}</p>`;
+  grid.innerHTML=cards||`<p class="mjsub" style="grid-column:1/-1;text-align:center">${esc(prTab==='fav'?(me?tx('Saw a painting that stuck in your mind? Open it and tap ☆ Add to Favorites.','شفت لوحة علقت في بالك؟ افتحها واضغط ☆ أضف للمفضّلة.'):tx('No favorites yet.','ما في مفضّلة للحين.')):(me?D.T('noDrafts'):tx('Nothing here yet.','ما في شي هني للحين.')))}</p>`;
   grid.className=prTab==='fav'?'mjgrid':'grid2';
   X.wireCards(grid);
+  grid.querySelectorAll('[data-gone]').forEach(c=>c.onclick=()=>popup(`<div class="mjpop-ic">🕳️</div><h2>${esc(tx('This painting is gone','هاللوحة راحت'))}</h2><p class="mjsub">${esc(tx('Its owner broke it, or it was removed.','صاحبها كسرها، أو انشالت.'))}</p>`,[{t:tx('Take it out','شيلها'),pri:1,fn:async()=>{await remove(r(`users/${D.me}/favs/${c.dataset.gone}`)).catch(()=>{});openProfile(id,name)}},{t:tx('Keep it','خلها'),}]));
   if(prTab==='show'&&me&&prArr)wireArrange(grid,show);
   grid.querySelectorAll('[data-oldpin]').forEach(c=>c.onclick=()=>{const x=oldPins[+c.dataset.oldpin];if(x)popup(`<div style="display:flex;justify-content:center">${X.framed({img:x.img,fr:'wood'},260)}</div><p class="mjsub" style="text-align:center">${esc(tx('An older painting, pinned before the update.','لوحة قديمة، مثبّتة قبل التحديث.'))}</p>`,[{t:tx('Close','إغلاق'),pri:1}])});
   if(D.isAdmin&&me)grid.querySelectorAll('[data-wk]').forEach(c=>{c.addEventListener('contextmenu',e=>{e.preventDefault();X.wallMenu&&X.wallMenu(c.dataset.wk)})});
   D.avRefresh(id,true);
   // wiring
   const on=(s,f)=>el.querySelectorAll(s).forEach(b=>b.onclick=e=>{e.stopPropagation();f(b,e)});
-  on('[data-back2]',()=>closeMj('prPg2'));
+  
   on('[data-edit]',()=>openEdit());
   on('[data-arr]',()=>{prArr=true;openProfile(id,name)});on('[data-arrdone]',()=>{prArr=false;openProfile(id,name)});
   on('[data-ws]',()=>X.openWorkshop());
@@ -233,27 +291,31 @@ function bannerView(bgi,credit){
 /* ---------- Following / Followers page ---------- */
 let flTab='following';
 const lastFl={own:false};
-async function openFollows(tab,id,name){
+async function openFollows(tab,id,name){ // Friends and chat - idea, part 3: slim switch, search, purple names, Follow back
   id=id||D.me;name=name||D.acct.name;if(tab)flTab=tab;
   const own=id===D.me;lastFl.own=own;
-  const h=`<div class="mjtabs" style="justify-content:center"><button data-ft="following" class="${flTab==='following'?'on':''}">${esc(tx('Following','أتابعهم'))}</button><button data-ft="followers" class="${flTab==='followers'?'on':''}">${esc(tx('Followers','المتابعين'))}</button></div>
-    ${own?`<input class="mjinput" data-fsq placeholder="🔍 ${esc(tx('Find players by name','دوّر لاعبين بالاسم'))}"><div class="grid1" data-fsr></div>`:''}<div class="grid1" data-fl>…</div>`;
-  const el=page('folPg',own?'👥 '+tx('Friends','الأصدقاء'):D.n15(name),h);
+  const [fg,fr]=await Promise.all([get(r('follows/'+id)).then(s=>s.val()||{}).catch(()=>({})),get(r('followers/'+id)).then(s=>s.val()||{}).catch(()=>({}))]);
+  const myFollowers=own?fr:((await get(r('followers/'+D.me)).catch(()=>null))?.val()||{});
+  const list=flTab==='following'?fg:fr;
+  const h=`<div class="flhd"><button class="s2back" data-flback aria-label="${esc(tx('Back','رجوع'))}">‹</button><h1>${esc(D.n15(name))}</h1></div>
+    <div class="flsw"><button data-ft="following" class="${flTab==='following'?'on':''}">${esc(tx('Following','يتابع'))} ${Object.keys(fg).length}</button><button data-ft="followers" class="${flTab==='followers'?'on':''}">${esc(tx('Followers','المتابعين'))} ${Object.keys(fr).length}</button></div>
+    <input class="fcsearch" data-fsq placeholder="🔍 ${esc(flTab==='following'?tx('Search following','دوّر في اللي يتابعهم'):tx('Search followers','دوّر في المتابعين'))}"><div data-fl></div>`;
+  const el=page('folPg',D.n15(name),h);el.classList.add('flpg');
+  el.querySelector('[data-flback]').onclick=()=>{const b=el.querySelector('[data-mjback]');if(b)b.click()};
   el.querySelectorAll('[data-ft]').forEach(b=>b.onclick=()=>openFollows(b.dataset.ft,id,name));
-  const row=(u,n,act)=>`<div class="fsrow">${D.avFor(u,n)}<div class="grow" data-op="${esc(u)}" data-n="${esc(n)}"><b>${esc(D.n15(n))}</b></div>${act||''}</div>`;
-  const list=(await get(r((flTab==='following'?'follows/':'followers/')+id)).catch(()=>null))?.val()||{};
-  const ids=Object.keys(list).filter(D.okId).sort((a,b)=>(+list[b].at||0)-(+list[a].at||0));
+  const ids=Object.keys(list).filter(D.okId).filter(u=>!(D.myBlocks||{})[u]).sort((a,b)=>(+list[b].at||0)-(+list[a].at||0));
+  const lv={};await Promise.all(ids.slice(0,60).map(u=>get(r(`users/${u}/xp`)).then(s=>{lv[u]=D.levelOf(+s.val()||0)}).catch(()=>{})));
   const box=el.querySelector('[data-fl]');
-  box.innerHTML=ids.map(u=>row(u,list[u].name||'?',own?(flTab==='following'?`<button class="mini" data-uf="${esc(u)}">${esc(tx('Unfollow','إلغاء'))}</button>`:(FOL[u]?'':`<button class="mini pri" data-fw="${esc(u)}" data-n="${esc(list[u].name||'')}">${esc(tx('Follow back','تابعه'))}</button>`)):'')).join('')
-    ||`<p class="mjsub" style="text-align:center">${esc(flTab==='following'?tx('Not following anyone yet. Search for players above!','ما تتابع أحد للحين. دوّر لاعبين فوق!'):tx('No followers yet.','ما في متابعين للحين.'))}</p>`;
-  const wire=root=>{root.querySelectorAll('[data-op]').forEach(b=>b.onclick=()=>openProfile(b.dataset.op,b.dataset.n));
-    root.querySelectorAll('[data-uf]').forEach(b=>b.onclick=async()=>{await unfollow(b.dataset.uf);openFollows()});
-    root.querySelectorAll('[data-fw]').forEach(b=>b.onclick=async()=>{await follow(b.dataset.fw,b.dataset.n);openFollows()});D.avRefresh&&0};
-  wire(box);
-  const q=el.querySelector('[data-fsq]');
-  if(q){let t=0;q.oninput=()=>{clearTimeout(t);t=setTimeout(async()=>{const v=q.value.trim().toLowerCase();const res=el.querySelector('[data-fsr]');if(v.length<2){res.innerHTML='';return}
-    try{const s=await get(query(r('users'),orderByChild('lower'),startAt(v),endAt(v+'\uf8ff'),limitToFirst(10)));const out=[];s.forEach(c=>{if(c.key!==D.me&&!(D.myBlocks||{})[c.key])out.push([c.key,c.val().name])});
-      res.innerHTML=out.map(([u,n])=>row(u,n,FOL[u]?`<span class="ltag">✓</span>`:`<button class="mini pri" data-fw="${esc(u)}" data-n="${esc(n)}">+ ${esc(tx('Follow','تابع'))}</button>`)).join('')||`<p class="mjsub">${esc(tx('No players found.','ما لقينا لاعبين.'))}</p>`;wire(res)}catch(e){}},300)}}
+  const draw=q=>{q=(q||'').toLowerCase();
+    box.innerHTML=ids.filter(u=>!q||String(list[u].name||'').toLowerCase().includes(q)).map(u=>{const n=list[u].name||'?',fy=!!myFollowers[u],me=u===D.me;
+      const btn=me?'':FOL[u]?`<button class="fg" data-uf="${esc(u)}">${esc(tx('Following','أتابعه'))}</button>`:`<button class="fb" data-fw="${esc(u)}" data-n="${esc(n)}">${esc(fy?tx('Follow back','تابعه'):tx('Follow','تابع'))}</button>`;
+      return `<div class="fcrow">${D.avFor(u,n)}<div class="tx" data-op="${esc(u)}" data-n="${esc(n)}"><b>${esc(D.n15(n))}</b><small>${esc(tx('Level','مستوى'))} ${lv[u]||1}${fy&&!me?' · '+esc(tx('follows you','يتابعك')):''}</small></div>${btn}</div>`}).join('')
+      ||`<p class="s2empty">${esc(flTab==='following'?tx('Not following anyone yet.','ما يتابع أحد للحين.'):tx('No followers yet.','ما في متابعين للحين.'))}</p>`;
+    box.querySelectorAll('[data-op]').forEach(b=>b.onclick=()=>openProfile(b.dataset.op,b.dataset.n));
+    box.querySelectorAll('[data-uf]').forEach(b=>b.onclick=()=>popup(`<h2>${esc(tx('Unfollow?','تلغي المتابعة؟'))}</h2>`,[{t:tx('Unfollow','إلغاء المتابعة'),danger:1,fn:async()=>{await unfollow(b.dataset.uf);openFollows(flTab,id,name)}},{t:tx('Cancel','إلغاء')}]));
+    box.querySelectorAll('[data-fw]').forEach(b=>b.onclick=async()=>{b.disabled=true;await follow(b.dataset.fw,b.dataset.n);openFollows(flTab,id,name)});
+  };
+  draw('');const q=el.querySelector('[data-fsq]');q.oninput=()=>draw(q.value.trim());
 }
 /* red badges: new followers on Friends, admin replies on Suggestions */
 let FRS={},frsOff=null;
@@ -314,6 +376,11 @@ async function openEdit(){
       return `<button class="mjit ${st==='lock'?'mjlk':''}" data-cc="${c.id}" class2="${(S.prof.cc||'black')===c.id?'sel':''}"><span class="pv dot" style="background:${c.css}"></span><span class="nm">${esc(X.itemName(c))}</span>${tag(st,c)}</button>`}).join('')+'</div>';
   }else{
     h+=`<textarea class="mjinput" data-bio maxlength="80" style="min-height:90px">${esc(S.prof.bio||'')}</textarea><p class="mjsub">${esc(tx('Up to 80 letters. No links.','لين ٨٠ حرف. بدون روابط.'))}</p><button class="pri" data-biosave disabled>${esc(S.prof.bio?tx('✓ Saved','✓ محفوظة'):tx('Save','احفظ'))}</button>`;
+    {const TC=['','#ffffff','#16171b','#ffd23f','#ff5fa2','#7cc8ff','#5be3a0','#ff8a1f','#b79cff'],cur=(await get(r(`users/${D.me}/tcol`)).catch(()=>null))?.val()||'',bgo=X.BGS.find(x=>x.id===(S.prof.bg||'white'))||X.BGS[0],dk=bgo.id==='starry'||bgo.id==='night';
+     const pc=cur||(dk?'#ffffff':'#16171b'),pl=cur||(dk?'#a9bcff':'#3b5bfd');
+     h+=`<div class="mjsec">🎨 ${esc(tx('Bio & numbers colour','لون النبذة والأرقام'))}</div><p class="mjsub">${esc(tx('Pick a colour that is easy to read on your background.','اختر لون ينقرأ زين على خلفيتك.'))}</p>
+     <div class="tcrow">${TC.map(c=>`<button class="tcsw${c===cur?' on':''}" data-tc="${c}" style="${c?`background:${c}`:''}" aria-label="${c||'Auto'}">${c?'':'A'}</button>`).join('')}<label class="tcsw tcrb${cur&&!TC.includes(cur)?' on':''}" aria-label="${esc(tx('Any colour','أي لون'))}" ${cur&&!TC.includes(cur)?`style="box-shadow:0 0 0 3px #fff,0 0 0 5px ${cur}"`:''}><input type="color" data-tcany value="${cur||'#ff5fa2'}"></label></div>
+     <div class="tcprev" style="background:${bgo.css}"><div class="tcbio" style="color:${pc}">${esc(S.prof.bio||tx('Your bio shows here','نبذتك تطلع هني'))}</div><div class="tcst" style="color:${pc};border-color:${pc}55"><span><b>24</b><small>${esc(tx('Games','ألعاب'))}</small></span><span><b>9</b><small>${esc(tx('Wins','فوز'))}</small></span><span style="color:${pl}"><b>12</b><small>${esc(tx('Followers','متابعين'))} ›</small></span><span style="color:${pl}"><b>8</b><small>${esc(tx('Following','يتابع'))} ›</small></span></div></div>`}
   }
   if(edTab!=='bio')h+=`<button data-more style="margin-top:12px;width:100%">🛍️ ${esc(tx('Get more in the Shop','جيب أكثر من المتجر'))}</button>`;
   const el=page('edPg2','✏️ '+tx('Edit profile','تعديل الملف'),h);
@@ -328,6 +395,9 @@ async function openEdit(){
   el.querySelectorAll('[data-bn]').forEach(b=>b.onclick=()=>{const it=X.BANNERS2.find(x=>x.id===b.dataset.bn);pick('bn2',it,()=>saveProf({bn:{t:'d',id:it.id}}))});
   el.querySelectorAll('[data-bnp]').forEach(b=>b.onclick=()=>{const p=D.postCache[b.dataset.bnp]||{};saveProf({bn:p.uid===D.me?{t:'p',pid:b.dataset.bnp}:{t:'b',pid:b.dataset.bnp,by:p.uid,byName:p.name}})});
   el.querySelectorAll('[data-bg]').forEach(b=>b.onclick=()=>{const it=X.BGS.find(x=>x.id===b.dataset.bg);pick('bg',it,()=>saveProf({bg:it.id}))});
+  const saveTc=async v=>{try{await update(r(`users/${D.me}`),{tcol:v||null});D.toast('✓');openEdit()}catch(e){D.wErr(e)}}; // its own spot, so the database rules need no change
+  el.querySelectorAll('[data-tc]').forEach(b=>b.onclick=()=>saveTc(b.dataset.tc));
+  {const tq=el.querySelector('[data-tcany]');if(tq)tq.onchange=e=>{if(/^#[0-9a-f]{6}$/i.test(e.target.value))saveTc(e.target.value)}}
   el.querySelectorAll('[data-cc]').forEach(b=>b.onclick=()=>{const it=X.CCS.find(x=>x.id===b.dataset.cc);pick('cc',it,()=>saveProf({cc:it.id}))});
   const dr=el.querySelector('[data-draw]');if(dr)dr.onclick=()=>{closeMj('edPg2');closeMj('prPg2');D.drawAvatar()};
   const bs=el.querySelector('[data-biosave]'),bt=el.querySelector('[data-bio]');
@@ -348,7 +418,7 @@ async function openTalk(){
     <div class="pacts" style="margin-top:10px"><button class="pri" data-am>💬 ${esc(tx('Message admin','راسل الأدمن'))}</button><button data-ap>👤 ${esc(tx('View profile','شوف الملف'))}</button></div>
     <div class="mjsec">💡 ${esc(tx('Send a suggestion','أرسل اقتراح'))}</div>
     <div class="pacts"><button data-sug>✍️ ${esc(tx('Write a suggestion','اكتب اقتراح'))}</button><button data-mys>📋 ${esc(tx('My suggestions','اقتراحاتي'))}</button></div>`,[{t:tx('Close','إغلاق')}],{sheet:1});
-  const w=document.querySelector('.mjwrap:last-child'),on=(s,f)=>{const b=w.querySelector(s);if(b)b.onclick=()=>{w.remove();f()}};
+  const w=[...document.querySelectorAll('.mjwrap')].pop(),on=(s,f)=>{const b=w.querySelector(s);if(b)b.onclick=()=>{w.remove();f()}};
   on('[data-am]',adminMsg);on('[data-ap]',()=>{if(a)openProfile(a,'Admin')});on('[data-sug]',()=>sugForm());on('[data-mys]',openMySuggestions);
   D.avRefresh&&a&&D.avRefresh(a,true);
 }
@@ -363,7 +433,7 @@ function sugForm(type='idea'){
   popup(`<h2>💡 ${esc(tx('Send a suggestion','أرسل اقتراح'))}</h2><div class="sugtypes">${SUGT.map(([k,e,n])=>`<button data-ty="${k}" class="${k===ty?'on':''}">${e} ${esc(n)}</button>`).join('')}</div>
     <textarea class="mjinput" data-st maxlength="2500" style="min-height:130px;margin-top:8px" placeholder="${esc(tx('Tell us anything! Up to 300 words.','قول لنا أي شي! لين ٣٠٠ كلمة.'))}"></textarea><p class="mjsub" data-sc>0 / 300</p>`,
     [{t:tx('Send','أرسل'),pri:1,fn:()=>{}},{t:tx('Cancel','إلغاء')}]);
-  const w=document.querySelector('.mjwrap:last-child'),ta=w.querySelector('[data-st]'),wc=v=>(v.trim().match(/\S+/g)||[]).length;
+  const w=[...document.querySelectorAll('.mjwrap')].pop(),ta=w.querySelector('[data-st]'),wc=v=>(v.trim().match(/\S+/g)||[]).length;
   w.querySelectorAll('[data-ty]').forEach(b=>b.onclick=e=>{e.stopPropagation();ty=b.dataset.ty;w.querySelectorAll('[data-ty]').forEach(x=>x.classList.toggle('on',x===b))});
   ta.oninput=()=>{w.querySelector('[data-sc]').textContent=wc(ta.value)+' / 300'};
   w.querySelector('[data-i="0"]').onclick=async e=>{e.stopPropagation();const v=ta.value.trim();if(!v){ta.focus();return}
@@ -398,7 +468,7 @@ X.cropAvatar=function(src){return new Promise(res=>{
   popup(`<h2>✂️ ${esc(tx('Pick the part for your avatar','اختر الجزء للأفاتار'))}</h2><p class="mjsub">${esc(tx('Drag the circle. Use the slider to make it bigger or smaller.','اسحب الدائرة. استخدم الشريط عشان تكبّرها أو تصغّرها.'))}</p>
     <canvas data-cc width="${S0}" height="${S0}" style="width:${S0}px;height:${S0}px;margin:auto;display:block;border-radius:12px;touch-action:none;background:#fff"></canvas>
     <input type="range" data-rs min="15" max="50" value="38" style="width:100%">`,[{t:tx('Use it','استخدمه'),pri:1,fn:()=>{}},{t:tx('Cancel','إلغاء'),fn:()=>res(null)}],{modal:1});
-  const w=document.querySelector('.mjwrap:last-child'),cv=w.querySelector('[data-cc]'),c=cv.getContext('2d');
+  const w=[...document.querySelectorAll('.mjwrap')].pop(),cv=w.querySelector('[data-cc]'),c=cv.getContext('2d');
   const draw=()=>{c.clearRect(0,0,S0,S0);c.drawImage(src,0,0,S0,S0);c.fillStyle='rgba(0,0,0,.45)';c.beginPath();c.rect(0,0,S0,S0);c.arc(cx*S0,cy*S0,rad*S0,0,6.2832,true);c.fill('evenodd');c.strokeStyle='#fff';c.lineWidth=3;c.beginPath();c.arc(cx*S0,cy*S0,rad*S0,0,6.2832);c.stroke()};
   const clamp=()=>{cx=Math.min(1-rad,Math.max(rad,cx));cy=Math.min(1-rad,Math.max(rad,cy))};draw();
   let drag=null;cv.onpointerdown=e=>{drag=[e.clientX,e.clientY,cx,cy];cv.setPointerCapture(e.pointerId)};
@@ -408,3 +478,8 @@ X.cropAvatar=function(src){return new Promise(res=>{
   w.querySelector('[data-i="0"]').onclick=e=>{e.stopPropagation();const o=document.createElement('canvas');o.width=o.height=160;const W=src.width;
     o.getContext('2d').drawImage(src,(cx-rad)*W,(cy-rad)*W,rad*2*W,rad*2*W,0,0,160,160);w.remove();res(o.toDataURL('image/jpeg',0.8))};
 })};
+
+{const c=document.createElement('style');c.textContent=`.flpg{background:#f4f3fa!important}.flpg>.scr>.mjhead{display:none!important}.flpg>.scr{padding:10px 14px calc(96px + env(safe-area-inset-bottom))!important}
+.flhd{display:flex;align-items:center;gap:10px;margin:4px 2px 12px}.flhd h1{margin:0;font-size:28px;font-weight:900}
+.flsw{display:grid;grid-template-columns:1fr 1fr;background:#efeef6;border-radius:18px;padding:4px;margin-bottom:12px}.flsw button{border:0;background:none;border-radius:14px;padding:10px;font-weight:900;color:#55516e}.flsw button.on{background:#1d1b2e;color:#fff}
+.flpg [data-fl]{display:flex;flex-direction:column;gap:8px}.flpg .fcrow>.av,.flpg .fcrow>span:first-child{width:50px!important;height:50px!important;border-radius:50%;flex:none}`;document.head.appendChild(c)}
