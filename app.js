@@ -769,8 +769,8 @@ function renderGame(){
   if(t.choosing){$('gword').textContent='…';$('gword').className='word';$('gsub').textContent=dr?T('chooseTitle'):nameOf(t.drawer)+' '+T('choosing')}
   else if(dr){$('gword').textContent=t.word;$('gword').className='word';$('gsub').textContent=t.wk&&!t.voted?T('tapWord'):T('yourWord')}
   else{
-    $('gword').textContent=[...t.word].map(ch=>ch===' '?'\u2002':'_').join('\u2009');$('gword').className='word blank';
-    $('gsub').textContent=nameOf(t.drawer)+' '+T('isDrawing')+' · '+[...t.word.replace(/\s/g,'')].length+' '+T('letters');
+    $('gword').textContent=T('guessIt')+' 🤔';$('gword').className='word guessit';
+    $('gsub').textContent=nameOf(t.drawer)+' '+T('isDrawing');
   }
   const ids=M.order.filter(id=>players[id]&&!kickedSet()[id]);
   $('strip').innerHTML=ids.map(id=>`<button class="pchip${id===t.drawer?' dr':''}${online.has(id)&&!gone(id)?'':' off'}" data-card="${esc(id)}">${avHTML(id)}<span class="ps">${M.scores[id]||0}</span>${id===t.drawer?`<span class="pen">${PEN}</span>`:''}<span class="pn">${M.hostId===id?CROWN:''}${esc(nameOf(id))}</span></button>`).join('');
