@@ -1,14 +1,17 @@
 // Draw & Guess / ارسم وخمّن — Firebase version (part 2: friends, messages, levels, leaderboard, admin)
 // Firebase project settings live in config.js. Word lists live in words.js.
 import config from './config.js?v=11';
-import {GROUPS,CATEGORIES,ROOM_SETTINGS,WORDS as RAW} from './words.js?v=78';
-import * as W from './words.js?v=78';
-import {N as OFF,paintStroke,Picture,makeScreen} from './engine.js?v=78';
+import {GROUPS,CATEGORIES,ROOM_SETTINGS,WORDS as RAW} from './words.js?v=79';
+import * as W from './words.js?v=79';
+import {N as OFF,paintStroke,Picture,makeScreen} from './engine.js?v=79';
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
 import {getAuth,initializeAuth,indexedDBLocalPersistence,browserLocalPersistence,browserSessionPersistence,inMemoryPersistence,onAuthStateChanged,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut,deleteUser} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
 import {getDatabase,ref,get,set,update,remove,push,onValue,onChildAdded,onChildChanged,onChildRemoved,onDisconnect,serverTimestamp,query,orderByChild,startAt,endAt,equalTo,limitToFirst,limitToLast,runTransaction,increment,orderByValue,goOffline,goOnline} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js';
 
 const $=id=>document.getElementById(id);
+/* The zoom slider (the owner's own design, approved 27 Dec 2026): a thin tall slider at the right of every board, with a small Full view button under it.
+   The old floating bars (.azbar, .gzbar) stay in the page but hidden. */
+let gZs=null,aZs=null; // the game's slider and the drawing page's slider
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const MAX_PLAYERS=10;
 
@@ -963,16 +966,18 @@ const cv=$('cv');let S=300,dirty=true;
 const gPic=new Picture(OFF,OFF),offC=gPic.c; // the whole game drawing (engine.js)
 const gOps=()=>{if(gOps.v!==strokes||gOps.n!==strokeVer){gOps.v=strokes;gOps.n=strokeVer;gOps.L=[...strokes.keys()].sort().map(k=>strokes.get(k))}return gOps.L};let strokeVer=0;
 const gScr=makeScreen({cv,wrap:$('bw'),pic:gPic,ops:()=>gOps(),cur:()=>cur,zoom:()=>window.__gView?window.__gView():{z:1,x:0,y:0},size:()=>S,busy:()=>!!(window.__gTwo&&window.__gTwo())});
+const gSide=()=>12; // white space kept beside the board inside its card (with the slider: left side only, the slider has the right side)
 function layout(){
   if(typeof gameFit==='function'&&gameFit.wait&&!cur){gameFit();return}
-  const bw=$('bw');const w=bw.clientWidth-24,h=bw.clientHeight-8;const s=Math.max(120,Math.floor(Math.min(w,h)));
+  const bw=$('bw');const w=bw.clientWidth-gSide(),h=bw.clientHeight-8;const s=Math.max(120,Math.floor(Math.min(w,h)));
   const d=Math.min(devicePixelRatio||1,2.5);
   if(s!==S||cv.width!==Math.round(s*d)){S=s;cv.style.width=cv.style.height=s+'px';cv.width=cv.height=Math.round(s*d);dirty=true;gScr.moved()}
+  if(window.__gZsPlace)window.__gZsPlace();
 }
 /* same idea as the drawing page (artFit): the bars, players and buttons get slimmer step by step (gfit1-gfit5) until the board is as wide as the phone. Never while someone is drawing a line or typing */
 const SIDE=matchMedia('(min-width:640px) and (min-aspect-ratio:11/10)'); // wide screens (iPad on its side, open iPhone Duo, computers): the board on one side, everything else on the other
 function gameFit(){const g=$('game'),bw=$('bw');if(g.hidden||!bw.clientWidth)return;if(cur||document.body.classList.contains('kb')||document.activeElement===$('ginp')||(window.__gTwo&&window.__gTwo())){layout();gameFit.wait=!!cur;return}
-  gameFit.wait=false;for(let l=0;l<=5;l++){for(let i=1;i<=5;i++)g.classList.toggle('gfit'+i,i<=l);if(SIDE.matches){const d=$('drawDock').hidden?$('guessDock'):$('drawDock');if(d.hidden||d.scrollHeight<=d.clientHeight+1)break}else if(bw.clientHeight-8>=Math.min(bw.clientWidth-24,l>1?560:1000))break}layout()}
+  gameFit.wait=false;for(let l=0;l<=5;l++){for(let i=1;i<=5;i++)g.classList.toggle('gfit'+i,i<=l);if(SIDE.matches){const d=$('drawDock').hidden?$('guessDock'):$('drawDock');if(d.hidden||d.scrollHeight<=d.clientHeight+1)break}else if(bw.clientHeight-8>=Math.min(bw.clientWidth-gSide(),l>1?560:1000))break}layout()}
 {const ro=new ResizeObserver(()=>gameFit());ro.observe($('bw'));ro.observe($('game'));if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>gameFit()).catch(()=>{})}
 const okColor=c=>/^#[0-9a-f]{6}$/i.test(c)?c:'#16171b';
 function cleanStroke(v){
@@ -1050,14 +1055,55 @@ function endStroke(){if(!cur)return;flush();cur=null;dirty=true}
 window.__gCancelStroke=()=>{gFill=null;if(!cur)return;const id=cur.id,st=cur.started;cur=null;dirty=true;if(st)remove(r(base()+'/board/'+id)).catch(()=>{})}; // second finger came down: the line just started is dropped
 cv.addEventListener('pointerup',e=>{if(gFill&&gFill.id===e.pointerId){const f=gFill;gFill=null;if(canDraw()&&!(window.__gTwo&&window.__gTwo())&&Math.hypot(e.clientX-f.cx,e.clientY-f.cy)<14){gRedo=[];const k=push(r(base()+'/board')).key;set(r(base()+'/board/'+k),{t:'f',x:f.x,y:f.y,c:color,n:M.turn.n,...zTag(window.__gView?window.__gView().z:1)}).catch(()=>{})}}});
 cv.addEventListener('pointerup',endStroke);cv.addEventListener('pointercancel',endStroke);
+/* ---- zoom slider: o = {host, zmax, get:()=>zoom, set:zoom=>..., reset:()=>...}. Bottom = 100%, top = zmax, even steps (each same distance multiplies the zoom the same).
+   Drag anywhere on it: the zoom changes from where it was (no jump), so a touch that doesn't move does nothing. Two-finger pinch still works; the knob follows it. ---- */
+function zoomSlider(o){
+  const K=18,el=document.createElement('div');el.className='zsl';
+  el.innerHTML='<i class="zsp">+</i><div class="zst"><div class="zsf"></div><div class="zsk"><b class="zsn" hidden></b></div></div><button type="button" class="zsb" aria-label="Full view">⤢</button>';
+  o.host.appendChild(el);
+  const tr=el.querySelector('.zst'),kn=el.querySelector('.zsk'),fl=el.querySelector('.zsf'),num=el.querySelector('.zsn'),btn=el.querySelector('.zsb'),L=Math.log(o.zmax);
+  const tOf=z=>Math.max(0,Math.min(1,Math.log(Math.max(1,z))/L)),zOf=t=>Math.exp(Math.max(0,Math.min(1,t))*L);
+  let drag=null,hideT=0,last=null;
+  const flash=()=>{num.hidden=false;clearTimeout(hideT);hideT=setTimeout(()=>{if(!drag)num.hidden=true},900)};
+  function sync(){const z=o.get(),t=tOf(z),h=Math.max(0,tr.clientHeight-K);kn.style.bottom=(t*h)+'px';fl.style.height=(t*h+K/2)+'px';btn.classList.toggle('on',Math.abs(z-1)>.001);
+    const txt=Math.round(z*100)+'%';if(txt!==num.textContent){num.textContent=txt;if(last!==null)flash()}last=z}
+  tr.addEventListener('pointerdown',e=>{if(drag)return;e.preventDefault();try{tr.setPointerCapture(e.pointerId)}catch(_){}drag={id:e.pointerId,x:e.clientX,y:e.clientY,t:tOf(o.get()),on:false}});
+  tr.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;const dy=drag.y-e.clientY,dx=e.clientX-drag.x;
+    if(!drag.on){if(Math.abs(dy)<5||Math.abs(dy)<Math.abs(dx))return;drag.on=true;drag.y=e.clientY;el.classList.add('drag');num.hidden=false;return} // only a clear up or down move starts it
+    const h=Math.max(1,tr.clientHeight-K);let z=zOf(drag.t+dy/h);if(z<1.04)z=1;o.set(z)});
+  const up=e=>{if(!drag||e.pointerId!==drag.id)return;drag=null;el.classList.remove('drag');flash()};
+  tr.addEventListener('pointerup',up);tr.addEventListener('pointercancel',up);
+  btn.addEventListener('click',()=>{o.reset();flash()});
+  return {el,sync,place(x,y,h){el.style.left=x+'px';el.style.top=y+'px';el.style.height=h+'px';sync()}};
+}
+{const st=document.createElement('style');st.textContent=`
+.zsl{position:absolute;z-index:5;width:24px;box-sizing:border-box;padding:6px 0 2px;display:flex;flex-direction:column;align-items:center;gap:5px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;direction:ltr}
+.zsl .zsp{flex:none;font:900 15px/12px system-ui;height:12px;color:#8f8ba6;font-style:normal;pointer-events:none}
+.zsl .zst{position:relative;flex:1;min-height:30px;width:100%;touch-action:none;cursor:ns-resize}
+.zsl .zst::before{content:'';position:absolute;top:-22px;bottom:-3px;left:-4px;right:0}
+.zsl .zst::after{content:'';position:absolute;left:50%;top:0;bottom:0;width:4px;margin-left:-2px;border-radius:2px;background:#cfcbe6}
+.zsl .zsf{position:absolute;left:50%;bottom:0;width:4px;margin-left:-2px;border-radius:2px;background:#3b5bfd;z-index:1;pointer-events:none}
+.zsl .zsk{position:absolute;left:50%;bottom:0;width:18px;height:18px;margin-left:-9px;border-radius:50%;background:#fff;border:3px solid #3b5bfd;box-sizing:border-box;box-shadow:0 1px 5px rgba(30,20,80,.35);z-index:2;pointer-events:none}
+.zsl.drag .zsk{box-shadow:0 0 0 5px rgba(59,91,253,.22),0 1px 5px rgba(30,20,80,.35)}
+.zsl .zsn{position:absolute;right:calc(100% + 9px);top:50%;transform:translateY(-50%);background:#1d1b2e;color:#fff;font:800 13px/1 system-ui;padding:6px 9px;border-radius:10px;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.zsl .zsn[hidden]{display:none}
+.zsl .zsb{flex:none;width:22px;height:22px;min-width:0!important;min-height:0!important;padding:0!important;margin:0;border:0!important;border-radius:50%!important;background:#dedbee!important;color:#9a96b5!important;font:900 13px/22px system-ui!important;display:grid;place-items:center}
+.zsl .zsb.on{background:#3b5bfd!important;color:#fff!important;box-shadow:0 2px 6px rgba(59,91,253,.45)}
+.azbar,#game .gzbar{display:none!important}
+#abh{position:relative}
+#game{position:relative}
+#game>.zsl{grid-column:auto;grid-row:auto}
+`;document.head.appendChild(st)}
 /* ---- zoom on the game board: two fingers pinch and move, a small bar floats in the corner while zoomed ---- */
 (()=>{const bw=$('bw'),G={z:1,x:0,y:0},ZM=20,pts=new Map();window.__gView=()=>G;let pin=null;
   const bar=document.createElement('div');bar.className='gzbar';bar.hidden=true;
   bar.innerHTML='<button type="button" data-gz="out" aria-label="Zoom out">−</button><b data-gzl>100%</b><button type="button" data-gz="in" aria-label="Zoom in">+</button><button type="button" class="full" data-gz="fit">⤢ <span class="gzft">Full</span></button>';
   bw.appendChild(bar);
+  {gZs=zoomSlider({host:$('game'),zmax:ZM,get:()=>G.z,set:z=>{const b=bw.getBoundingClientRect();zoomAt(z,b.left+b.width/2,b.top+b.height/2);const t=window.__gameShapes;if(t)t.refresh()},reset:()=>{window.__gZoomReset();const t=window.__gameShapes;if(t)t.refresh()}});
+    window.__gZsPlace=()=>{const g=$('game');if(g.hidden)return;const a=g.getBoundingClientRect(),b=bw.getBoundingClientRect();gZs.place(Math.round(b.right-a.left),Math.round(b.top-a.top),Math.round(b.height))}}
   const clamp=()=>{G.z=Math.max(1,Math.min(ZM,G.z));const m=S*(G.z-1);G.x=Math.max(-m,Math.min(0,G.x));G.y=Math.max(-m,Math.min(0,G.y))};
   const apply=()=>{clamp();window.__gZ=G.z;cv.style.transformOrigin='0 0';cv.style.transform=G.z>1.001?`translate(${G.x}px,${G.y}px) scale(${G.z})`:'';
-    bw.classList.toggle('gzoomed',G.z>1.001);bar.hidden=!(G.z>1.001);bar.querySelector('[data-gzl]').textContent=Math.round(G.z*100)+'%';bar.querySelector('.gzft').textContent=ui==='ar'?'كامل':'Full';
+    bw.classList.toggle('gzoomed',G.z>1.001);bar.hidden=!(G.z>1.001);if(gZs)gZs.sync();bar.querySelector('[data-gzl]').textContent=Math.round(G.z*100)+'%';bar.querySelector('.gzft').textContent=ui==='ar'?'كامل':'Full';
     gScr.moved()};
   let sp=null;window.__gShapeZoom={start(P){const [a,c]=P,b=cv.getBoundingClientRect();sp={d:Math.hypot(a[0]-c[0],a[1]-c[1])||1,z:G.z,L:b.left-G.x,T:b.top-G.y,ux:((a[0]+c[0])/2-b.left)/G.z,uy:((a[1]+c[1])/2-b.top)/G.z}},
     move(P){if(!sp)return;const [a,c]=P;G.z=Math.max(1,Math.min(ZM,sp.z*(Math.hypot(a[0]-c[0],a[1]-c[1])||1)/sp.d));G.x=(a[0]+c[0])/2-sp.L-G.z*sp.ux;G.y=(a[1]+c[1])/2-sp.T-G.z*sp.uy;apply()},end(){sp=null}};
@@ -1681,6 +1727,7 @@ function artLayout(){
   const hb=$('abh'),c=Math.max(128,Math.floor(Math.min(hb.clientWidth,hb.clientHeight)));$('abw').style.width=$('abw').style.height=c+'px';
   const s=c-8,d=Math.min(devicePixelRatio||1,2.5);
   if(s!==aS||acv.width!==Math.round(s*d)){aS=s;acv.style.width=acv.style.height=s+'px';acv.width=acv.height=Math.round(s*d);aScr.moved()}
+  if(aZs){const w=$('abw');aZs.place(w.offsetLeft+c,w.offsetTop,c)}
   artDraw();
 }
 {const ro=new ResizeObserver(()=>artFit());ro.observe($('abh'));ro.observe($('artPg'));if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>artFit()).catch(()=>{})}
@@ -1691,12 +1738,13 @@ let aZ=1,aTx=0,aTy=0,aPts=new Map(),aPinch=null;
 const ZMIN=.5,ZMAX=20;
 function aZoomApply(){aZ=Math.max(ZMIN,Math.min(ZMAX,aZ));if(Math.abs(aZ-1)<.03){aZ=1;aTx=0;aTy=0}const s0=aS;if(aZ<1){aTx=aTy=s0*(1-aZ)/2}else{aTx=Math.min(0,Math.max(s0*(1-aZ),aTx));aTy=Math.min(0,Math.max(s0*(1-aZ),aTy))}
   acv.style.transformOrigin='0 0';acv.style.transform=aZ===1?'':`translate(${aTx}px,${aTy}px) scale(${aZ})`;aScr.moved();
-  const zl=$('azlvl');if(zl)zl.textContent=Math.round(aZ*100)+'%';{const zb=document.querySelector('.azbar');if(zb)zb.classList.toggle('z1',aZ===1)} /* 2.0: zoom bar only while zoomed */ const fb=document.querySelector('.azbar .azfit');if(fb){fb.hidden=aZ===1;const ft=fb.querySelector('.azft');if(ft)ft.textContent=ui==='ar'?'اللوحة كاملة':'Full view'}const pv=$('abw').querySelector('.exprev');if(pv)pv.style.visibility=aZ>1?'hidden':''}
+  const zl=$('azlvl');if(zl)zl.textContent=Math.round(aZ*100)+'%';{const zb=document.querySelector('.azbar');if(zb)zb.classList.toggle('z1',aZ===1)} /* 2.0: zoom bar only while zoomed */ const fb=document.querySelector('.azbar .azfit');if(fb){fb.hidden=aZ===1;const ft=fb.querySelector('.azft');if(ft)ft.textContent=ui==='ar'?'اللوحة كاملة':'Full view'}const pv=$('abw').querySelector('.exprev');if(pv)pv.style.visibility=aZ>1?'hidden':'';if(aZs)aZs.sync()}
 function aZoomBy(f,cx,cy){const b=acv.getBoundingClientRect(),L=b.left-aTx,T=b.top-aTy;if(cx==null){cx=L+aS/2;cy=T+aS/2}
   const ux=(cx-L-aTx)/aZ,uy=(cy-T-aTy)/aZ;aZ=Math.max(ZMIN,Math.min(ZMAX,aZ*f));aTx=cx-L-aZ*ux;aTy=cy-T-aZ*uy;aZoomApply()}
 function aZoomReset(){aZ=1;aTx=0;aTy=0;aZoomApply()}
 {const zb=document.createElement('div');zb.className='azbar';zb.innerHTML='<button type="button" data-az="out" aria-label="Zoom out">−</button><span id="azlvl">100%</span><button type="button" data-az="in" aria-label="Zoom in">+</button><button type="button" class="azfit" data-az="fit" hidden>⤢ <b class="azft">Full view</b></button>';
   $('abw').appendChild(zb);zb.addEventListener('click',e=>{const b=e.target.closest('[data-az]');if(!b)return;const k=b.dataset.az;if(k==='in')aZoomBy(1.5);else if(k==='out')aZoomBy(1/1.5);else aZoomReset()});}
+{aZs=zoomSlider({host:$('abh'),zmax:ZMAX,get:()=>aZ,set:z=>{aZoomBy(z/aZ);const t=window.__artShapes;if(t)t.refresh()},reset:()=>{aZoomReset();const t=window.__artShapes;if(t)t.refresh()}})}
 acv.addEventListener('pointerdown',e=>{if(e.isPrimary&&aPts.size){aPts.clear();aPinch=null;aWaitAll=false;aCur=null;aFill=null} /* the first finger of a new touch: forget any finger the phone lost track of */ aPts.set(e.pointerId,[e.clientX,e.clientY]);
   if(aPts.size>=2){ // second finger: stop drawing, start pinch
     e.preventDefault();aCur=null;aFill=null;artDraw();const [a,b]=[...aPts.values()];const r=acv.getBoundingClientRect();
@@ -2008,7 +2056,7 @@ function makeShapeTool(o){ // o: {wrap, canvas, can(), commit(ops), btn}
   if(o.wrap&&getComputedStyle(o.wrap).position==='static')o.wrap.style.position='relative';
   if(o.btn)o.btn.addEventListener('click',openPick);
   // keep(): a shape that isn't placed yet stays where it is, and the tools close
-  return {close:()=>close(),isOpen:()=>!!(pick||ov),keep:()=>{if(!pick&&!ov)return;const ops=items.map(opsOf).flat();closeAll();if(ops.length)o.commit(ops)}};
+  return {refresh:()=>render(), /* the zoom slider moved the board: draw the shape being placed where it now is */ close:()=>close(),isOpen:()=>!!(pick||ov),keep:()=>{if(!pick&&!ov)return;const ops=items.map(opsOf).flat();closeAll();if(ops.length)o.commit(ops)}};
 }
 // game board (only the drawer, during the turn)
 const gameShapes=makeShapeTool({wrap:$('bw'),canvas:cv,view:()=>{const w=$('bw').getBoundingClientRect(),c=cv.getBoundingClientRect(),x0=Math.max(w.left,c.left),x1=Math.min(w.right,c.right),y0=Math.max(w.top,c.top),y1=Math.min(w.bottom,c.bottom);return {cx:((x0+x1)/2-c.left)/c.width*1000,cy:((y0+y1)/2-c.top)/c.height*1000,z:gZ()}},zoom:window.__gShapeZoom,btn:document.querySelector('#drawDock [data-shape]'),can:()=>canDraw(),color:()=>color,width:()=>curW(),
@@ -2023,7 +2071,7 @@ const artShapes=makeShapeTool({glyphs:1,wrap:$('abw'),canvas:acv,view:()=>{const
   move(P){if(!shZ)return;const [a,b]=P,d=Math.hypot(a[0]-b[0],a[1]-b[1])||1,mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2;aZ=Math.max(ZMIN,Math.min(ZMAX,shZ.z*d/shZ.d));aTx=mx-shZ.L-aZ*shZ.ux;aTy=my-shZ.T-aZ*shZ.uy;aZoomApply()},
   end(){shZ=null}},btn:document.querySelector('#artPg [data-shape]'),can:()=>true,color:()=>color,width:()=>curW(),
   commit:ops=>{aRedo=[];for(const s of ops)aStrokes.push(s);aPic.render(aStrokes);artDraw();if(window.DGX&&DGX.expressCost)DGX.expressCost()}});
-window.__artShapes=artShapes;window.__artFree=()=>{if(aPic.snaps.length||aPic.pool.length){aScr.off();aPic.free()}}; // leaving the drawing page gives its memory back
+window.__artShapes=artShapes;window.__gameShapes=gameShapes;window.__artFree=()=>{if(aPic.snaps.length||aPic.pool.length){aScr.off();aPic.free()}}; // leaving the drawing page gives its memory back
 function openArtStudio(){if(!acct)return;setTimeout(()=>{try{if(!ls.get('dg_zoomTip')){ls.set('dg_zoomTip','1');const w=document.createElement('div');w.className='aztip';w.innerHTML=`<b>🔍 ${esc(ui==='ar'?'تقدر تقرّب!':'You can zoom!')}</b><span>${esc(ui==='ar'?'حط إصبعين على المكان اللي تبيه وبعّدهم عن بعض. حرّك بإصبعين. اضغط ⤢ عشان ترجع للوحة كاملة.':'Put two fingers where you want and spread them apart. Slide two fingers to move. Tap ⤢ to see the whole painting again.')}</span><button type="button">${esc(ui==='ar'?'تمام':'Got it')}</button>`;$('abw').appendChild(w);w.querySelector('button').onclick=()=>w.remove();setTimeout(()=>w.remove(),9000)}}catch(e){}},400);$('card').hidden=true;if(tool==='bucket')tool='brush';artReset();$('anote').textContent='';syncTools();openPage('artPg');setTimeout(artLayout,30)}
 $('cart').addEventListener('click',()=>{if(!acct||cardId!==me)return;if(artMode!=='avatar'&&window.DGX&&DGX.openExpress){DGX.openExpress();return}openArtStudio()});
 $('asave').addEventListener('click',async()=>{
@@ -2740,7 +2788,50 @@ const h0=(location.hash||'').slice(1).toUpperCase();if(/^[A-Z]{4}$/.test(h0))$('
 if(!configured){msg($('hmsg'),T('setup'),true)}
 else{
   onValue(r('.info/serverTimeOffset'),s=>{off=s.val()||0});
-  onValue(r('.info/connected'),s=>{connected=!!s.val();if(connected){armPresence();armOnline();setTimeout(()=>avLetters(0),800)}});
+  onValue(r('.info/connected'),s=>{connected=!!s.val();netSay(connected);if(connected){armPresence();armOnline();setTimeout(()=>avLetters(0),800)}});
 }
+/* ---------- the "Reconnecting" bar (approved by the owner on 27 Dec 2026, see the picture "Reconnecting bar example") ----------
+   It shows when the internet has been gone for 2 seconds, and turns green ("Back online") for 2 seconds when it is back.
+   In a game it lies over the small Round line. On the drawing page it lies exactly on the cost strip. Nothing moves on those two:
+   pushing them down changes how the board fits (tool names vanish). On every other page it is a thin bar at the top and the page moves down 20px for it. */
+const NET={el:null,t:0,okT:0,iv:0,state:null};
+const NET_SPIN='<svg class="sp" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="#ffffff55" stroke-width="3.5"/><path d="M12 3a9 9 0 0 1 9 9" fill="none" stroke="#ffd23f" stroke-width="3.5" stroke-linecap="round"/></svg>',
+  NET_OK='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+{const st=document.createElement('style');st.textContent=`
+#netbar{position:fixed;left:0;right:0;top:0;z-index:999;box-sizing:content-box;height:20px;margin:0;padding:env(safe-area-inset-top) 0 0!important;display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;font-weight:800;font-size:12px;line-height:20px;color:#fff;background:#2b2740;pointer-events:none}
+#netbar[hidden]{display:none}
+#netbar svg{width:12px;height:12px;flex:none}
+#netbar .sp{animation:netspin .9s linear infinite}
+@keyframes netspin{to{transform:rotate(360deg)}}
+#netbar.ok{background:#1f9d55}
+#netbar.strip{position:absolute;right:auto;z-index:3;box-sizing:border-box;padding:0!important;font-size:13px;gap:7px}
+#netbar.strip svg{width:14px;height:14px}
+body.netpush>section:not(.page):not(.mjpage):not(#game){margin-top:20px}
+body.netpush .mjpage,body.netpush section.page:not(#artPg){top:20px}
+`;document.head.appendChild(st)}
+function netPlace(){ // where it goes depends on the page that is showing; looked at again every moment while it shows
+  const b=NET.el;if(!b||!NET.state)return;const vis=e=>e&&!e.hidden&&getComputedStyle(e).display!=='none';
+  const art=$('artPg'),ec=$('exCost'),pages=[...document.querySelectorAll('.mjpage,section.page')].filter(vis),top=pages[pages.length-1]||null;
+  const strip=top===art&&vis(ec),push=!strip&&(!!top||!vis($('game')));
+  document.body.classList.toggle('netpush',push);
+  if(strip){if(b.parentNode!==art)art.appendChild(b);const r=ec.getBoundingClientRect(),a=art.getBoundingClientRect();b.classList.add('strip');
+    b.style.left=(r.left-a.left+art.scrollLeft)+'px';b.style.top=(r.top-a.top+art.scrollTop)+'px';b.style.width=r.width+'px';b.style.height=r.height+'px';b.style.borderRadius=getComputedStyle(ec).borderRadius}
+  else{if(b.parentNode!==document.body)document.body.appendChild(b);if(b.classList.contains('strip')){b.classList.remove('strip');b.style.cssText=''}}
+}
+function netShow(state){ // 'off' = reconnecting · 'ok' = back online · null = gone
+  let b=NET.el;if(!b){if(!state)return;b=NET.el=document.createElement('div');b.id='netbar';b.hidden=true;b.setAttribute('role','status');document.body.appendChild(b)}
+  NET.state=state;clearInterval(NET.iv);NET.iv=0;
+  if(!state){b.hidden=true;document.body.classList.remove('netpush');return}
+  const ar=ui==='ar';b.dir=ar?'rtl':'ltr';b.classList.toggle('ok',state==='ok');
+  b.innerHTML=(state==='ok'?NET_OK:NET_SPIN)+'<span>'+(state==='ok'?(ar?'رجع الاتصال':'Back online'):(ar?'جاري إعادة الاتصال…':'Reconnecting…'))+'</span>';
+  b.hidden=false;netPlace();NET.iv=setInterval(netPlace,400);
+}
+function netSay(on){
+  if(on){clearTimeout(NET.t);NET.t=0;if(NET.state==='off'){netShow('ok');clearTimeout(NET.okT);NET.okT=setTimeout(()=>{if(NET.state==='ok')netShow(null)},2000)}}
+  else{clearTimeout(NET.okT);if(NET.state==='ok'){netShow('off');return}if(document.hidden)return; // not looked at: the 2 seconds start when the player is back
+    if(!NET.t&&NET.state!=='off')NET.t=setTimeout(()=>{NET.t=0;if(!connected)netShow('off')},2000)}
+}
+// a phone drops the line while the game is in the background. Coming back must not flash the bar: the game gets 2 seconds from that moment to connect again
+document.addEventListener('visibilitychange',()=>{clearTimeout(NET.t);NET.t=0;if(document.hidden||connected)return;if(NET.state==='off')netShow(null);NET.t=setTimeout(()=>{NET.t=0;if(!connected)netShow('off')},2000)});
 // load the Major update features (kept in their own file)
-import('./major.js?v=78').then(m=>m.start&&m.start()).catch(e=>console.error('major.js',e));
+import('./major.js?v=79').then(m=>m.start&&m.start()).catch(e=>console.error('major.js',e));
