@@ -44,20 +44,44 @@ export function paintStroke(c,s,k,st){
 }
 function paintPoly(c,s,k){const p=s.p||[];if(p.length<6)return;c.save();c.globalAlpha=1;c.globalCompositeOperation='source-over';c.fillStyle=s.c;c.beginPath();c.moveTo(p[0]*k,p[1]*k);for(let i=2;i<p.length;i+=2)c.lineTo(p[i]*k,p[i+1]*k);c.closePath();c.fill();c.restore()} // covers everything under it, whatever was drawn there
 
+/* ---------- where the marker has been ----------
+   A marker stroke goes into the paper together with every line under it, so that part of the paper has soft edges of its own.
+   Only there a fill has to feel its way by colour. Everywhere else the paper is flat, and a fill does exactly what it does in a painting with no marker at all. */
+const ZC=new WeakMap(),CELL=4,GN=250; // marker op -> the squares (4 units wide) its band touches, with room to spare
+function bandCells(s){let c=ZC.get(s);if(c)return c;const g=new Uint8Array(GN*GN),p=s.p||[],R=(s.w*1.4*.71+8)*1.3,o=[];
+  const dot=(x,y)=>{const x0=Math.max(0,Math.floor((x-R)/CELL)),x1=Math.min(GN-1,Math.floor((x+R)/CELL)),y0=Math.max(0,Math.floor((y-R)/CELL)),y1=Math.min(GN-1,Math.floor((y+R)/CELL));for(let cy=y0;cy<=y1;cy++)for(let cx=x0;cx<=x1;cx++){const i=cy*GN+cx;if(!g[i]){g[i]=1;o.push(i)}}};
+  if(p.length>=2)dot(p[0],p[1]);for(let i=2;i+1<p.length;i+=2){const ax=p[i-2],ay=p[i-1],bx=p[i],by=p[i+1],n=Math.max(1,Math.ceil(Math.hypot(bx-ax,by-ay)/(R/2)));for(let j=1;j<=n;j++)dot(ax+(bx-ax)*j/n,ay+(by-ay)*j/n)}
+  c=Int32Array.from(o);ZC.set(s,c);return c}
+/* 1 for every pixel of this picture (or window) that lies in a marker's band · true = the whole paper is soft (a photo is under the painting) */
+function zoneOf(pic){
+  if(pic.bg)return true;const D=pic.done;let last=null,n=0;for(const o of D)if(o.b==='h'){last=o;n++}if(!n)return true;
+  const W=pic.c.width,H=pic.c.height,v=pic.v||{k:W/1000,ox:0,oy:0},z=pic.zc;if(z&&z.last===last&&z.n===n&&z.W===W&&z.H===H&&z.k===v.k&&z.ox===v.ox&&z.oy===v.oy)return z.Z;
+  const g=new Uint8Array(GN*GN);for(const o of D)if(o.b==='h'){const c=bandCells(o);for(let i=0;i<c.length;i++)g[c[i]]=1}
+  const Z=new Uint8Array(W*H),cx=new Int16Array(W);for(let x=0;x<W;x++){const a=(x+.5-v.ox)/v.k;cx[x]=a<0||a>=1000?-1:(a/CELL)|0}
+  for(let y=0;y<H;y++){const a=(y+.5-v.oy)/v.k;if(a<0||a>=1000)continue;const r=((a/CELL)|0)*GN,b=y*W;for(let x=0;x<W;x++){const c=cx[x];if(c>=0&&g[r+c])Z[b+x]=1}}
+  pic.zc={last,n,W,H,k:v.k,ox:v.ox,oy:v.oy,Z};return Z}
+
 /* ---------- the fill bucket ---------- */
 const TOL=30,rgb=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];
-/* m marks the filled area (1). Paint it, and mix the new colour into the soft edge of every line around it, so the edge stays smooth instead of turning into steps. */
-function finish(d,m,W,H,T,F){
+/* Soft paper only (a marker stroke was baked into it, or there is a photo under it). m marks the filled area (1): it becomes the new colour.
+   Around it, only the soft rim between the area and its neighbour is mixed (so no halo of the old colour stays). Never touched:
+   plain old-colour paper that the fill did not take (it lies under a line or behind one), the flat body of the neighbour,
+   and anything outside the marker's band (Z): the paper is flat there. */
+function finish(d,m,W,H,T,F,Z){
   const tr=T[0],tg=T[1],tb=T[2],fr=F[0],fg=F[1],fb=F[2],df=i=>Math.abs(d[i]-tr)+Math.abs(d[i+1]-tg)+Math.abs(d[i+2]-tb);
-  const E=[],V=[]; // edge pixels and how much of the line covers them (0..1)
-  const cover=q=>{const x=q%W,y=(q/W)|0;let L=0;for(let yy=y>1?y-2:0,y2=y<H-2?y+2:H-1;yy<=y2;yy++)for(let xx=x>1?x-2:0,x2=x<W-2?x+2:W-1;xx<=x2;xx++){const v=df((yy*W+xx)*4);if(v>L)L=v}return L<=120?0:Math.min(1,df(q*4)/L)};
+  const E=[],V=[]; // rim pixels and how much of the neighbour is in them (0..1)
+  const cover=q=>{const x=q%W,y=(q/W)|0;let L=0;for(let yy=y>1?y-2:0,y2=y<H-2?y+2:H-1;yy<=y2;yy++)for(let xx=x>1?x-2:0,x2=x<W-2?x+2:W-1;xx<=x2;xx++){const v=df((yy*W+xx)*4);if(v>L)L=v}return L<=TOL?1:Math.min(1,df(q*4)/L)};
   let ring=[];
-  for(let y=0,q=0;y<H;y++)for(let x=0;x<W;x++,q++){if(m[q]!==1)continue;const v=df(q*4);if(v>5){const a=cover(q);if(a>0){E.push(q);V.push(a)}}
+  for(let y=0,q=0;y<H;y++)for(let x=0;x<W;x++,q++){if(m[q]!==1)continue;
     if(x>0&&!m[q-1]){m[q-1]=2;ring.push(q-1)}if(x<W-1&&!m[q+1]){m[q+1]=2;ring.push(q+1)}if(y>0&&!m[q-W]){m[q-W]=2;ring.push(q-W)}if(y<H-1&&!m[q+W]){m[q+W]=2;ring.push(q+W)}}
   for(let pass=0;pass<3&&ring.length;pass++){const nx=[];
-    for(const q of ring){const a=cover(q);E.push(q);V.push(a);if(a<.75){const x=q%W;if(x>0&&!m[q-1]){m[q-1]=2;nx.push(q-1)}if(x<W-1&&!m[q+1]){m[q+1]=2;nx.push(q+1)}if(q>=W&&!m[q-W]){m[q-W]=2;nx.push(q-W)}if(q<W*(H-1)&&!m[q+W]){m[q+W]=2;nx.push(q+W)}}}
-    ring=nx}
-  const out=new Uint8ClampedArray(E.length*3);for(let j=0;j<E.length;j++){const i=E[j]*4,a=1-V[j];if(a>=1){out[j*3]=fr;out[j*3+1]=fg;out[j*3+2]=fb}else{out[j*3]=d[i]+a*(fr-tr);out[j*3+1]=d[i+1]+a*(fg-tg);out[j*3+2]=d[i+2]+a*(fb-tb)}}
+    for(const q of ring){const i=q*4;if((Z&&!Z[q])||df(i)<=TOL)continue; // flat paper, or old-colour paper the fill left alone
+      const x=q%W,same=j=>(m[j]===0||m[j]===3)&&Math.abs(d[j*4]-d[i])+Math.abs(d[j*4+1]-d[i+1])+Math.abs(d[j*4+2]-d[i+2])<=6;
+      if((x>0&&same(q-1))||(x<W-1&&same(q+1))||(q>=W&&same(q-W))||(q<W*(H-1)&&same(q+W)))continue; // the same colour goes on behind it: the neighbour's flat body
+      const a=cover(q);E.push(q);V.push(a);
+      if(a<.75){if(x>0&&!m[q-1]){m[q-1]=3;nx.push(q-1)}if(x<W-1&&!m[q+1]){m[q+1]=3;nx.push(q+1)}if(q>=W&&!m[q-W]){m[q-W]=3;nx.push(q-W)}if(q<W*(H-1)&&!m[q+W]){m[q+W]=3;nx.push(q+W)}}}
+    for(const q of nx)m[q]=2;ring=nx}
+  const out=new Uint8ClampedArray(E.length*3);for(let j=0;j<E.length;j++){const i=E[j]*4,a=1-V[j];out[j*3]=d[i]+a*(fr-tr);out[j*3+1]=d[i+1]+a*(fg-tg);out[j*3+2]=d[i+2]+a*(fb-tb)}
   const u=new Uint32Array(d.buffer),f32=(255<<24|fb<<16|fg<<8|fr)>>>0;for(let q=0;q<m.length;q++)if(m[q]===1)u[q]=f32;
   for(let j=0;j<E.length;j++){const i=E[j]*4;d[i]=out[j*3];d[i+1]=out[j*3+1];d[i+2]=out[j*3+2];d[i+3]=255}
 }
@@ -114,19 +138,19 @@ function flood(pic,x,y,hex,o={}){
       if(f>2&&(hard?a<=f:a<f-3))continue; // downhill: this is the other side of the line (a soft glow rises slowly and unevenly, so it gets a little slack)
       pap[q]=1;
       if(a<250)wide(q,a-f>25?a+512:a)}}
-  const u=pic.paper();
-  if(u.soft){const M=new Uint8Array(W*H);for(let q=0;q<M.length;q++)if(pap[q]&&near(P,q*4,T,TOL))M[q]=1;const keep=new Uint8Array(M);finish(P,M,W,H,T,F);for(const v of S){const i=v[0]*4;P[i]=F[0];P[i+1]=F[1];P[i+2]=F[2];P[i+3]=255}u.x.putImageData(papImg,0,0);pap.set(keep)}
+  const u=pic.paper(),zq=u.soft?zoneOf(pic):null,Z=zq===true?null:zq;let soft=zq===true;if(Z)for(let q=0;q<pap.length;q++)if(pap[q]&&Z[q]){soft=true;break}
+  if(soft){const M=new Uint8Array(W*H);for(let q=0;q<M.length;q++)if(pap[q]&&((Z&&!Z[q])||near(P,q*4,T,TOL)))M[q]=1;const keep=new Uint8Array(M);finish(P,M,W,H,T,F,Z);for(const v of S){const i=v[0]*4;P[i]=F[0];P[i+1]=F[1];P[i+2]=F[2];P[i+3]=255}u.x.putImageData(papImg,0,0);pap.set(keep)}
   if(flag){if(!u.b)u.b=new Uint8Array(W*H);for(const q of flag){u.b[q]=1;for(const n of [q-1,q+1,q-W,q+W])if(n>=0&&n<m.length&&m[n]!==1&&I[n*4+3]>2&&inkIs(I,n*4,F))u.b[n]=1}} // one pixel thicker, so nothing slips through corner to corner
-  const rows=toRows(pap,W,H);if(!u.soft)paintRows(u.x,rows,hex,1,0,0);
+  const rows=toRows(pap,W,H);if(!soft)paintRows(u.x,rows,hex,1,0,0);
   let inkRows=null;if(anyInk||S.length){for(let q=0,i=0;q<ink.length;q++,i+=4)if(ink[q]){I[i]=F[0];I[i+1]=F[1];I[i+2]=F[2]}putSplit(I,S);pic.ix.putImageData(inkImg,0,0);if(anyInk)inkRows=toRows(ink,W,H)}
   for(let q=0;q<m.length;q++)if(m[q]!==1)pap[q]=0;pic.stale=true;let fl=null;if(flag){const f=new Uint8Array(W*H);for(const q of flag)f[q]=1;fl=toRows(f,W,H)}
   let bx=[1e9,1e9,-1,-1];for(const R of [rows,inkRows||[]])for(let j=0;j<R.length;j+=3){if(R[j+1]<bx[0])bx[0]=R[j+1];if(R[j]<bx[1])bx[1]=R[j];if(R[j+2]+1>bx[2])bx[2]=R[j+2]+1;if(R[j]+1>bx[3])bx[3]=R[j]+1}
-  return {rows,core:toRows(pap,W,H),inkRows,flagRows:fl,at:{s0,onInk,T},T,u:1000/W,x0:0,y0:0,box:bx};
+  return {rows,core:toRows(pap,W,H),inkRows,flagRows:fl,at:{s0,onInk,T},T,u:1000/W,x0:0,y0:0,box:bx,soft};
 }
 /* zoomed in a lot: one pixel of the full picture is wider than a thin line, so the colour goes up to the line and stops, without peeping out on its other side */
-function thinEdge(pic,info,hex,s,ox,oy){
+function thinMask(pic,info,s,ox,oy,ink){
   const W=pic.c.width,H=pic.c.height,m=new Uint8Array(W*H),put=(R,v)=>{for(let j=0;j<R.length;j+=3){const y0=Math.max(0,Math.ceil(R[j]*s+oy-.5)),y1=Math.min(H,Math.ceil((R[j]+1)*s+oy-.5)),x0=Math.max(0,Math.ceil(R[j+1]*s+ox-.5)),x1=Math.min(W,Math.ceil((R[j+2]+1)*s+ox-.5));if(x1>x0)for(let y=y0;y<y1;y++)m.fill(v,y*W+x0,y*W+x1)}};
-  put(info.rows,1);put(info.core,2);const d=pic.ix.getImageData(0,0,W,H).data;let fr=[];
+  put(info.rows,1);put(info.core,2);const d=ink||pic.ix.getImageData(0,0,W,H).data;let fr=[];
   const t=(q,L)=>{if(m[q]===1){m[q]=2;if(d[q*4+3]<250)L.push(q)}},all=(q,L)=>{const x=q%W;if(x>0)t(q-1,L);if(x<W-1)t(q+1,L);if(q>=W)t(q-W,L);if(q<W*(H-1))t(q+W,L)};
   const C=[];for(let q=0;q<m.length;q++)if(m[q]===2){const x=q%W;if((x>0&&m[q-1]===1)||(x<W-1&&m[q+1]===1)||(q>=W&&m[q-W]===1)||(q<W*(H-1)&&m[q+W]===1))C.push(q)}
   for(const q of C)all(q,fr);while(fr.length){const nx=[];for(const q of fr)all(q,nx);fr=nx}
@@ -134,14 +158,15 @@ function thinEdge(pic,info,hex,s,ox,oy){
   for(let q=0;q<m.length;q++)if(m[q]===1){const x=q%W,y=(q/W)|0;if((x<1||y<1||x>W-2||y>H-2)&&d[q*4+3]<250){m[q]=2;fr.push(q)}}
   while(fr.length){const nx=[];for(const q of fr)all(q,nx);fr=nx}
   for(let q=0;q<m.length;q++)if(m[q]===1)m[q]=0;
-  paintRows(pic.u.x,toRows(m,W,H),hex,1,0,0);
+  return m;
 }
+function thinEdge(pic,info,hex,s,ox,oy){paintRows(pic.u.x,toRows(thinMask(pic,info,s,ox,oy),pic.c.width,pic.c.height),hex,1,0,0)}
 /* the same fill in a zoomed window: the same places as in the full picture, with the sharp edges of the window's own lines */
 function floodView(pic,info,hex,k,ox,oy){
   const s=k*info.u,W=pic.c.width,H=pic.c.height,T=info.T,F=rgb(hex),B=info.box;ox+=info.x0*k;oy+=info.y0*k;
   if(B[2]*s+ox<-4||B[3]*s+oy<-4||B[0]*s+ox>W+4||B[1]*s+oy>H+4)return; // nothing of it in this window
   const u=pic.paper();
-  if(u.soft)softView(u.x,info,hex,k,ox,oy);else if(s<2.5)paintRows(u.x,info.rows,hex,s,ox,oy);else thinEdge(pic,info,hex,s,ox,oy);
+  if(info.soft)softView(pic,info,hex,k,ox,oy);else if(s<2.5)paintRows(u.x,info.rows,hex,s,ox,oy);else thinEdge(pic,info,hex,s,ox,oy);
   if(info.inkRows){const img=pic.ix.getImageData(0,0,W,H),d=img.data,may=new Uint8Array(W*H),R=info.inkRows,g=Math.ceil(s*1.2);let any=false;
     for(let j=0;j<R.length;j+=3){const y0=Math.max(0,Math.ceil(R[j]*s+oy-.5)-g),y1=Math.min(H-1,Math.ceil((R[j]+1)*s+oy-.5)-1+g),x0=Math.max(0,Math.ceil(R[j+1]*s+ox-.5)-g),x1=Math.min(W-1,Math.ceil((R[j+2]+1)*s+ox-.5)-1+g);if(y1<y0||x1<x0)continue;any=true;for(let y=y0;y<=y1;y++)may.fill(1,y*W+x0,y*W+x1+1)}
     if(any){const hit=[];for(let q=0,i=0;q<may.length;q++,i+=4)if(may[q]===1&&inkIs(d,i,T)){may[q]=2;hit.push(q)}
@@ -152,16 +177,31 @@ function floodView(pic,info,hex,k,ox,oy){
   if(info.flagRows&&(!pic.v||pic.near)){const d=pic.ix.getImageData(0,0,W,H).data,R=info.flagRows;if(!u.b)u.b=new Uint8Array(W*H);for(let j=0;j<R.length;j+=3){const y0=Math.max(0,Math.floor(R[j]*s+oy)-1),y1=Math.min(H-1,Math.ceil((R[j]+1)*s+oy)),x0=Math.max(0,Math.floor(R[j+1]*s+ox)-1),x1=Math.min(W-1,Math.ceil((R[j+2]+1)*s+ox));for(let y=y0;y<=y1;y++)for(let q=y*W+x0,z=y*W+x1;q<=z;q++)if(d[q*4+3]>2&&inkIs(d,q*4,F))u.b[q]=1}}
   pic.stale=true;
 }
-/* the paper has soft edges of its own (a photo under it, or marker on it): find the area again by colour in the window */
-function softView(c,info,hex,k,ox,oy){
-  const W=c.canvas.width,H=c.canvas.height,img=c.getImageData(0,0,W,H),d=img.data,u=new Uint32Array(d.buffer),T=info.T,F=rgb(hex),t32=(255<<24|T[2]<<16|T[1]<<8|T[0])>>>0,m=new Uint8Array(W*H),s=k*info.u,R=info.rows;
+/* the fill reached paper with soft edges of its own (a marker stroke baked in, or a photo under it). The area comes from the full picture, like always;
+   here it is only fitted to what this window shows: it stops at the window's sharp lines, and fills the small steps along soft paper edges (never across any line).
+   Outside the marker's band the paper is flat, and there the fill is exactly what it is in a painting without marker. */
+function softView(pic,info,hex,k,ox,oy){
+  const c=pic.u.x,W=c.canvas.width,H=c.canvas.height,img=c.getImageData(0,0,W,H),d=img.data,u=new Uint32Array(d.buffer),T=info.T,F=rgb(hex),t32=(255<<24|T[2]<<16|T[1]<<8|T[0])>>>0,m=new Uint8Array(W*H),s=k*info.u;
+  const I=pic.ix.getImageData(0,0,W,H).data,zq=zoneOf(pic),Z=zq===true?null:zq;
   const ok=p=>{if(u[p]===t32)return true;const i=p*4;return d[i+3]===255&&Math.abs(d[i]-T[0])+Math.abs(d[i+1]-T[1])+Math.abs(d[i+2]-T[2])<=TOL};
-  let any=false;for(let j=0;j<R.length;j+=3){const y0=Math.max(0,Math.ceil(R[j]*s+oy-.5)),y1=Math.min(H-1,Math.ceil((R[j]+1)*s+oy-.5)-1);if(y1<0||y0>=H||y1<y0)continue;const x0=Math.max(0,Math.ceil(R[j+1]*s+ox-.5)),x1=Math.min(W-1,Math.ceil((R[j+2]+1)*s+ox-.5)-1);if(x1<x0)continue;
-    for(let y=y0;y<=y1;y++)for(let q=y*W+x0,z=y*W+x1;q<=z;q++)if(ok(q)){m[q]=1;any=true}}
-  if(!any)return;
-  let fr=[];for(let y=0,q=0;y<H;y++)for(let x=0;x<W;x++,q++)if(m[q]===1&&((x>0&&!m[q-1]&&ok(q-1))||(x<W-1&&!m[q+1]&&ok(q+1))||(y>0&&!m[q-W]&&ok(q-W))||(y<H-1&&!m[q+W]&&ok(q+W))))fr.push(q);
-  for(let g=Math.ceil(3*s);g>0&&fr.length;g--){const nx=[];for(const q of fr){const x=q%W;if(x>0&&!m[q-1]&&ok(q-1)){m[q-1]=1;nx.push(q-1)}if(x<W-1&&!m[q+1]&&ok(q+1)){m[q+1]=1;nx.push(q+1)}if(q>=W&&!m[q-W]&&ok(q-W)){m[q-W]=1;nx.push(q-W)}if(q<W*(H-1)&&!m[q+W]&&ok(q+W)){m[q+W]=1;nx.push(q+W)}}fr=nx}
-  finish(d,m,W,H,T,F);c.putImageData(img,0,0);
+  const put=(R,v)=>{let any=false;for(let j=0;j<R.length;j+=3){const y0=Math.max(0,Math.ceil(R[j]*s+oy-.5)),y1=Math.min(H,Math.ceil((R[j]+1)*s+oy-.5)),x0=Math.max(0,Math.ceil(R[j+1]*s+ox-.5)),x1=Math.min(W,Math.ceil((R[j+2]+1)*s+ox-.5));if(x1<=x0)continue;
+      for(let y=y0;y<y1;y++)for(let q=y*W+x0,z=y*W+x1;q<z;q++)if(ok(q)){m[q]=v;any=true}}return any};
+  const any=put(info.rows,1);if(!any&&!Z)return;
+  if(any){put(info.core,2);
+  // from the heart of the area out through its rim; a solid line is as far as it goes
+  let fr=[];const t=(q,L)=>{if(m[q]===1){m[q]=2;if(I[q*4+3]<250)L.push(q)}},all=(q,L)=>{const x=q%W;if(x>0)t(q-1,L);if(x<W-1)t(q+1,L);if(q>=W)t(q-W,L);if(q<W*(H-1))t(q+W,L)};
+  for(let q=0;q<m.length;q++)if(m[q]===2&&I[q*4+3]<250){const x=q%W;if((x>0&&m[q-1]===1)||(x<W-1&&m[q+1]===1)||(q>=W&&m[q-W]===1)||(q<W*(H-1)&&m[q+W]===1))fr.push(q)}
+  {const C=fr;fr=[];for(const q of C)all(q,fr)}while(fr.length){const nx=[];for(const q of fr)all(q,nx);fr=nx}
+  for(let q=0;q<m.length;q++)if(m[q]===1){const x=q%W,y=(q/W)|0;if((x<1||y<1||x>W-2||y>H-2)&&I[q*4+3]<250){m[q]=2;fr.push(q)}} // the window's edge can cut a piece off from the rest
+  while(fr.length){const nx=[];for(const q of fr)all(q,nx);fr=nx}
+  for(let q=0;q<m.length;q++)m[q]=m[q]===2?1:0;
+  // the full picture's pixels are steps at this size: fill the steps along bare soft paper (where there is any line, the line decides)
+  if(s>=1.5){const bare=q=>!m[q]&&I[q*4+3]<8&&ok(q);let f2=[];
+    for(let y=0,q=0;y<H;y++)for(let x=0;x<W;x++,q++)if(m[q]===1&&I[q*4+3]<8&&((x>0&&bare(q-1))||(x<W-1&&bare(q+1))||(y>0&&bare(q-W))||(y<H-1&&bare(q+W))))f2.push(q);
+    for(let g=Math.ceil(1.5*s);g>0&&f2.length;g--){const nx=[];for(const q of f2){const x=q%W;if(x>0&&bare(q-1)){m[q-1]=1;nx.push(q-1)}if(x<W-1&&bare(q+1)){m[q+1]=1;nx.push(q+1)}if(q>=W&&bare(q-W)){m[q-W]=1;nx.push(q-W)}if(q<W*(H-1)&&bare(q+W)){m[q+W]=1;nx.push(q+W)}}f2=nx}}}
+  if(Z){let ms;if(s<2.5){ms=new Uint8Array(W*H);const R=info.rows;for(let j=0;j<R.length;j+=3){const y0=Math.max(0,Math.ceil(R[j]*s+oy-.5)),y1=Math.min(H,Math.ceil((R[j]+1)*s+oy-.5)),x0=Math.max(0,Math.ceil(R[j+1]*s+ox-.5)),x1=Math.min(W,Math.ceil((R[j+2]+1)*s+ox-.5));if(x1>x0)for(let y=y0;y<y1;y++)ms.fill(1,y*W+x0,y*W+x1)}}else ms=thinMask(pic,info,s,ox,oy,I);
+    let n=0;for(let q=0;q<m.length;q++){if(!Z[q])m[q]=ms[q]?1:0;n+=m[q]}if(!n)return}
+  finish(d,m,W,H,T,F,Z);c.putImageData(img,0,0);
 }
 
 /* ---------- a picture made of ops, with quick undo ----------
@@ -194,7 +234,7 @@ export class Picture{
   paper(){const u=this.u;if(u.n<2)return u;const v=this._new();v.x.globalCompositeOperation='copy';v.x.drawImage(u.c,0,0);v.x.globalCompositeOperation='source-over';v.soft=u.soft;v.b=u.b&&u.b.slice();u.n--;return this.u=v}
   flush(){if(!this.stale)return;const x=this.x;x.setTransform(1,0,0,1,0,0);x.globalAlpha=1;x.globalCompositeOperation='copy';x.drawImage(this.u.c,0,0);x.globalCompositeOperation='source-over';x.drawImage(this.i,0,0);this.stale=false}
   free(){if(near1&&near1!==this){near1.free();near1=null}this.reset();this.pool.forEach(c=>{c.width=c.height=0});this.pool=[];this.i.width=this.i.height=1} // give the memory back when the board closes
-  reset(){for(const s of [...this.snaps,...this.fut])this._let(s);if(this.u){this._drop(this.u);this.u=null}this.snaps=[];this.fut=[];this.done=[];this.fresh=false}
+  reset(){this.zc=null;for(const s of [...this.snaps,...this.fut])this._let(s);if(this.u){this._drop(this.u);this.u=null}this.snaps=[];this.fut=[];this.done=[];this.fresh=false}
   view(w,h,k,ox,oy){const v=this.v;if(v&&v.k===k&&v.ox===ox&&v.oy===oy&&this.c.width===w&&this.c.height===h)return;this.reset();if(this.c.width!==w||this.c.height!==h){this.c.width=w;this.c.height=h;this.pool.forEach(c=>{c.width=c.height=0});this.pool=[]}this.v={k,ox,oy}}
   _clear(){const W=this.c.width,H=this.c.height;if(this.i.width!==W||this.i.height!==H){this.i.width=W;this.i.height=H}else{this.ix.setTransform(1,0,0,1,0,0);this.ix.clearRect(0,0,W,H)}
     this._drop(this.u);const u=this.u=this._new(),x=u.x,v=this.v||{k:W/1000,ox:0,oy:0};u.soft=!!this.bg;x.clearRect(0,0,W,H);x.fillStyle='#fff';if(this.v){x.fillRect(v.ox,v.oy,1000*v.k,1000*v.k);if(this.bg)x.drawImage(this.bg,v.ox,v.oy,1000*v.k,1000*v.k)}else{x.fillRect(0,0,W,H);if(this.bg)x.drawImage(this.bg,0,0,W,H)}this.fresh=true;this.stale=true}
@@ -214,7 +254,7 @@ export class Picture{
       else if(!(n&&n.none)){f=flood(this,s.x*k,s.y*k,s.c,n?{big:n.big}:{});if(f)FILL.set(s,f)}
       if(!f)FILL.delete(s);SEEN.set(s,{L:list.slice(0,i),f,near:!!(n&&n.info),bg:this.bg});return}
     if(s.b==='h'){ // the marker tints what is under it, lines too: that part of the picture goes to the paper as it looks now
-      this.flush();const u=this.paper(),t=this._new(),z={...s,b:'H'};this._on(t.x,z);
+      this.flush();const u=this.paper(),t=this._new(),z={...s,b:'H'};t.x.clearRect(0,0,t.c.width,t.c.height);this._on(t.x,z); // a used sheet comes back with its old picture still on it: wipe it, or the whole drawing is taken for the marker's shape
       const m=this._new();m.x.globalCompositeOperation='copy';m.x.drawImage(this.c,0,0);m.x.globalCompositeOperation='source-over';this._on(m.x,s);m.x.globalCompositeOperation='destination-in';m.x.drawImage(t.c,0,0);
       u.x.setTransform(1,0,0,1,0,0);u.x.drawImage(m.c,0,0);u.soft=true;const x=this.ix;x.setTransform(1,0,0,1,0,0);x.globalCompositeOperation='destination-out';x.drawImage(t.c,0,0);x.globalCompositeOperation='source-over';this._drop(t);this._drop(m)}
     else this._on(this.ix,s);

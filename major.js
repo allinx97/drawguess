@@ -1,8 +1,8 @@
 // Draw & Guess — Major update features.
 // This file adds everything new from the "Major update" plan on top of app.js.
 // app.js shares its tools through window.DG (see the end of app.js).
-import {AVATARS2,BANNERS2} from './art.js?v=77';
-import {ico} from './icons.js?v=77';
+import {AVATARS2,BANNERS2} from './art.js?v=78';
+import {ico} from './icons.js?v=78';
 const D=window.DG;
 const {$,esc,r,get,set,update,remove,push,onValue,query,limitToLast,orderByChild,runTransaction,serverTimestamp,increment}=D;const equalTo=(...a)=>D.equalTo(...a),limitToFirst=(...a)=>D.limitToFirst(...a);
 const X=window.DGX={};               // hooks that app.js calls back into
@@ -42,6 +42,7 @@ const ECO0={
 };
 let ECO={...ECO0};
 const E=k=>+ECO[k];
+X.ECO0=ECO0; // the admin's Economy page needs the built-in numbers: a number put back to its built-in value is no longer pinned
 
 /* ---------- catalog: 20 frames (+ Masterpiece and Ramadan) ---------- */
 // [id, en, ar, unlock level, coin price (0 = craft only), wood, paint, css]
@@ -183,8 +184,8 @@ async function exclusiveGifts(){
     if(D.isAdmin){ // send him a notification once
       try{const k='excl_'+it.id;if(localStorage.getItem('dg_'+k))continue;
         const q=(await get(query(r('users'),orderByChild('lower'),equalTo(it.excl),limitToFirst(1)))).val()||{};const uid=Object.keys(q)[0];if(!uid)continue;
-        if((await get(r(`notifs/${uid}/${k}`))).exists()){localStorage.setItem('dg_'+k,'1');continue}
-        await set(r(`notifs/${uid}/${k}`),{type:'excl',from:D.me,fromName:'Admin',at:serverTimestamp(),word:it.en});localStorage.setItem('dg_'+k,'1')}catch(e){console.warn('excl notif',e)}}
+        try{await set(r(`notifs/${uid}/${k}`),{type:'excl',from:D.me,fromName:'Admin',at:serverTimestamp(),word:it.en})}catch(e){} // refused = he has it already (the admin cannot read another player's alerts to look first)
+        localStorage.setItem('dg_'+k,'1')}catch(e){console.warn('excl notif',e)}}
   }
 }
 X.exclusiveGifts=exclusiveGifts;
@@ -984,8 +985,8 @@ export function start(){
   // every file is fetched at once, but they start one after another in this order: later files build on earlier ones
   // (with a slow file, the old look used to win: no tool pictures, old players row, end-of-turn card stuck)
   {const F=['paint','people','admin2','adm3','tut','play','room','game2','social2','join','chal','update','home2','nav','share','sounds'];
-    for(const f of F){const l=document.createElement('link');l.rel='modulepreload';l.href=`./${f}.js?v=77`;document.head.appendChild(l)}
-    (async()=>{for(const f of F)try{const m=await import(`./${f}.js?v=77`);m.init&&m.init()}catch(e){console.warn(f,e)}
+    for(const f of F){const l=document.createElement('link');l.rel='modulepreload';l.href=`./${f}.js?v=78`;document.head.appendChild(l)}
+    (async()=>{for(const f of F)try{const m=await import(`./${f}.js?v=78`);m.init&&m.init()}catch(e){console.warn(f,e)}
       if(D.code)D.render(); // coming back into a running game: draw it again now that the new look is loaded
     })()}
   try{D.applyLang()}catch(e){}

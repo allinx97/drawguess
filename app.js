@@ -1,9 +1,9 @@
 // Draw & Guess / ارسم وخمّن — Firebase version (part 2: friends, messages, levels, leaderboard, admin)
 // Firebase project settings live in config.js. Word lists live in words.js.
 import config from './config.js?v=11';
-import {GROUPS,CATEGORIES,ROOM_SETTINGS,WORDS as RAW} from './words.js?v=77';
-import * as W from './words.js?v=77';
-import {N as OFF,paintStroke,Picture,makeScreen} from './engine.js?v=77';
+import {GROUPS,CATEGORIES,ROOM_SETTINGS,WORDS as RAW} from './words.js?v=78';
+import * as W from './words.js?v=78';
+import {N as OFF,paintStroke,Picture,makeScreen} from './engine.js?v=78';
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
 import {getAuth,initializeAuth,indexedDBLocalPersistence,browserLocalPersistence,browserSessionPersistence,inMemoryPersistence,onAuthStateChanged,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut,deleteUser} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
 import {getDatabase,ref,get,set,update,remove,push,onValue,onChildAdded,onChildChanged,onChildRemoved,onDisconnect,serverTimestamp,query,orderByChild,startAt,endAt,equalTo,limitToFirst,limitToLast,runTransaction,increment,orderByValue,goOffline,goOnline} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js';
@@ -970,8 +970,9 @@ function layout(){
   if(s!==S||cv.width!==Math.round(s*d)){S=s;cv.style.width=cv.style.height=s+'px';cv.width=cv.height=Math.round(s*d);dirty=true;gScr.moved()}
 }
 /* same idea as the drawing page (artFit): the bars, players and buttons get slimmer step by step (gfit1-gfit5) until the board is as wide as the phone. Never while someone is drawing a line or typing */
+const SIDE=matchMedia('(min-width:640px) and (min-aspect-ratio:11/10)'); // wide screens (iPad on its side, open iPhone Duo, computers): the board on one side, everything else on the other
 function gameFit(){const g=$('game'),bw=$('bw');if(g.hidden||!bw.clientWidth)return;if(cur||document.body.classList.contains('kb')||document.activeElement===$('ginp')||(window.__gTwo&&window.__gTwo())){layout();gameFit.wait=!!cur;return}
-  gameFit.wait=false;for(let l=0;l<=5;l++){for(let i=1;i<=5;i++)g.classList.toggle('gfit'+i,i<=l);if(bw.clientHeight-8>=Math.min(bw.clientWidth-24,560))break}layout()}
+  gameFit.wait=false;for(let l=0;l<=5;l++){for(let i=1;i<=5;i++)g.classList.toggle('gfit'+i,i<=l);if(SIDE.matches){const d=$('drawDock').hidden?$('guessDock'):$('drawDock');if(d.hidden||d.scrollHeight<=d.clientHeight+1)break}else if(bw.clientHeight-8>=Math.min(bw.clientWidth-24,l>1?560:1000))break}layout()}
 {const ro=new ResizeObserver(()=>gameFit());ro.observe($('bw'));ro.observe($('game'));if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>gameFit()).catch(()=>{})}
 const okColor=c=>/^#[0-9a-f]{6}$/i.test(c)?c:'#16171b';
 function cleanStroke(v){
@@ -1056,7 +1057,7 @@ cv.addEventListener('pointerup',endStroke);cv.addEventListener('pointercancel',e
   bw.appendChild(bar);
   const clamp=()=>{G.z=Math.max(1,Math.min(ZM,G.z));const m=S*(G.z-1);G.x=Math.max(-m,Math.min(0,G.x));G.y=Math.max(-m,Math.min(0,G.y))};
   const apply=()=>{clamp();window.__gZ=G.z;cv.style.transformOrigin='0 0';cv.style.transform=G.z>1.001?`translate(${G.x}px,${G.y}px) scale(${G.z})`:'';
-    bw.classList.toggle('gzoomed',G.z>1.001);bar.hidden=!(G.z>1.001);bar.querySelector('[data-gzl]').textContent=Math.round(G.z*100)+'%';bar.querySelector('.gzft').textContent=(typeof AR==='function'&&AR())?'كامل':'Full';
+    bw.classList.toggle('gzoomed',G.z>1.001);bar.hidden=!(G.z>1.001);bar.querySelector('[data-gzl]').textContent=Math.round(G.z*100)+'%';bar.querySelector('.gzft').textContent=ui==='ar'?'كامل':'Full';
     gScr.moved()};
   let sp=null;window.__gShapeZoom={start(P){const [a,c]=P,b=cv.getBoundingClientRect();sp={d:Math.hypot(a[0]-c[0],a[1]-c[1])||1,z:G.z,L:b.left-G.x,T:b.top-G.y,ux:((a[0]+c[0])/2-b.left)/G.z,uy:((a[1]+c[1])/2-b.top)/G.z}},
     move(P){if(!sp)return;const [a,c]=P;G.z=Math.max(1,Math.min(ZM,sp.z*(Math.hypot(a[0]-c[0],a[1]-c[1])||1)/sp.d));G.x=(a[0]+c[0])/2-sp.L-G.z*sp.ux;G.y=(a[1]+c[1])/2-sp.T-G.z*sp.uy;apply()},end(){sp=null}};
@@ -1675,7 +1676,7 @@ function artReset(){aRedo=[];if(typeof aZoomReset==='function')try{aZoomReset()}
 function artRebuild(){const b=(window.DGX&&DGX.artBg)||null;if(b!==aPic.bg){aPic.bg=b;aPic.reset()}aPic.render(aStrokes);aScr.soon();if(aZ>1.001)aScr.moved()} // quick: it goes back to the nearest copy instead of painting everything again
 /* the board comes first: it is as wide as the screen allows on every phone. On shorter screens the bars and buttons get slimmer, step by step (fit1-fit5), until the full-width board fits */
 function artFit(){const pg=$('artPg'),hb=$('abh');if(pg.hidden)return;const nm=$('exName');if(nm&&document.activeElement===nm&&artFit.h&&pg.clientHeight<artFit.h-120)return; // the keyboard is open
-  artFit.h=pg.clientHeight;for(let l=1;l<=5;l++){for(let i=1;i<=5;i++)pg.classList.toggle('fit'+i,i<=l);if(hb.clientHeight>=Math.min(hb.clientWidth,l>1?560:640))break}artLayout()}
+  artFit.h=pg.clientHeight;for(let l=1;l<=5;l++){for(let i=1;i<=5;i++)pg.classList.toggle('fit'+i,i<=l);if(SIDE.matches){const w=pg.querySelector('.artwrap');if(w.scrollHeight<=w.clientHeight+1)break}else if(hb.clientHeight>=Math.min(hb.clientWidth,l>1?560:1000))break}artLayout()}
 function artLayout(){
   const hb=$('abh'),c=Math.max(128,Math.floor(Math.min(hb.clientWidth,hb.clientHeight)));$('abw').style.width=$('abw').style.height=c+'px';
   const s=c-8,d=Math.min(devicePixelRatio||1,2.5);
@@ -2595,7 +2596,7 @@ async function setAvatar(patch){
 }
 async function buyItem(kind,it){
   if(myCoins<it.price){toast(T('notEnough'),true);return}
-  ask(Tn('buyFor',it.price)+'?',T('ok')||'OK',async()=>{try{await update(ref(db),{[`users/${me}/coins`]:myCoins-it.price,[`users/${me}/owned/${kind}_${it.id}`]:true});toast(T('bought'))}catch(e){wErr(e)}});
+  ask(Tn('buyFor',it.price)+'?',ui==='ar'?'تمام':'OK',async()=>{try{await update(ref(db),{[`users/${me}/coins`]:myCoins-it.price,[`users/${me}/owned/${kind}_${it.id}`]:true});toast(T('bought'))}catch(e){wErr(e)}});
 }
 $('edbox').addEventListener('click',async e=>{
   const b=e.target.closest('button');if(!b)return;const d=b.dataset;
@@ -2742,4 +2743,4 @@ else{
   onValue(r('.info/connected'),s=>{connected=!!s.val();if(connected){armPresence();armOnline();setTimeout(()=>avLetters(0),800)}});
 }
 // load the Major update features (kept in their own file)
-import('./major.js?v=77').then(m=>m.start&&m.start()).catch(e=>console.error('major.js',e));
+import('./major.js?v=78').then(m=>m.start&&m.start()).catch(e=>console.error('major.js',e));

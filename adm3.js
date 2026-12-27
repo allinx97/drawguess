@@ -1,7 +1,7 @@
 /* Express your art 2.0 · new Admin tools
    (Admin - home, Admin home - 4 groups, content group, game settings group, inbox, players, read their chats, delete accounts,
     daily challenge, change theme, new themes automatically, feed posts, bad words, version and update, anti-cheat limits) */
-import {BAD_WORDS} from './words.js';
+import {BAD_WORDS} from './words.js?v=78';
 const X=window.DGX,D=X.D;
 const {tx,fmt,E,popup,page,closeMj,adminLog}=X;
 const {esc,r,get,set,update,remove,push,onValue,serverTimestamp,$}=D;
@@ -12,13 +12,15 @@ const thN=t=>t?(D.ui==='ar'?t.ar||t.en:t.en):'';
 const wk=()=>{const d=new Date(D.now()+KW);const day=(d.getUTCDay()+1)%7;return dayId(D.now()-day*864e5)}; // week starts Saturday (Kuwait)
 X.cheatWeek=wk;
 // no farming: between the same two players, only the first N sales each week give XP (N = Anti-cheat limits). Each sale is counted once, on the phone that completes it.
-X.farmXp=async(other,oname,xp)=>{if(!D.me||!other||other===D.me||D.isAdmin)return xp;const [a,b]=[D.me,other].sort(),k=`cheat/${wk()}/farm/${a}_${b}`;let before=0;
-  try{const t=await D.runTransaction(r(k),cur=>{cur=cur||{a,b,n:0};cur.n=(cur.n|0)+1;cur[a===D.me?'an':'bn']=D.n15(D.acct.name);if(oname)cur[a===D.me?'bn':'an']=D.n15(oname);return cur});before=((t.snapshot&&t.snapshot.val())||{}).n-1;
-    update(r(`cheat/${wk()}`),{at:D.now()}).catch(()=>{})}catch(e){return xp}
+X.farmXp=async(other,oname,xp)=>{if(!D.me||!other||other===D.me||D.isAdmin)return xp;const [a,b]=[D.me,other].sort(),k=`cheat/${wk()}/farm/${a}_${b}`,mine=a===D.me;let before=0;
+  // counted with one plain save. (It used to be a transaction: that has to read the count first, the server does not let players read this list,
+  //  so the count stopped at 1 and every later sale waited for 25 failed tries.)
+  try{await update(r(k),{a,b,n:D.increment(1),[mine?'an':'bn']:D.n15(D.acct.name),...(oname?{[mine?'bn':'an']:D.n15(oname)}:{})});update(r(`cheat/${wk()}`),{at:D.now()}).catch(()=>{})}catch(e){return xp}
+  try{before=(((await get(r(k))).val()||{}).n|0)-1}catch(e){return xp} // players may not read the count until the server rules say so: no limit till then
   if(before>=E('farmSales')){D.toast(tx('No XP: you two already traded a lot this week.','بدون XP: إنتوا بايعين لبعض واجد هالأسبوع.'));return 0}return xp};
 // guessing too fast: counted for the Admin's list
 let fastN=0,fastT=0;X.noteFast=()=>{if(!D.me||D.isAdmin)return;fastN++;if(D.now()-fastT<10000)return;fastT=D.now();const n=fastN;fastN=0;
-  D.runTransaction(r(`cheat/${wk()}/fast/${D.me}`),cur=>({name:D.n15(D.acct.name),n:((cur||{}).n|0)+n})).then(()=>update(r(`cheat/${wk()}`),{at:D.now()})).catch(()=>{})};
+  update(r(`cheat/${wk()}/fast/${D.me}`),{name:D.n15(D.acct.name),n:D.increment(n)}).then(()=>update(r(`cheat/${wk()}`),{at:D.now()})).catch(()=>{})}; // a plain add: a transaction would have to read first, and players may not read this list
 
 /* ---------- small helpers ---------- */
 function apage(id,title,html){ // the new admin page look: ← and a big title
