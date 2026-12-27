@@ -111,6 +111,12 @@ body.kb #g2list{min-height:0;max-height:34px;flex-direction:row;overflow:hidden;
 .wpop{align-items:start!important;background:rgba(20,16,40,.25)!important}
 .wpop>.panel{margin-top:96px!important;border:2.5px solid #3b5bfd;border-radius:22px!important;width:min(92vw,340px)!important;background:#fff!important;padding:14px!important;gap:10px!important}
 .wpop #wsword{text-transform:uppercase}.wpop .wsq{text-align:center;color:#55516e!important;font-weight:800;font-size:16px!important}
+#p3list{display:contents}
+#pick3 .p3{display:block;width:100%;border:0;border-radius:22px;background:#f1effb;color:#1d1b2e;font-family:inherit;font-weight:800;font-size:23px;line-height:1.1;padding:17px 12px;margin:0 0 10px;letter-spacing:.3px;text-transform:uppercase;overflow-wrap:anywhere;min-height:0}
+#pick3 .p3:active{background:#e2defa}
+#pick3 .p3bar{height:6px;border-radius:6px;background:#eceaf6;overflow:hidden;margin:8px 4px 9px}
+#pick3 .p3bar i{display:block;height:100%;width:100%;background:#3b5bfd;border-radius:6px;transition:width .3s linear}
+#pick3 .p3n{font-size:13.5px;font-weight:700;color:#8a86a6;text-align:center;line-height:1.35}
 .wpop .wsbig{display:flex;flex-direction:column;align-items:flex-start;gap:2px;border:0;border-radius:16px;padding:12px 16px;text-align:start}
 .wpop .wsbig b{font-size:19px}.wpop .wsbig small{font-size:14px;opacity:.85}
 .wpop .wsbig.dark{background:#1d1b2e;color:#fff}.wpop .wsbig.pink{background:#fde3e6;color:#e0283c}
@@ -186,7 +192,7 @@ X.onGame=function(){
   const dr=t.drawer===D.me,T2=(M.settings&&M.settings.turns)||2,round=Math.max(1,Math.min(T2,((M.draws||{})[t.drawer])|0||1));
   $('gcat').textContent=(X.catIcon(t.cat))+' '+D.catName(t.cat);
   const rl=`${D.T('round')} ${round}/${T2}`;
-  if(t.choosing){$('gword').textContent='…';$('gsub').textContent=rl}
+  if(t.choosing){$('gword').textContent='…';$('gsub').textContent=t.opts&&!dr?rl+' · '+tx(`${D.nameOf(t.drawer)} is picking a word…`,`${D.nameOf(t.drawer)} يختار كلمة…`):rl}
   else if(dr){$('gword').textContent=t.word;$('gword').className='word';$('gsub').textContent=rl}
   else{$('gword').textContent=D.T('guessIt')+' 🤔';$('gword').className='word guessit';$('gsub').textContent=rl+' · '+D.nameOf(t.drawer)+' '+tx('is drawing','يرسم')}
   wordDir(t);players(M,t);guessCard(M,t);keepDraws(M);fitWord();

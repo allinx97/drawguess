@@ -1,8 +1,8 @@
 // Draw & Guess — Major update features.
 // This file adds everything new from the "Major update" plan on top of app.js.
 // app.js shares its tools through window.DG (see the end of app.js).
-import {AVATARS2,BANNERS2} from './art.js?v=80';
-import {ico} from './icons.js?v=80';
+import {AVATARS2,BANNERS2} from './art.js?v=81';
+import {ico} from './icons.js?v=81';
 const D=window.DG;
 const {$,esc,r,get,set,update,remove,push,onValue,query,limitToLast,orderByChild,runTransaction,serverTimestamp,increment}=D;const equalTo=(...a)=>D.equalTo(...a),limitToFirst=(...a)=>D.limitToFirst(...a);
 const X=window.DGX={};               // hooks that app.js calls back into
@@ -267,6 +267,15 @@ const css=document.createElement('style');css.textContent=`
 .mjrow small{display:block;color:var(--mute)}
 .mjsec{font-weight:800;font-size:15px;margin:6px 0 0;display:flex;align-items:center;gap:6px}
 .mjsub{color:var(--mute);font-size:13px;margin:0}
+.skc{background:#f4f5f7;border-radius:18px;padding:10px;height:247px;box-sizing:border-box}
+.skc i,.skr i{display:block;border-radius:8px;background:linear-gradient(100deg,#e3e4ec 25%,#eff0f5 50%,#e3e4ec 75%);background-size:300% 100%;background-position:50% 0;animation:skmove 1.6s ease-in-out infinite alternate}
+.skc .sq{width:100%;aspect-ratio:1;border-radius:6px}.skc .b1{width:58%;height:17px;margin-top:11px}.skc .b2{width:44%;height:12px;margin-top:11px}.skc .b3{width:36%;height:12px;margin-top:11px}
+.skr{display:flex;align-items:center;gap:12px;background:#f4f5f7;border-radius:18px;padding:12px;margin-bottom:10px}.skr.w{background:#fff}
+.skr .av{width:44px;height:44px;border-radius:14px;flex:none}.skr span{flex:1;display:block;min-width:0}.skr .b1{width:62%;height:15px}.skr .b2{width:40%;height:11px;margin-top:9px}
+@keyframes skmove{from{background-position:100% 0}to{background-position:0 0}}
+@media (prefers-reduced-motion:reduce){.skc i,.skr i{animation:none}}
+:root[data-th=dark] .skc,:root[data-th=dark] .skr{background:rgba(255,255,255,.06)}
+:root[data-th=dark] .skc i,:root[data-th=dark] .skr i{background:rgba(255,255,255,.1);animation:none}
 .qbtns{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}.qbtns button{min-height:34px;padding:0 12px}
 .stepper{display:flex;align-items:center;justify-content:center;gap:14px}.stepper b{font-size:28px;min-width:3ch;text-align:center}.stepper button{width:52px;font-size:24px}
 .help{width:26px;height:26px;min-height:0;padding:0;border-radius:50%;font-weight:800;font-size:14px;background:#eef3ff;color:var(--blue);border:0;flex:none}
@@ -312,6 +321,9 @@ X.scrollOf=el=>el.__sc?[...el.__sc]:[0,0];
 // the page already shows exactly this: nothing to rebuild (a tap inside it always allows a rebuild)
 document.addEventListener('click',e=>{const p=e.target.closest&&e.target.closest('.mjpage');if(p)p.__b=''},true);
 X.samePage=(id,title,bodyHtml)=>{const el=$(id);return el&&!el.hidden&&el.dataset.nu===D.me&&el.__b===title+'|'+bodyHtml?el:null};
+/* soft grey shapes shown while a list loads (approved picture "Idea - grey loading shapes"): 'cards' = painting cards, 'rows' = list rows.
+   Each shape carries data-ph, so the page-keeping code still knows the list is not loaded yet. */
+X.skel=(kind,n,cls)=>Array.from({length:n},()=>kind==='cards'?'<div class="skc" data-ph aria-hidden="true"><i class="sq"></i><i class="b1"></i><i class="b2"></i><i class="b3"></i></div>':`<div class="skr${cls?' '+cls:''}" data-ph aria-hidden="true"><i class="av"></i><span><i class="b1"></i><i class="b2"></i></span></div>`).join('');
 const closeMj=id=>{const el=$(id);if(el){el.hidden=true;openRefreshers.delete(id)}};
 
 /* ---------- main menu: title badge, banner, background, daily reward, buttons ---------- */
@@ -987,8 +999,8 @@ export function start(){
   // every file is fetched at once, but they start one after another in this order: later files build on earlier ones
   // (with a slow file, the old look used to win: no tool pictures, old players row, end-of-turn card stuck)
   {const F=['paint','people','admin2','adm3','tut','play','room','game2','social2','join','chal','update','home2','nav','share','sounds'];
-    for(const f of F){const l=document.createElement('link');l.rel='modulepreload';l.href=`./${f}.js?v=80`;document.head.appendChild(l)}
-    (async()=>{for(const f of F)try{const m=await import(`./${f}.js?v=80`);m.init&&m.init()}catch(e){console.warn(f,e)}
+    for(const f of F){const l=document.createElement('link');l.rel='modulepreload';l.href=`./${f}.js?v=81`;document.head.appendChild(l)}
+    (async()=>{for(const f of F)try{const m=await import(`./${f}.js?v=81`);m.init&&m.init()}catch(e){console.warn(f,e)}
       if(D.code)D.render(); // coming back into a running game: draw it again now that the new look is loaded
     })()}
   try{D.applyLang()}catch(e){}

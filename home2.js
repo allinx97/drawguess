@@ -83,7 +83,7 @@ export function init(){
   $('frCard').onclick=()=>{if(X.openFriends)X.openFriends();else $('friendsBtn').click()};
   $('feedCard').onclick=()=>{if(X.openFeed)X.openFeed();else D.toast(tx('The Feed is coming soon','صفحة الأخبار قريباً'))};
   $('wsBtn').onclick=()=>X.openWorkshop&&X.openWorkshop();
-  $('cGift').onclick=()=>$('dailyClaim').click();
+  $('cGift').onclick=e=>{e.stopPropagation();$('dailyClaim').click()}; // the tap must not reach the profile card under it (it opened your profile behind the reward)
   $('cCoin').onclick=()=>D.openProfile(D.me,D.acct.name);
   document.querySelectorAll('#xbar [data-x]').forEach(b=>{if(b.dataset.x==='alerts')b.addEventListener('click',()=>{navT='alerts';navAt=D.now();try{D.closePages()}catch(e){}document.querySelectorAll('.mjpage').forEach(p=>p.hidden=true);instant('alerts');setTimeout(sync,60)},true);else b.onclick=()=>go(b.dataset.x)});
   // keep everything in step with the old buttons' badges and with pages opening/closing

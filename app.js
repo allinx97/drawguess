@@ -1,9 +1,9 @@
 // Draw & Guess / ارسم وخمّن — Firebase version (part 2: friends, messages, levels, leaderboard, admin)
 // Firebase project settings live in config.js. Word lists live in words.js.
 import config from './config.js?v=11';
-import {GROUPS,CATEGORIES,ROOM_SETTINGS,WORDS as RAW} from './words.js?v=80';
-import * as W from './words.js?v=80';
-import {N as OFF,paintStroke,Picture,makeScreen} from './engine.js?v=80';
+import {GROUPS,CATEGORIES,ROOM_SETTINGS,WORDS as RAW} from './words.js?v=81';
+import * as W from './words.js?v=81';
+import {N as OFF,paintStroke,Picture,makeScreen} from './engine.js?v=81';
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
 import {getAuth,initializeAuth,indexedDBLocalPersistence,browserLocalPersistence,browserSessionPersistence,inMemoryPersistence,onAuthStateChanged,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut,deleteUser} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
 import {getDatabase,ref,get,set,update,remove,push,onValue,onChildAdded,onChildChanged,onChildRemoved,onDisconnect,serverTimestamp,query,orderByChild,startAt,endAt,equalTo,limitToFirst,limitToLast,runTransaction,increment,orderByValue,goOffline,goOnline} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js';
@@ -429,7 +429,7 @@ function joinState(){
 }
 async function writePlayer(){
   if(writingPlayer)return;writingPlayer=true;
-  try{const ex=players[me];await set(r(`${base()}/players/${me}`),{name:myName()||(ex&&ex.name)||'?',joinedAt:(ex&&ex.joinedAt)||now(),left:false,lvl:isAdmin?0:levelOf(myXp)});if(!ex&&M&&M.hostId!==me)bumpMe('joined');if(reqs[me])remove(r(`${base()}/requests/${me}`)).catch(()=>{})}
+  try{const ex=players[me];await set(r(`${base()}/players/${me}`),{name:myName()||(ex&&ex.name)||'?',joinedAt:(ex&&ex.joinedAt)||now(),left:false,lvl:isAdmin?0:levelOf(myXp),p3:1});if(!ex&&M&&M.hostId!==me)bumpMe('joined');if(reqs[me])remove(r(`${base()}/requests/${me}`)).catch(()=>{})}
   catch(e){pFail=true;wErr(e)}finally{writingPlayer=false}
 }
 
@@ -607,6 +607,10 @@ function nextTurn(d,n,afterDrawer){
   const start=now()+(n===1?2500:6000),tm=d.settings.time||0; // 2.0: 5 s end-of-turn card
   if(isCustom(cat))return {turn:{n,drawer:pick,word:'',wk:'',cat,choosing:true,start,end:0},draws,used:arr(d.used)};
   const x=pickWord(d.settings,arr(d.used),[cat]);
+  // the drawer picks one of three words from the same category (when their game can show it: a player still on an older version gets one word, as before)
+  if(players[pick]&&players[pick].p3){const opts=[{t:x.text,k:x.k,c:x.cat}];
+    for(let i=0;i<2;i++){const y=pickWord(d.settings,arr(d.used),[x.cat],opts.map(o=>o.k));if(y.cat===x.cat&&!opts.some(o=>o.k===y.k||o.t===y.text))opts.push({t:y.text,k:y.k,c:y.cat})}
+    if(opts.length===3)return {turn:{n,drawer:pick,word:'',wk:'',cat:x.cat,choosing:true,opts,start,end:0},draws,used:arr(d.used)}}
   return {turn:{n,drawer:pick,word:x.text,wk:x.k,cat:x.cat,choosing:false,start,end:tm?start+tm*1000:0},draws,used:x.used};
 }
 function tx(fn){return runTransaction(r(base()+'/meta'),d=>{if(!d)return;const out=fn(d);return out===undefined?undefined:clean(out)})}
@@ -654,6 +658,22 @@ function chooseWord(word,cat,wk,used){
     return {...d,used:used||arr(d.used),turn:{...d.turn,word,cat,wk:wk||'',choosing:false,start:t,end:tm?t+tm*1000:0}};
   }).catch(wErr);
 }
+/* Pick your word from three: the drawer taps one, or the clock picks after PICK3_MS (the host's phone steps in if the drawer's phone does not).
+   The drawing time starts at the pick. */
+const PICK3_MS=10000;let p3At=0;
+function pick3(i,auto){
+  if(!M||M.phase!=='play'||!M.turn||!M.turn.choosing||!M.turn.opts)return;if(!amDrawer()&&!(auto&&isHost()))return;
+  if(now()-p3At<1200)return;p3At=now();const myN=M.turn.n;$('pick3').hidden=true;
+  tx(d=>{
+    if(d.phase!=='play'||!d.turn||d.turn.n!==myN||!d.turn.choosing)return;
+    const o=arr(d.turn.opts),w=o[i]||o[0];if(!w)return;
+    const t=now(),tm=d.settings.time||0,turn={...d.turn,word:w.t,cat:w.c||d.turn.cat,wk:w.k||'',choosing:false,start:t,end:tm?t+tm*1000:0};delete turn.opts;
+    return {...d,used:arr(d.used).concat(w.k||[]).slice(-400),turn};
+  }).catch(wErr);
+}
+function drawPick3(t){$('p3list').innerHTML=arr(t.opts).map((o,i)=>`<button type="button" class="p3" dir="auto" data-p3="${i}">${esc(o.t)}</button>`).join('')}
+const p3txt=n=>ui==='ar'?`${n===1?'باقي ثانية':n===2?'باقي ثانيتين':'باقي '+n+' ثواني'} · ما اخترت؟ اللعبة تختار لك.`:`${n} second${n===1?'':'s'} left · no pick? The game picks one.`;
+$('p3list').addEventListener('click',e=>{const b=e.target.closest('[data-p3]');if(b)pick3(+b.dataset.p3)});
 $('chform').addEventListener('submit',e=>{e.preventDefault();const v=$('chinp').value.trim().replace(/\s+/g,' ').slice(0,30);if(!v){$('chinp').focus();return}$('chinp').value='';chooseWord(v,M.turn.cat||'custom','')});
 $('chcat').addEventListener('click',()=>{if(!M)return;const x=pickWord(M.settings,M.used,M.settings.cats.filter(k=>!isCustom(k)));chooseWord(x.text,x.cat,x.k,x.used)});
 $('toLobby').addEventListener('click',()=>{
@@ -793,7 +813,12 @@ function renderTimer(){
   $('timer').textContent=pre?'–':t.choosing?'…':left==null?'∞':left;
   $('timer').classList.toggle('low',!pre&&left!=null&&left<=10);
   if(window.DGX&&DGX.onTimer)try{DGX.onTimer(pre,left)}catch(e){}
-  const ch=!pre&&!!t.choosing&&amDrawer();if($('choose').hidden===ch){$('choose').hidden=!ch;if(ch)setTimeout(()=>$('chinp').focus(),50)}
+  const ch=!pre&&!!t.choosing&&!t.opts&&amDrawer();if($('choose').hidden===ch){$('choose').hidden=!ch;if(ch)setTimeout(()=>$('chinp').focus(),50)}
+  {const p3=!pre&&!!t.choosing&&!!t.opts,mine=p3&&amDrawer(),el=$('pick3'),leftMs=t.start+PICK3_MS-t0;
+    if(mine&&el.dataset.n!==String(t.n)){el.dataset.n=t.n;drawPick3(t)}
+    if(el.hidden===mine)el.hidden=!mine;
+    if(mine){const n=Math.max(0,Math.ceil(leftMs/1000)),tx2=p3txt(n);$('p3fill').style.width=Math.max(0,Math.min(100,leftMs/PICK3_MS*100))+'%';if($('p3note').textContent!==tx2)$('p3note').textContent=tx2}
+    if(mine&&leftMs<=0)pick3(Math.random()*3|0,true);else if(p3&&!mine&&isHost()&&leftMs<=-4000)pick3(Math.random()*3|0,true)}
   const ov=$('over');
   if(pre){
     const l=M.last;let h='';
@@ -896,9 +921,9 @@ function checkExact(list){
 }
 $('pops').addEventListener('click',e=>{const b=e.target.closest('button[data-gk]');if(b)tapGuess(b.dataset.gk)});
 $('glist').addEventListener('click',e=>{const b=e.target.closest('button[data-gk]');if(b)tapGuess(b.dataset.gk)});
-function closeSheets(only){for(const id of only||['sheet','choose','wordSheet','skipSheet','voteSheet','card','playersSheet','wheelSheet'])$(id).hidden=true;pick=null}
+function closeSheets(only){for(const id of only||['sheet','choose','pick3','wordSheet','skipSheet','voteSheet','card','playersSheet','wheelSheet'])$(id).hidden=true;pick=null}
 $('sno').addEventListener('click',()=>{$('sheet').hidden=true;pick=null});
-document.querySelectorAll('.sheetwrap').forEach(s=>s.addEventListener('click',e=>{if(e.target===s&&!['voteSheet','reqSheet','choose'].includes(s.id))s.hidden=true}));
+document.querySelectorAll('.sheetwrap').forEach(s=>s.addEventListener('click',e=>{if(e.target===s&&!['voteSheet','reqSheet','choose','pick3'].includes(s.id))s.hidden=true}));
 $('syes').addEventListener('click',()=>{if(pick&&amDrawer())advance('guess',{winner:pick.uid,text:pick.text,at:pick.at});$('sheet').hidden=true;pick=null});
 $('skip').addEventListener('click',()=>{if(amDrawer()&&live()&&!M.vote)$('skipSheet').hidden=false});
 $('skipNo').addEventListener('click',()=>{$('skipSheet').hidden=true});
@@ -1000,11 +1025,11 @@ async function reloadBoard(){
   if(!code||!M||!M.turn)return;
   try{const s=await get(r(base()+'/board'));s.forEach(c=>{putStroke(c.key,c.val())})}catch(e){}
 }
-Object.assign(L.en,{wsWhat:'What do you want to do with',skipWord:'Skip word',skipWordSub:'You lose 20 points · next player draws',blockWordT:'Block word',blockWordSub:'Players vote to keep or block it',
+Object.assign(L.en,{pick3T:'Pick a word to draw',wsWhat:'What do you want to do with',skipWord:'Skip word',skipWordSub:'You lose 20 points · next player draws',blockWordT:'Block word',blockWordSub:'Players vote to keep or block it',
   guessIt:'Guess it!',round:'Round',drawingNow:'drawing',typeGuess:'Type your guess...',loveIt:'Love it',lovedIt:'loved it',wordWasT:'The word was',drawnBy:'Drawn by',guessedItT:'guessed it!',
   exactBonus:'EXACT word · +20 bonus',drawerT:'drawer',nextDraws:'draws',tapOutside:'Tap anywhere outside to skip',acceptedBy:'accepted by',wonTurn:'won this turn! It was',firstRight:'first right guess!',
   nobodyGot:'Nobody got it',skippedT:'skipped the word',tapAgainAcc:'Tap again to accept',chatLocked:"You can't chat while you're drawing."});
-Object.assign(L.ar,{wsWhat:'وش تبي تسوي بكلمة',skipWord:'تخطّى الكلمة',skipWordSub:'تخسر ٢٠ نقطة · اللاعب اللي بعدك يرسم',blockWordT:'احظر الكلمة',blockWordSub:'اللاعبين يصوّتون: تبقى أو تنحظر',
+Object.assign(L.ar,{pick3T:'اختار كلمة ترسمها',wsWhat:'وش تبي تسوي بكلمة',skipWord:'تخطّى الكلمة',skipWordSub:'تخسر ٢٠ نقطة · اللاعب اللي بعدك يرسم',blockWordT:'احظر الكلمة',blockWordSub:'اللاعبين يصوّتون: تبقى أو تنحظر',
   guessIt:'خمّنها!',round:'الجولة',drawingNow:'يرسم',typeGuess:'اكتب تخمينك...',loveIt:'حبيتها',lovedIt:'حبوها',wordWasT:'الكلمة كانت',drawnBy:'رسمها',guessedItT:'عرفها!',
   exactBonus:'الكلمة بالضبط · +٢٠ بونص',drawerT:'الرسّام',nextDraws:'يرسم',tapOutside:'اضغط بأي مكان برّا عشان تتخطّى',acceptedBy:'قبلها',wonTurn:'فاز بهالدور! كانت',firstRight:'أول تخمين صح!',
   nobodyGot:'محد عرفها',skippedT:'تخطّى الكلمة',tapAgainAcc:'اضغط مرة ثانية عشان تقبل',chatLocked:'ما تقدر تسولف وانت ترسم.'});
@@ -2838,4 +2863,4 @@ function netSay(on){
 // a phone drops the line while the game is in the background. Coming back must not flash the bar: the game gets 2 seconds from that moment to connect again
 document.addEventListener('visibilitychange',()=>{clearTimeout(NET.t);NET.t=0;if(document.hidden||connected)return;if(NET.state==='off')netShow(null);NET.t=setTimeout(()=>{NET.t=0;if(!connected)netShow('off')},2000)});
 // load the Major update features (kept in their own file)
-import('./major.js?v=80').then(m=>m.start&&m.start()).catch(e=>console.error('major.js',e));
+import('./major.js?v=81').then(m=>m.start&&m.start()).catch(e=>console.error('major.js',e));

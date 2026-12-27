@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#2f5bff">
 <meta name="apple-mobile-web-app-title" content="Express your art">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="manifest" href="manifest.webmanifest?v=80">
+<link rel="manifest" href="manifest.webmanifest?v=81">
 <link rel="apple-touch-icon" sizes="180x180" href="eya-icon-180.png">
 <link rel="icon" type="image/png" sizes="192x192" href="eya-icon-192.png">
 <link rel="icon" type="image/svg+xml" href="eya-icon.svg">
@@ -545,6 +545,13 @@ input[type=range]{padding:0;border:0;accent-color:var(--blue);height:32px}
   <button type="button" id="chcat" data-t="changeCat">Change category</button>
 </form></div>
 
+<div id="pick3" class="sheetwrap wpop" hidden><div class="panel">
+  <div class="q wsq" data-t="pick3T">Pick a word to draw</div>
+  <div id="p3list"></div>
+  <div class="p3bar"><i id="p3fill"></i></div>
+  <div class="p3n" id="p3note"></div>
+</div></div>
+
 <div id="wordSheet" class="sheetwrap wpop" hidden><div class="panel">
   <div class="q wsq"><span data-t="wsWhat">What do you want to do with</span> <b id="wsword"></b>?</div>
   <button id="wsSkip" class="wsbig dark"><b>⏭ <span data-t="skipWord">Skip word</span></b><small data-t="skipWordSub">You lose 20 points · next player draws</small></button>
@@ -960,6 +967,6 @@ textarea{min-height:130px;resize:vertical}
 </div></div>
 
 <canvas id="confetti"></canvas>
-<script type="module" src="app.js?v=80"></script>
+<script type="module" src="app.js?v=81"></script>
 </body>
 </html>

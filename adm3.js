@@ -1,7 +1,7 @@
 /* Express your art 2.0 · new Admin tools
    (Admin - home, Admin home - 4 groups, content group, game settings group, inbox, players, read their chats, delete accounts,
     daily challenge, change theme, new themes automatically, feed posts, bad words, version and update, anti-cheat limits) */
-import {BAD_WORDS} from './words.js?v=80';
+import {BAD_WORDS} from './words.js?v=81';
 const X=window.DGX,D=X.D;
 const {tx,fmt,E,popup,page,closeMj,adminLog}=X;
 const {esc,r,get,set,update,remove,push,onValue,serverTimestamp,$}=D;

@@ -1072,7 +1072,7 @@ async function openMuseum(tab){
     <div class="mstick"><div class="mtabs2">${tabs.map(([k,n])=>`<button data-mt="${k}" class="${mTab===k?'on':''}">${esc(n)}</button>`).join('')}</div>
     <div class="mchips">${filts.map(([k,n])=>`<button data-mf="${k}" class="${mFilt===k?'on':''}">${k==='sale'?n:esc(n)}</button>`).join('')}</div></div>
     ${mTab==='coll'?`<p class="mjsub">${esc(tx('Paintings sold to the game. Anyone can buy them.','لوحات انباعت للعبة. أي أحد يقدر يشتريها.'))} <button class="help" data-help="collection">?</button></p>`:''}
-    <div class="grid2" data-mgrid data-keep="mg${mTab}${mFilt}"><p class="mjsub" data-ph>${esc(D.T('connecting')||'…')}</p></div>`;
+    <div class="grid2" data-mgrid data-keep="mg${mTab}${mFilt}">${X.skel('cards',6)}</div>`;
   const old=X.samePage('musePg2','🏛️ '+tx('Museum','المتحف'),h),el=old||page('musePg2','🏛️ '+tx('Museum','المتحف'),h);
   el.classList.add('mus2');
   if(!old)wireHelp(el);
@@ -1106,7 +1106,7 @@ let hofTab='all',hofView=localStorage.getItem('dg_hofv')||'list',hofI=0;
 async function openHof(){
   const tabs=[['all',tx('All time','كل الأوقات')],['month',tx('This month','هذا الشهر')],['week',tx('This week','هذا الأسبوع')]];
   const h=`<div class="mtabs2">${tabs.map(([k,n])=>`<button data-ht="${k}" class="${hofTab===k?'on':''}">${esc(n)}</button>`).join('')}</div>
-    <div class="hofviews">${[['list','☰'],['two','▦'],['one','▢']].map(([k,i])=>`<button data-hv="${k}" class="${hofView===k?'on':''}" aria-label="${k}">${i}</button>`).join('')}</div><div data-hl data-keep="hl${hofTab}${hofView}"><p class="mjsub" data-ph>…</p></div>`;
+    <div class="hofviews">${[['list','☰'],['two','▦'],['one','▢']].map(([k,i])=>`<button data-hv="${k}" class="${hofView===k?'on':''}" aria-label="${k}">${i}</button>`).join('')}</div><div data-hl data-keep="hl${hofTab}${hofView}">${X.skel('rows',4)}</div>`;
   const el=page('hofPg','🏆 '+tx('Hall of Fame','قاعة المشاهير'),h);
   el.classList.add('mo2','hof3');
   {const bk=el.querySelector('[data-mjback]');if(bk)bk.textContent='‹'}
@@ -1154,7 +1154,7 @@ async function openMyBids(tab){
   if(tab)mbTab={bids:'sent',offers:'recv',hist:'hist'}[tab]||tab;if(!['sent','recv','selling','hist'].includes(mbTab))mbTab='sent';markBidsSeen();
   const tabs=[['sent',tx('Sent','أرسلتها')],['recv',tx('Received','وصلتني')],['selling',tx('Selling','أبيع')],['hist',tx('History','السجل')]];
   const sub={sent:'',recv:tx('Highest offer first on each painting','أعلى عرض أول على كل لوحة'),selling:tx('Everything you put up for sale','كل اللي عرضته للبيع'),hist:tx('Everything that finished, newest first','كل اللي خلص، الأحدث أول')}[mbTab];
-  const el=page('myBidsPg','🤝 '+tx('My offers','عروضي'),`<div class="mtabs2 four">${tabs.map(([k,n])=>`<button data-bt="${k}" class="${mbTab===k?'on':''}">${esc(n)}</button>`).join('')}</div><div class="mosub" data-mosub>${esc(sub)}</div><div class="molist" data-bl data-keep="bl${mbTab}"><p class="mjsub" data-ph>…</p></div>`);
+  const el=page('myBidsPg','🤝 '+tx('My offers','عروضي'),`<div class="mtabs2 four">${tabs.map(([k,n])=>`<button data-bt="${k}" class="${mbTab===k?'on':''}">${esc(n)}</button>`).join('')}</div><div class="mosub" data-mosub>${esc(sub)}</div><div class="molist" data-bl data-keep="bl${mbTab}">${X.skel('rows',4)}</div>`);
   el.classList.add('mo2');
   {const h1=el.querySelector('.mjhead h1');if(h1)h1.textContent='🤝 '+tx('My offers','عروضي');const bk=el.querySelector('[data-mjback]');if(bk)bk.textContent='‹'}
   el.querySelectorAll('[data-bt]').forEach(b=>b.onclick=()=>openMyBids(b.dataset.bt));

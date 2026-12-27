@@ -79,7 +79,7 @@ function cleanOld(){ // posts disappear after 7 days (the first phone to see an 
 }
 async function openFeed(tab){
   if(tab)fdTab=tab;fdSig=''; // a fresh page is always drawn, also when nothing changed since last time (it used to stay on "…")
-  const el=page('feedPg','📰 '+tx('Feed','الأخبار'),`${hd('📰 '+esc(tx('Feed','الأخبار')))}<div class="s2tabs"><button data-ft="gen" class="${fdTab==='gen'?'on':''}">🌍 ${esc(tx('General','عام'))}</button><button data-ft="fol" class="${fdTab==='fol'?'on':''}">👥 ${esc(tx('Following','أتابعهم'))}</button></div><div class="fdlist" data-fd data-keep="fd${fdTab}"><p class="s2empty" data-ph>…</p></div>`);
+  const el=page('feedPg','📰 '+tx('Feed','الأخبار'),`${hd('📰 '+esc(tx('Feed','الأخبار')))}<div class="s2tabs"><button data-ft="gen" class="${fdTab==='gen'?'on':''}">🌍 ${esc(tx('General','عام'))}</button><button data-ft="fol" class="${fdTab==='fol'?'on':''}">👥 ${esc(tx('Following','أتابعهم'))}</button></div><div class="fdlist" data-fd data-keep="fd${fdTab}">${X.skel('rows',5,'w')}</div>`);
   el.classList.add('s2pg');
   el.querySelectorAll('[data-ft]').forEach(b=>b.onclick=()=>openFeed(b.dataset.ft));
   if(!feedOff){feedOff=onValue(query(r('feed'),orderByChild('at'),startAt(D.now()-7*864e5),limitToLast(80)),s=>{const L=[];s.forEach(c=>{const v=c.val();if(v)L.push({k:c.key,...v})});FEED=L.sort((a,b)=>(+b.at||0)-(+a.at||0));const p=$('feedPg');if(p&&!p.hidden)drawFeed()},()=>{});cleanOld()}
