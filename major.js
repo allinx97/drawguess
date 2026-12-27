@@ -1,8 +1,8 @@
 // Draw & Guess — Major update features.
 // This file adds everything new from the "Major update" plan on top of app.js.
 // app.js shares its tools through window.DG (see the end of app.js).
-import {AVATARS2,BANNERS2} from './art.js?v=79';
-import {ico} from './icons.js?v=79';
+import {AVATARS2,BANNERS2} from './art.js?v=80';
+import {ico} from './icons.js?v=80';
 const D=window.DG;
 const {$,esc,r,get,set,update,remove,push,onValue,query,limitToLast,orderByChild,runTransaction,serverTimestamp,increment}=D;const equalTo=(...a)=>D.equalTo(...a),limitToFirst=(...a)=>D.limitToFirst(...a);
 const X=window.DGX={};               // hooks that app.js calls back into
@@ -29,7 +29,7 @@ Object.assign(D.L.ar,{
 /* ---------- economy numbers (plan section 16). The admin can change any of them live (config/eco). ---------- */
 const ECO0={
   sellPaint:3,sellCanvas:2,sellWood:1,buyPaint:6,buyCanvas:4,buyWood:2,starterPack:90,
-  finishCoins:20,winCoins:30,dailyCoins:25,likeCoins:2,
+  finishCoins:20,winCoins:30,bestArtistCoins:15,dailyCoins:25,likeCoins:2,
   paintPerGuess:1,canvasPerDraw:1,woodFinish:2,woodWin:2,
   firstWinXp:100,firstWinCoins:30,firstWinPaint:2,
   levelUpCoins:5,titleCoins:100,museumFee:5,minPrice:25,maxPrice:5000,
@@ -926,7 +926,7 @@ function trackTurns(){
 setInterval(()=>{try{if(D.code)trackTurns()}catch(e){}},600);
 X.gameRewards=async({gid,my,win,oldXp})=>{
   trackTurns();
-  const out={upd:{},plusCoins:0,plusXp:0,minusXp:track.gid===gid?track.partyMine:0,msg:''};
+  const out={upd:{},plusCoins:0,plusXp:0,minusXp:track.gid===gid?track.partyMine:0,msg:'',fin:E('finishCoins'),winC:E('winCoins')};
   if(D.isAdmin)return out;
   const v=(await get(r('users/'+D.me))).val()||{},sup=v.sup||{},ec=v.eco||{};
   const g=track.gid===gid?track:{guessed:0,drew:0};
@@ -936,6 +936,8 @@ X.gameRewards=async({gid,my,win,oldXp})=>{
   const realWin=win&&!allParty;
   if(realWin&&(ec.firstWin|0)!==D.dayId()){out.upd[`users/${D.me}/eco/firstWin`]=D.dayId();out.plusXp=E('firstWinXp');out.plusCoins=E('firstWinCoins');paint+=E('firstWinPaint');
     out.after=()=>{setTimeout(()=>{D.flash('🏆 '+tx('First win of the day!','أول فوز اليوم!')+` +${E('firstWinXp')} XP · +🪙${E('firstWinCoins')} · +🎨${E('firstWinPaint')}`);D.confetti()},1500)}}
+  // Best artist of the match (most hearts on their drawings) gets a few coins: decided once, here, when the match ends
+  try{const A=D.M&&D.M.gid===gid&&X.awards?X.awards(D.M):null,k=E('bestArtistCoins');if(!allParty&&k>0&&A&&A.art&&A.art.id===D.me){out.plusCoins+=k;out.best=k}}catch(e){}
   if(paint)out.upd[`users/${D.me}/sup/paint`]=(+sup.paint||0)+paint;
   if(canvas)out.upd[`users/${D.me}/sup/canvas`]=(+sup.canvas||0)+canvas;
   if(wood)out.upd[`users/${D.me}/sup/wood`]=(+sup.wood||0)+wood;
@@ -985,8 +987,8 @@ export function start(){
   // every file is fetched at once, but they start one after another in this order: later files build on earlier ones
   // (with a slow file, the old look used to win: no tool pictures, old players row, end-of-turn card stuck)
   {const F=['paint','people','admin2','adm3','tut','play','room','game2','social2','join','chal','update','home2','nav','share','sounds'];
-    for(const f of F){const l=document.createElement('link');l.rel='modulepreload';l.href=`./${f}.js?v=79`;document.head.appendChild(l)}
-    (async()=>{for(const f of F)try{const m=await import(`./${f}.js?v=79`);m.init&&m.init()}catch(e){console.warn(f,e)}
+    for(const f of F){const l=document.createElement('link');l.rel='modulepreload';l.href=`./${f}.js?v=80`;document.head.appendChild(l)}
+    (async()=>{for(const f of F)try{const m=await import(`./${f}.js?v=80`);m.init&&m.init()}catch(e){console.warn(f,e)}
       if(D.code)D.render(); // coming back into a running game: draw it again now that the new look is loaded
     })()}
   try{D.applyLang()}catch(e){}

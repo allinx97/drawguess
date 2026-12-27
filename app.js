@@ -1,9 +1,9 @@
 // Draw & Guess / ارسم وخمّن — Firebase version (part 2: friends, messages, levels, leaderboard, admin)
 // Firebase project settings live in config.js. Word lists live in words.js.
 import config from './config.js?v=11';
-import {GROUPS,CATEGORIES,ROOM_SETTINGS,WORDS as RAW} from './words.js?v=79';
-import * as W from './words.js?v=79';
-import {N as OFF,paintStroke,Picture,makeScreen} from './engine.js?v=79';
+import {GROUPS,CATEGORIES,ROOM_SETTINGS,WORDS as RAW} from './words.js?v=80';
+import * as W from './words.js?v=80';
+import {N as OFF,paintStroke,Picture,makeScreen} from './engine.js?v=80';
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
 import {getAuth,initializeAuth,indexedDBLocalPersistence,browserLocalPersistence,browserSessionPersistence,inMemoryPersistence,onAuthStateChanged,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut,deleteUser} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
 import {getDatabase,ref,get,set,update,remove,push,onValue,onChildAdded,onChildChanged,onChildRemoved,onDisconnect,serverTimestamp,query,orderByChild,startAt,endAt,equalTo,limitToFirst,limitToLast,runTransaction,increment,orderByValue,goOffline,goOnline} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js';
@@ -396,7 +396,7 @@ async function enter(c){
   unsubs.push(onValue(r(b+'/votes'),s=>{if(code!==c)return;votes=s.val()||{}},()=>{}));
   unsubs.push(onValue(r(b+'/rdone'),s=>{if(code!==c)return;rdone=s.val()||{};const md={};for(const n of Object.keys(rdone))if((rdone[n]||{})[me])md[n]=1;renderTimer()},()=>{}));
   unsubs.push(onValue(r(b+'/emo'),s=>{if(code!==c)return;const v=s.val()||{},first=!emoSeen.size&&!emoSeen.init;emoSeen.init=1;for(const n of Object.keys(v))for(const k of Object.keys(v[n]||{})){const id=n+'/'+k;if(!emoSeen.has(id)){emoSeen.add(id);if(!first&&M&&M.turn&&String(M.turn.n-1)===n&&typeof v[n][k].e==='string'&&RC_EMO.includes(v[n][k].e))flyEmo(v[n][k].e);else if(!first&&M&&M.turn&&String(M.turn.n)===n&&typeof v[n][k].e==='string'&&window.DGX&&DGX.flySide)DGX.flySide(v[n][k].e)}}},()=>{}));
-  unsubs.push(onValue(r(b+'/likes'),s=>{if(code!==c)return;likes=s.val()||{};renderLikes();if(M&&M.phase==='end')renderEndExtras()},()=>{}));
+  unsubs.push(onValue(r(b+'/likes'),s=>{if(code!==c)return;likes=s.val()||{};renderLikes();if(M&&M.phase==='end'){renderEndExtras();if(window.DGX&&DGX.awSync)try{DGX.awSync()}catch(e){}}},()=>{}));
   unsubs.push(onValue(r(b+'/requests'),s=>{if(code!==c)return;reqs=s.val()||{};render()},()=>{}));
 }
 function leaveSubs(){for(const u of unsubs){try{u()}catch(e){}}unsubs=[]}
@@ -614,7 +614,7 @@ function startGame(){
   if(!isHost())return;$('startBtn').disabled=true;$('rematch').disabled=true;
   tx(d=>{
     const order=activeIds();if(order.length<2||!arr(d.settings&&d.settings.cats).filter(k=>!(HIDE_CUSTOM&&isCustom(k))).length)return;
-    const g={...d,order,draws:{},scores:{},last:null,vote:null,lastVote:null,phase:'play',turn:null,allow:null,gid:Math.random().toString(36).slice(2,12)};
+    const g={...d,order,draws:{},scores:{},last:null,vote:null,lastVote:null,phase:'play',turn:null,allow:null,aw:null,gid:Math.random().toString(36).slice(2,12)};
     const nx=nextTurn(g,1,null);if(!nx)return;
     return {...g,turn:nx.turn,draws:nx.draws,used:nx.used,aliveAt:now()};
   }).then(res=>{remove(r(base()+'/board')).catch(()=>{});remove(r(base()+'/guesses')).catch(()=>{});if(res&&res.committed){bump('games');remove(r(base()+'/shared')).catch(()=>{});remove(r(base()+'/chat')).catch(()=>{});remove(r(base()+'/likes')).catch(()=>{});remove(r(base()+'/rdone')).catch(()=>{});remove(r(base()+'/emo')).catch(()=>{})}}).catch(wErr).finally(()=>{$('rematch').disabled=false});
@@ -637,8 +637,12 @@ function advance(kind,opt){
     }else if(kind==='time'||kind==='skip'){
       const before=sc[t.drawer]||0;sc[t.drawer]=Math.max(0,before-20);last.dpts=sc[t.drawer]-before;
     }
+    // the end-of-match awards are counted in the room itself, so every player sees the same three names (party turns do not count)
+    let aw=d.aw||null;
+    if(t.cat!=='custom'&&t.drawer){aw={...(aw||{}),d:{...((aw&&aw.d)||{}),['t'+t.n]:t.drawer}};
+      if(kind==='guess'&&opt.winner){aw.w={...(aw.w||{}),[opt.winner]:((aw.w||{})[opt.winner]||0)+1};if((last.pts|0)>((aw.f&&aw.f.p)|0))aw.f={u:opt.winner,p:last.pts|0}}}
     const nx=nextTurn(d,t.n+1,t.drawer);
-    return {...d,scores:sc,last,vote:null,turn:nx?nx.turn:null,draws:nx?nx.draws:d.draws,used:nx?nx.used:d.used,phase:nx?'play':'end',aliveAt:now()};
+    return {...d,scores:sc,last,vote:null,turn:nx?nx.turn:null,draws:nx?nx.draws:d.draws,used:nx?nx.used:d.used,phase:nx?'play':'end',aliveAt:now(),aw};
   }).then(res=>{if(res.committed){remove(r(base()+'/board')).catch(()=>{});remove(r(base()+'/guesses')).catch(()=>{});remove(r(base()+'/votes')).catch(()=>{});wordStat(swk,kind==='guess'?'g':(kind==='time'||kind==='skip')?'n':'')}})
   .catch(wErr).finally(()=>{advBusy=false});
 }
@@ -1311,7 +1315,7 @@ async function awardXP(){
     const u={[`users/${me}/xp`]:newXp,[`users/${me}/xpAt`]:serverTimestamp(),[`users/${me}/stats/games`]:increment(1),[`users/${me}/stats/points`]:increment(my),
       [`lb/${wk}/${me}`]:{name:acct.name,xp:(+ws.val()||0)+gain,lvl:levelOf(newXp)}};
     if(win)u[`users/${me}/stats/wins`]=increment(1);
-    let cg=20+(win?30:0);if(ex){cg+=ex.plusCoins||0;Object.assign(u,ex.upd||{})}u[`users/${me}/coins`]=myCoins+cg;u[`users/${me}/coinsAt`]=serverTimestamp();
+    let cg=(ex&&ex.fin>=0?ex.fin:20)+(win?(ex&&ex.winC>=0?ex.winC:30):0);if(ex){cg+=ex.plusCoins||0;Object.assign(u,ex.upd||{})}u[`users/${me}/coins`]=myCoins+cg;u[`users/${me}/coinsAt`]=serverTimestamp();
     await update(ref(db),u);if(ex&&ex.after)ex.after();
     const up=levelOf(newXp)>levelOf(oldXp);
     xpMsg[gid]=T('xpEarned')+' +'+(newXp-oldXp)+' XP · '+Tn('coinsEarned',cg)+(ex&&ex.msg?' · '+ex.msg:'')+(up?' · '+T('levelUp')+' '+lvLabel(newXp):'');
@@ -2834,4 +2838,4 @@ function netSay(on){
 // a phone drops the line while the game is in the background. Coming back must not flash the bar: the game gets 2 seconds from that moment to connect again
 document.addEventListener('visibilitychange',()=>{clearTimeout(NET.t);NET.t=0;if(document.hidden||connected)return;if(NET.state==='off')netShow(null);NET.t=setTimeout(()=>{NET.t=0;if(!connected)netShow('off')},2000)});
 // load the Major update features (kept in their own file)
-import('./major.js?v=79').then(m=>m.start&&m.start()).catch(e=>console.error('major.js',e));
+import('./major.js?v=80').then(m=>m.start&&m.start()).catch(e=>console.error('major.js',e));

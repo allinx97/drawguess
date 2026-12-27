@@ -145,6 +145,18 @@ X.onEnd=function(){
     if(ba&&aw&&!aw.querySelector('[data-bestart]'))aw.insertAdjacentHTML('beforeend',`<div data-bestart>🎨 <b>${esc(tx('Best artist','أفضل رسّام'))}</b> · ${esc(D.nameOf(ba[0]))} (${ba[1]} ❤️)</div>`)}).catch(()=>{});
   D.avRefresh&&ids.slice(0,3).forEach(id=>D.avRefresh(id,true));
 };
+/* The three awards of a match: Best artist (most hearts on their drawings), Sharpest eye (most right guesses), Fastest guess (most points
+   from one guess). The room counts them (meta.aw, written as each turn ends), so every player sees the same names; a match that started on
+   an older version falls back to what this phone saw. A tie goes to the player with more points in the match. A heart on your own drawing does not count. */
+X.awards=function(M){
+  M=M||D.M;if(!M)return {};const A=M.aw||null,L=D.likes||{},sc=M.scores||{},mine=stats.gid===M.gid;
+  const dr={};if(A&&A.d){for(const [k,u] of Object.entries(A.d))if(u)dr[String(k).replace(/^t/,'')]=u}else if(!A&&mine)Object.assign(dr,stats.dr);
+  const wins=A?(A.w||{}):(mine?stats.wins:{});
+  const fast=A?(A.f&&A.f.u?{id:A.f.u,pts:A.f.p|0}:null):(mine&&stats.fast.id?{id:stats.fast.id,pts:stats.fast.pts|0}:null);
+  const tot={};for(const [n,v] of Object.entries(L)){const d=dr[n];if(!d||!v)continue;for(const [u,x] of Object.entries(v))if(x===1&&u!==d)tot[d]=(tot[d]||0)+1}
+  const top=o=>{const e=Object.entries(o).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]||(sc[b[0]]||0)-(sc[a[0]]||0)||(a[0]<b[0]?-1:1))[0];return e?{id:e[0],n:e[1]}:null};
+  return {art:top(tot),eye:top(wins),fast:fast&&fast.pts>0?fast:null};
+};
 export function init(){}
 
 /* ---------- live emoji reactions: float along the side, never over the drawing ---------- */

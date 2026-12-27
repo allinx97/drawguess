@@ -278,6 +278,14 @@ const ecss=document.createElement('style');ecss.textContent=`
 .egcol.c1 .egblk{background:#ffb300;height:110px}.egcol.c2 .egblk{background:#aab1bf;height:80px}.egcol.c3 .egblk{background:#d08b4a;height:58px}
 .egcrown{font-size:28px;line-height:1}
 .egearn{text-align:center;color:#3b5bfd;font-weight:900;font-size:15px}
+.egaw{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:2px 0 4px}
+.egaw div{background:#fff;border-radius:18px;padding:9px 4px 8px;text-align:center;display:flex;flex-direction:column;gap:1px;align-items:center;min-width:0}
+.egaw i{font-style:normal;font-size:22px;line-height:26px}
+.egaw b{font-size:11.5px;color:#6a6688;font-weight:700;white-space:nowrap}
+.egaw span{font-size:15px;font-weight:800;color:#1d1b2e;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.egaw small{font-size:12px;font-weight:800;color:#3b5bfd;white-space:nowrap}
+.egaw .best{box-shadow:0 0 0 2px #ffd23f inset}
+.egaw .best small{color:#b7791f}
 .egrows{display:flex;flex-direction:column;gap:8px}
 .egrow{display:flex;align-items:center;gap:12px;background:#fff;border-radius:18px;padding:8px 14px}
 .egrow .rk{width:16px;font-weight:900}.egrow .eav{width:40px;height:40px}.egrow .eav>*{width:40px!important;height:40px!important;border-radius:50%}
@@ -351,12 +359,25 @@ function results(M,box){
   const earn=($('exp')&&$('exp').textContent)||'';
   const sl=(box.querySelector('.egdl')||{}).scrollLeft||0;
   box.innerHTML=`<div class="eghd"><small>${esc(D.T('gameOver')||tx('Game over','انتهت اللعبة'))}</small><b>🏆 ${esc(tie?D.T('tie'):D.nameOf(ids[0])+' '+tx('wins!','فاز!'))}</b><span>${top} ${esc(D.T('pts'))}</span></div>
-    <div class="egpod">${col(ids[1],2)}${col(ids[0],1)}${col(ids[2],3)}</div>
+    <div class="egpod">${col(ids[1],2)}${col(ids[0],1)}${col(ids[2],3)}</div>${awRow(M)}
     ${earn?`<div class="egearn">${esc(earn)}</div>`:''}
     <div class="egrows">${ids.map((id,i)=>`<div class="egrow" data-card="${esc(id)}"><span class="rk">${i+1}</span>${av(id)}<b>${esc(D.nameOf(id))}</b><i>${sc[id]|0}</i></div>`).join('')}</div>${gameDrawings(M)}
     <button class="egbig" data-egnext>${esc(tx('Next','التالي'))} ➜</button>`;
   if(sl)box.querySelector('.egdl').scrollLeft=sl;
 }
+/* the three awards under the podium (approved picture "Awards at the end of a game"): Best artist with its coin prize, Sharpest eye, Fastest guess.
+   Only at the end of a match. An award nobody earned is left out. */
+function awRow(M){
+  let A={};try{A=(X.awards&&X.awards(M))||{}}catch(e){}
+  const nm=id=>esc(D.n15(D.nameOf(id))),c=[];
+  if(A.art){const k=+(X.E&&X.E('bestArtistCoins'))||0;c.push(`<div class="best"><i>🎨</i><b>${esc(tx('Best artist','أفضل رسّام'))}</b><span>${nm(A.art.id)}</span><small>${A.art.n} ❤️${k>0?` · 🪙 <bdi dir="ltr">+${k}</bdi>`:''}</small></div>`)}
+  if(A.eye){const n=A.eye.n;c.push(`<div><i>👁️</i><b>${esc(tx('Sharpest eye','أحدّ عين'))}</b><span>${nm(A.eye.id)}</span><small>${esc(tx(n===1?'1 right guess':n+' right guesses',n===1?'تخمين واحد صح':n===2?'تخمينين صح':n<=10?n+' تخمينات صح':n+' تخمين صح'))}</small></div>`)}
+  if(A.fast)c.push(`<div><i>⚡</i><b>${esc(tx('Fastest guess','أسرع تخمين'))}</b><span>${nm(A.fast.id)}</span><small><bdi dir="ltr">+${A.fast.pts}</bdi> ${esc(tx('points','نقطة'))}</small></div>`);
+  return c.length?`<div class="egaw"${c.length<3?` style="grid-template-columns:repeat(${c.length},1fr)"`:''}>${c.join('')}</div>`:'';
+}
+/* a heart that arrives while the scores are on screen */
+X.awSync=function(){const M=D.M,g=$('eg1');if(!M||M.phase!=='end'||!g||g.hidden)return;const old=g.querySelector('.egaw'),h=awRow(M);
+  if(old){if(h)old.outerHTML=h;else old.remove()}else if(h){const p=g.querySelector('.egpod');if(p)p.insertAdjacentHTML('afterend',h)}};
 /* every drawing of the game under the scores, each with a small flag to report it (not on my own) */
 const flagged=new Set();
 function gameDrawings(M){const L=Object.entries(D.turnPics[M.gid]||{}).map(([n,x])=>({n:+n,...x})).filter(x=>x.img&&x.drawer).sort((a,b)=>a.n-b.n);if(!L.length)return '';

@@ -2,7 +2,7 @@
    (Daily challenge - full page, entries order top 3, tap a drawing, drawing, save or sell, results; Main menu - daily challenge card)
    One theme a day (Kuwait time). No server on the free plan: the first phone that opens the game after midnight
    closes yesterday's challenge (counts votes, writes results and alerts). Each player claims their own prize. */
-import {WORDS as RAWW} from './words.js?v=79';
+import {WORDS as RAWW} from './words.js?v=80';
 const X=window.DGX,D=X.D;
 const {tx,popup,page,closeMj,E,S,eco}=X;
 const {esc,r,get,set,update,remove,push,onValue,runTransaction,serverTimestamp,$}=D;
