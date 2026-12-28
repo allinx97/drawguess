@@ -1,9 +1,9 @@
 // Draw & Guess / ارسم وخمّن — Firebase version (part 2: friends, messages, levels, leaderboard, admin)
 // Firebase project settings live in config.js. Word lists live in words.js.
 import config from './config.js?v=11';
-import {GROUPS,CATEGORIES,ROOM_SETTINGS,WORDS as RAW} from './words.js?v=82';
-import * as W from './words.js?v=82';
-import {N as OFF,paintStroke,Picture,makeScreen} from './engine.js?v=82';
+import {GROUPS,CATEGORIES,ROOM_SETTINGS,WORDS as RAW} from './words.js?v=83';
+import * as W from './words.js?v=83';
+import {N as OFF,paintStroke,Picture,makeScreen} from './engine.js?v=83';
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
 import {getAuth,initializeAuth,indexedDBLocalPersistence,browserLocalPersistence,browserSessionPersistence,inMemoryPersistence,onAuthStateChanged,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut,deleteUser} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
 import {getDatabase,ref,get,set,update,remove,push,onValue,onChildAdded,onChildChanged,onChildRemoved,onDisconnect,serverTimestamp,query,orderByChild,startAt,endAt,equalTo,limitToFirst,limitToLast,runTransaction,increment,orderByValue,goOffline,goOnline} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js';
@@ -2863,4 +2863,4 @@ function netSay(on){
 // a phone drops the line while the game is in the background. Coming back must not flash the bar: the game gets 2 seconds from that moment to connect again
 document.addEventListener('visibilitychange',()=>{clearTimeout(NET.t);NET.t=0;if(document.hidden||connected)return;if(NET.state==='off')netShow(null);NET.t=setTimeout(()=>{NET.t=0;if(!connected)netShow('off')},2000)});
 // load the Major update features (kept in their own file)
-import('./major.js?v=82').then(m=>m.start&&m.start()).catch(e=>console.error('major.js',e));
+import('./major.js?v=83').then(m=>m.start&&m.start()).catch(e=>console.error('major.js',e));
