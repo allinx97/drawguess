@@ -1,8 +1,8 @@
 // Draw & Guess — Major update features.
 // This file adds everything new from the "Major update" plan on top of app.js.
 // app.js shares its tools through window.DG (see the end of app.js).
-import {AVATARS2,BANNERS2} from './art.js?v=81';
-import {ico} from './icons.js?v=81';
+import {AVATARS2,BANNERS2} from './art.js?v=82';
+import {ico} from './icons.js?v=82';
 const D=window.DG;
 const {$,esc,r,get,set,update,remove,push,onValue,query,limitToLast,orderByChild,runTransaction,serverTimestamp,increment}=D;const equalTo=(...a)=>D.equalTo(...a),limitToFirst=(...a)=>D.limitToFirst(...a);
 const X=window.DGX={};               // hooks that app.js calls back into
@@ -29,7 +29,7 @@ Object.assign(D.L.ar,{
 /* ---------- economy numbers (plan section 16). The admin can change any of them live (config/eco). ---------- */
 const ECO0={
   sellPaint:3,sellCanvas:2,sellWood:1,buyPaint:6,buyCanvas:4,buyWood:2,starterPack:90,
-  finishCoins:20,winCoins:30,bestArtistCoins:15,dailyCoins:25,likeCoins:2,
+  finishCoins:20,winCoins:30,bestArtistCoins:15,dailyCoins:25,streakCoins:100,streakCanvas:3,likeCoins:2,
   paintPerGuess:1,canvasPerDraw:1,woodFinish:2,woodWin:2,
   firstWinXp:100,firstWinCoins:30,firstWinPaint:2,
   levelUpCoins:5,titleCoins:100,museumFee:5,minPrice:25,maxPrice:5000,
@@ -267,6 +267,14 @@ const css=document.createElement('style');css.textContent=`
 .mjrow small{display:block;color:var(--mute)}
 .mjsec{font-weight:800;font-size:15px;margin:6px 0 0;display:flex;align-items:center;gap:6px}
 .mjsub{color:var(--mute);font-size:13px;margin:0}
+.stk{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin:14px 0 6px}
+.stk div{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;font-weight:800;color:#8a86a6}
+.stk i{font-style:normal;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:#eceaf6;color:#8a86a6;font-size:14px;font-weight:900}
+.stk .ok i{background:#2fbf71;color:#fff}.stk .td i{background:#3b5bfd;color:#fff;box-shadow:0 0 0 3px #cfd8ff}.stk .td{color:#3b5bfd}
+.stk .big i{background:#fff3c4;box-shadow:0 0 0 2px #ffd23f inset;font-size:18px}.stk .big{color:#b7791f}
+.stk .big.td i{box-shadow:0 0 0 2px #ffd23f inset,0 0 0 3px #ffe08a}
+.stkn{font-size:14.5px;font-weight:800;color:#b7791f;margin:2px 0 6px}
+:root[data-th=dark] .stk div:not(.ok):not(.td):not(.big) i{background:#2b2d3b;color:#a7a4c2}:root[data-th=dark] .stk .big i{background:#4a3d12}:root[data-th=dark] .stk .big,:root[data-th=dark] .stkn{color:#f0c35a}:root[data-th=dark] .stk .td{color:#8ea2ff}
 .skc{background:#f4f5f7;border-radius:18px;padding:10px;height:247px;box-sizing:border-box}
 .skc i,.skr i{display:block;border-radius:8px;background:linear-gradient(100deg,#e3e4ec 25%,#eff0f5 50%,#e3e4ec 75%);background-size:300% 100%;background-position:50% 0;animation:skmove 1.6s ease-in-out infinite alternate}
 .skc .sq{width:100%;aspect-ratio:1;border-radius:6px}.skc .b1{width:58%;height:17px;margin-top:11px}.skc .b2{width:44%;height:12px;margin-top:11px}.skc .b3{width:36%;height:12px;margin-top:11px}
@@ -389,14 +397,25 @@ function renderDaily(){
   const b=$('dailyBar');if(!b||!D.acct)return;
   b.hidden=D.isAdmin||(S.eco.daily|0)===D.dayId();
   const dbl=lvl()>=90?2:1,t=b.querySelector('b');if(t&&!t.dataset.r){t.dataset.r=1;t.insertAdjacentHTML('afterend',`<small data-dr style="display:block;font-weight:700;opacity:.8"></small>`)}
-  const dr=b.querySelector('[data-dr]');if(dr)dr.textContent=`🪙 +${E('dailyCoins')*dbl}  ·  🖼️ +${dbl}`;
+  const dr=b.querySelector('[data-dr]');if(dr){const big=streakDay()===7&&(E('streakCoins')>0||E('streakCanvas')>0);dr.textContent=`🪙 +${(big?E('streakCoins'):E('dailyCoins'))*dbl}  ·  🖼️ +${(big?E('streakCanvas'):1)*dbl}`}
 }
+/* daily streak: every day in a row fills one circle; day 7 gives the big prize, then it starts again at day 1; a missed day starts again at day 1.
+   users/<me>/eco/daily = the day of the last claim, eco/streak = which day of the seven that claim was (1..7). */
+function streakDay(){const s=S.eco.streak|0;return (S.eco.daily|0)===D.dayId()-1?((s||1)%7)+1:1}
+X.streakDay=streakDay;
 async function claimDaily(){
   if((S.eco.daily|0)===D.dayId())return;
-  const dbl=lvl()>=90?2:1,c=E('dailyCoins')*dbl,cv=1*dbl;
-  try{const ok=await eco({[`users/${D.me}/eco/daily`]:D.dayId()},{coinsDelta:c,sup:{canvas:cv}});
+  const n=streakDay(),dbl=lvl()>=90?2:1,pc=Math.max(0,E('streakCoins')|0),pv=Math.max(0,E('streakCanvas')|0),has=pc>0||pv>0,big=n===7&&has;
+  const c=(big?pc:E('dailyCoins'))*dbl,cv=(big?pv:1)*dbl;
+  const pz=(a,b)=>[a?`🪙 <bdi dir="ltr">+${a}</bdi>`:'',b?`🖼️ <bdi dir="ltr">+${b}</bdi>`:''].filter(Boolean).join(' · ');
+  try{const ok=await eco({[`users/${D.me}/eco/daily`]:D.dayId(),[`users/${D.me}/eco/streak`]:n},{coinsDelta:c,sup:{canvas:cv}});
     if(ok){D.confetti();
-      popup(`<div class="mjpop-ic">🎁</div><h2>${esc(tx('Daily reward!','الهدية اليومية!'))}</h2><p class="mjbig">🪙 +${c}  ·  🖼️ +${cv}</p>${dbl>1?`<p>👑 ${esc(tx('Royal double! Your title doubles it.','دبل الملوك! لقبك يضاعفها.'))}</p>`:''}<p class="mjsub">${esc(tx('Come back tomorrow for another one!','ارجع باجر عشان تاخذ وحدة ثانية!'))}</p>`,[{t:tx('Yay!','حلو!'),pri:1}]);}}
+      const row=`<div class="stk">${[1,2,3,4,5,6,7].map(i=>`<div class="${[i===7?'big':'',i<n?'ok':i===n?'td':''].filter(Boolean).join(' ')}"><i>${i===7?'🎁':i<=n?'✓':i}</i>${esc(i===n?tx('Today','اليوم'):tx('Day '+i,'يوم '+i))}</div>`).join('')}</div>`;
+      const note=has&&n<7?`<p class="stkn">${esc(tx('Day 7 prize:','جائزة اليوم السابع:'))} ${pz(pc*dbl,pv*dbl)}</p>`:'';
+      const sub=big?tx('7 days in a row! You got the big prize. A new streak starts tomorrow.','7 أيام ورا بعض! أخذت الجائزة الكبيرة. باجر تبدأ من جديد.')
+        :n===1?tx('Day 1 of 7. Come back tomorrow to keep your streak.','اليوم الأول من 7. ارجع باجر عشان تكمل.')
+        :tx(n+' days in a row! Come back tomorrow to keep your streak.',(n===2?'يومين':n+' أيام')+' ورا بعض! ارجع باجر عشان تكمل.');
+      popup(`<div class="mjpop-ic">🎁</div><h2>${esc(tx('Daily reward!','الهدية اليومية!'))}</h2><p class="mjbig">${pz(c,cv)}</p>${row}${note}${dbl>1?`<p>👑 ${esc(tx('Royal double! Your title doubles it.','دبل الملوك! لقبك يضاعفها.'))}</p>`:''}<p class="mjsub">${esc(sub)}</p>`,[{t:tx('Yay!','حلو!'),pri:1}]);}}
   catch(e){D.wErr(e)}
 }
 
@@ -999,8 +1018,8 @@ export function start(){
   // every file is fetched at once, but they start one after another in this order: later files build on earlier ones
   // (with a slow file, the old look used to win: no tool pictures, old players row, end-of-turn card stuck)
   {const F=['paint','people','admin2','adm3','tut','play','room','game2','social2','join','chal','update','home2','nav','share','sounds'];
-    for(const f of F){const l=document.createElement('link');l.rel='modulepreload';l.href=`./${f}.js?v=81`;document.head.appendChild(l)}
-    (async()=>{for(const f of F)try{const m=await import(`./${f}.js?v=81`);m.init&&m.init()}catch(e){console.warn(f,e)}
+    for(const f of F){const l=document.createElement('link');l.rel='modulepreload';l.href=`./${f}.js?v=82`;document.head.appendChild(l)}
+    (async()=>{for(const f of F)try{const m=await import(`./${f}.js?v=82`);m.init&&m.init()}catch(e){console.warn(f,e)}
       if(D.code)D.render(); // coming back into a running game: draw it again now that the new look is loaded
     })()}
   try{D.applyLang()}catch(e){}

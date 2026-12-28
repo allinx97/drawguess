@@ -146,7 +146,7 @@ async function openMod(){
 
 /* ---------- economy (live) ---------- */
 const ECO_LABEL={sellPaint:'Sell paint (coins)',sellCanvas:'Sell canvas',sellWood:'Sell wood',buyPaint:'Buy paint',buyCanvas:'Buy canvas',buyWood:'Buy wood',starterPack:'Starter pack',
-  finishCoins:'Finish a game (coins)',winCoins:'Win bonus (coins)',bestArtistCoins:'Best artist award (coins)',dailyCoins:'Daily reward (coins)',likeCoins:'Coins per like',paintPerGuess:'Paint per correct guess',canvasPerDraw:'Canvas per turn drawn',
+  finishCoins:'Finish a game (coins)',winCoins:'Win bonus (coins)',bestArtistCoins:'Best artist award (coins)',dailyCoins:'Daily reward (coins)',streakCoins:'Day 7 streak prize (coins)',streakCanvas:'Day 7 streak prize (canvases)',likeCoins:'Coins per like',paintPerGuess:'Paint per correct guess',canvasPerDraw:'Canvas per turn drawn',
   woodFinish:'Wood for finishing',woodWin:'Extra wood for winning',firstWinXp:'First win of the day XP',firstWinCoins:'First win coins',firstWinPaint:'First win paint',levelUpCoins:'Level-up coins × level',
   titleCoins:'New title coins',museumFee:'Museum fee %',minPrice:'Lowest price',maxPrice:'Highest price',sellBase:'Sell to game base',artistTip:'Collection artist tip',dayLimitSellBreak:'Sell/Break per day',
   mpValue:'Masterpiece name value',commentWait:'Seconds between comments',tradeXpSold:'XP painting sold',tradeXpBought:'XP painting bought',tradeXpCraft:'XP frame crafted',tradeXpBreak:'XP painting broken',tradeXpSupplies:'XP supplies sold',tradeXpCap:'Trading XP daily cap',
